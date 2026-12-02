@@ -1,0 +1,11 @@
+{
+  "title": "BothSides",
+  "description": "Empowering small business owners to counter unfair reviews, this platform allows them to publish verified case files and link directly to responses on Google or Yelp.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
