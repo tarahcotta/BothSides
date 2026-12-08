@@ -1,7 +1,7 @@
 <!-- make-kit-guidelines -->
 ## Design System Setup — MANDATORY
 
-This project depends on `@make-kits/mui-for-figma-v9-0-0-material-ui` packages. Before writing
+This project depends on `@make-kits/tailwind-ui-components` packages. Before writing
 any code:
 
 1. Read guidelines/setup.md and guidelines/Guidelines.md by their exact

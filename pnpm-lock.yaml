@@ -14,7 +14,7 @@ importers:
       '@emotion/styled':
         specifier: 11.14.1
         version: 11.14.1(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.4))(@types/react@19.2.14)(react@19.2.4)
-      '@make-kits/mui-for-figma-v9-0-0-material-ui':
+      '@make-kits/tailwind-ui-components':
         specifier: 0.0.2
         version: 0.0.2(@emotion/is-prop-valid@1.4.0)(@popperjs/core@2.11.8)(@types/node@22.19.17)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       class-variance-authority:
@@ -247,8 +247,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@make-kits/mui-for-figma-v9-0-0-material-ui@0.0.2':
-    resolution: {integrity: sha512-5nOb3zzcjug9EBCorHnqvAp2fusVUC+vpe4Lvdmnry3phftG3yvaWZWKw4XEo8DrzvAxHI8pfwrpMA1H2oBXPA==}
+  '@make-kits/tailwind-ui-components@0.0.2':
+    resolution: {integrity: sha512-+g8ON4kBA8UeBIr7DTAP7Ws2jQZMzs1thlmpehEXPL6lupTLl1Gg+WApFZSecnfr6XcCuNWpOiavo7VKEXCaAA==}
     peerDependencies:
       react: 18.3.1
       react-dom: 18.3.1
@@ -1612,7 +1612,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
 
-  '@make-kits/mui-for-figma-v9-0-0-material-ui@0.0.2(@emotion/is-prop-valid@1.4.0)(@popperjs/core@2.11.8)(@types/node@22.19.17)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)':
+  '@make-kits/tailwind-ui-components@0.0.2(@emotion/is-prop-valid@1.4.0)(@popperjs/core@2.11.8)(@types/node@22.19.17)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)':
     dependencies:
       '@emotion/react': 11.14.0(@types/react@19.2.14)(react@19.2.4)
       '@emotion/styled': 11.14.1(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.4))(@types/react@19.2.14)(react@19.2.4)

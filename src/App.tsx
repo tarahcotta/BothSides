@@ -1116,7 +1116,7 @@ function BusinessProfilePage({
     { label: "Instagram", url: profile.instagramUrl },
     { label: "Facebook", url: profile.facebookUrl },
     { label: "TikTok", url: profile.tiktokUrl },
-  ].filter((item): item is { label: string url: string } => Boolean(item.url))
+  ].filter((item): item is { label: string; url: string } => Boolean(item.url))
 
   return (
     <main className="business-page">
