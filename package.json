@@ -3,6 +3,12 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "packageManager": "pnpm@10.34.3",
+  "pnpm": {
+    "overrides": {
+      "@make-kits/tailwind-ui-components": "file:./vendor/tailwind-ui-components"
+    }
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -12,7 +18,7 @@
   "dependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "@make-kits/tailwind-ui-components": "file:./vendor/tailwind-ui-components",
+    "@make-kits/tailwind-ui-components": "0.0.2",
     "@emotion/react": "11.14.0",
     "@emotion/styled": "11.14.1",
     "class-variance-authority": "0.7.1",

@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  '@make-kits/tailwind-ui-components': file:./vendor/tailwind-ui-components
+
 importers:
 
   .:
@@ -15,7 +18,7 @@ importers:
         specifier: 11.14.1
         version: 11.14.1(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.4))(@types/react@19.2.14)(react@19.2.4)
       '@make-kits/tailwind-ui-components':
-        specifier: file:./vendor/tailwind-ui-components
+        specifier: file:vendor/tailwind-ui-components
         version: file:vendor/tailwind-ui-components
       class-variance-authority:
         specifier: 0.7.1
