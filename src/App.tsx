@@ -851,9 +851,7 @@ function NewCase({
       .map((line) => line.trim())
       .filter(Boolean)
       .join(" ")
-    setNotes(
-      `Our records show the following: ${cleaned} We have attached the relevant documentation so readers can review the complete context and timeline.`,
-    )
+    setNotes(`Here is what our records show. ${cleaned}`)
     setPolished(true)
   }
 
@@ -889,7 +887,7 @@ function NewCase({
         day: "numeric",
         year: "numeric",
       }),
-      timeline: `Case record published ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`,
+      timeline: `Published ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`,
     })
   }
 
@@ -898,7 +896,7 @@ function NewCase({
       <div className="builder-shell">
         <div className="builder-top">
           <a className="back-link" href="#home">
-            <ArrowLeft size={iconSize.sm} /> Exit builder
+            <ArrowLeft size={iconSize.sm} /> Back to home
           </a>
           <div className="publishing-as">
             <span>Publishing as</span>
@@ -910,10 +908,10 @@ function NewCase({
         </div>
         <div className="builder-heading">
           <div>
-            <h1>Show what happened—and what your records support.</h1>
+            <h1>Write down what happened. Back it up with records.</h1>
             <p>
-              Keep it factual. Add the timeline, your response, and the records
-              you can provide.
+              Stick to what you can verify. Add dates and name the records you
+              have.
             </p>
           </div>
         </div>
@@ -921,10 +919,10 @@ function NewCase({
           <section className="form-section">
             <div className="section-number">1</div>
             <div className="section-content">
-              <h2>Original customer review</h2>
-              <p>Copy the review exactly as it appears on the platform.</p>
+              <h2>The customer review</h2>
+              <p>Paste the review exactly as the customer posted it.</p>
               <p className="platform-question" id="platform-question">
-                What platform hosts this review?
+                Where was this review posted?
               </p>
               <div
                 className="platform-options"
@@ -978,8 +976,8 @@ function NewCase({
               <div className="form-grid review-grid">
                 <div className="full-span">
                   <Field
-                    label={`Link to this ${platform} review`}
-                    hint="Paste the URL for the exact review this case addresses."
+                    label={`Review link on ${platform}`}
+                    hint="Paste the URL that opens this exact review."
                   >
                     <div className="input-with-icon">
                       <Link2 size={iconSize.md} />
@@ -993,25 +991,25 @@ function NewCase({
                     </div>
                   </Field>
                 </div>
-                <Field label="Reviewer name or handle">
+                <Field label="Reviewer name or username">
                   <input
                     name="reviewer"
                     required
                     autoComplete="off"
-                    placeholder="e.g. J. Daniels"
+                    placeholder="J. Daniels"
                   />
                 </Field>
                 <Field label="Star rating">
                   <RatingPicker value={rating} onChange={setRating} />
                 </Field>
                 <div className="full-span">
-                  <Field label="Review text">
+                  <Field label="Full review">
                     <textarea
                       name="review"
                       required
                       autoComplete="off"
                       rows={5}
-                      placeholder="Paste the full review here…"
+                      placeholder="Paste the full review..."
                     />
                   </Field>
                 </div>
@@ -1022,12 +1020,12 @@ function NewCase({
           <section className="form-section">
             <div className="section-number">2</div>
             <div className="section-content">
-              <h2>Your perspective</h2>
+              <h2>What happened</h2>
               <p>
-                Start with rough notes. Include what was agreed, what your team
-                did, and when each step happened.
+                Start with rough notes. Write down what the customer agreed to,
+                what your team did, and when it happened.
               </p>
-              <Field label="What actually happened?">
+              <Field label="Your notes">
                 <textarea
                   required
                   name="statement"
@@ -1036,7 +1034,7 @@ function NewCase({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder={
-                    "Paste rough bullet points, timeline, or notes\n\n• What happened?\n• What did your team do?\n• What documentation supports it?"
+                    "Write rough notes here.\n\nWhat did the customer agree to?\nWhat did your team do?\nWhich records back this up?"
                   }
                 />
               </Field>
@@ -1050,7 +1048,7 @@ function NewCase({
                       setPolished(false)
                     }}
                   >
-                    <RotateCcw size={iconSize.sm} /> Undo / Revert to Notes
+                    <RotateCcw size={iconSize.sm} /> Restore my notes
                   </button>
                 ) : (
                   <button
@@ -1059,13 +1057,13 @@ function NewCase({
                     onClick={polish}
                     disabled={!notes.trim()}
                   >
-                    <Sparkles size={iconSize.sm} /> Polish with AI
+                    <Sparkles size={iconSize.sm} /> Clean up my notes
                   </button>
                 )}
                 <span>
                   {polished
-                    ? "Rewritten for clarity. Check every detail before publishing."
-                    : "Turns your notes into a neutral statement without adding claims."}
+                    ? "Your statement is ready. Read it closely before you publish."
+                    : "This turns your notes into a neutral statement. It won't add new claims."}
                 </span>
               </div>
             </div>
@@ -1074,17 +1072,17 @@ function NewCase({
           <section className="form-section">
             <div className="section-number">3</div>
             <div className="section-content">
-              <h2>Supporting records</h2>
+              <h2>Records that back this up</h2>
               <p>
-                Name the documents that support your account. Do not include
-                private customer information.
+                List the records that support your statement. Leave out customer
+                names and other private details.
               </p>
               <div className="evidence-entry">
                 <FileText size={iconSize.lg} />
                 <input
                   value={evidenceInput}
                   name="evidence"
-                  aria-label="Supporting record name"
+                  aria-label="Record name"
                   autoComplete="off"
                   onChange={(e) => setEvidenceInput(e.target.value)}
                   onKeyDown={(e) => {
@@ -1093,7 +1091,7 @@ function NewCase({
                       addEvidence()
                     }
                   }}
-                  placeholder='e.g. "Invoice #1042" or "CCTV Timestamp Log"'
+                  placeholder="Example: Invoice 1042 or security camera log"
                 />
                 <Button type="button" variant="secondary" onClick={addEvidence}>
                   Add record
@@ -1124,12 +1122,12 @@ function NewCase({
             <div>
               <ShieldCheck size={iconSize.lg} />
               <span>
-                <strong>Ready to publish?</strong>Anyone with the link will be
-                able to read this case.
+                <strong>Ready to publish?</strong> Anyone with the link can read
+                the review, your statement, and the record names.
               </span>
             </div>
             <Button type="submit">
-              Publish Case & Generate Link <ArrowRight size={iconSize.sm} />
+              Publish case and get link <ArrowRight size={iconSize.sm} />
             </Button>
           </div>
         </form>
