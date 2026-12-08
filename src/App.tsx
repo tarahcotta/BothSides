@@ -57,6 +57,14 @@ type CaseFile = {
 
 const PROFILE_KEY = "bothsides-profile"
 const CASES_KEY = "bothsides-cases"
+const iconSize = {
+  xs: "var(--icon-size-xs)",
+  sm: "var(--icon-size-sm)",
+  md: "var(--icon-size-md)",
+  lg: "var(--icon-size-lg)",
+  xl: "var(--icon-size-xl)",
+  xxl: "var(--icon-size-xxl)",
+} as const
 
 const sampleCases: CaseFile[] = [
   {
@@ -208,7 +216,7 @@ function Stars({
         {[1, 2, 3, 4, 5].map((star) => (
           <Star
             key={star}
-            size={14}
+            size={iconSize.xs}
             fill={star <= rating ? "currentColor" : "none"}
           />
         ))}
@@ -227,6 +235,27 @@ function PlatformBadge({ platform }: { platform: "Google" | "Yelp" }) {
   )
 }
 
+function LogoMark({ className = "logo-mark" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 32 32"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect className="logo-tile" width="32" height="32" rx="10" />
+      <path
+        className="logo-side"
+        d="M6 8.5A2.5 2.5 0 0 1 8.5 6H15v9h-4l-5 4V8.5Z"
+      />
+      <path
+        className="logo-side"
+        d="M26 23.5A2.5 2.5 0 0 1 23.5 26H17v-9h4l5-4v10.5Z"
+      />
+    </svg>
+  )
+}
+
 function Header({ profile }: { profile: BusinessProfile | null }) {
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
@@ -239,9 +268,7 @@ function Header({ profile }: { profile: BusinessProfile | null }) {
           onClick={close}
           aria-label="BothSides home"
         >
-          <span className="logo-mark">
-            <span />
-          </span>
+          <LogoMark />
           BothSides
         </a>
         <nav
@@ -258,7 +285,7 @@ function Header({ profile }: { profile: BusinessProfile | null }) {
                 href="#business-profile"
                 onClick={close}
               >
-                <BadgeCheck size={16} />
+                <BadgeCheck size={iconSize.sm} />
                 {profile.name}
               </a>
               <a
@@ -266,7 +293,7 @@ function Header({ profile }: { profile: BusinessProfile | null }) {
                 href="#new-case"
                 onClick={close}
               >
-                <Plus size={16} /> New Case
+                <Plus size={iconSize.sm} /> New Case
               </a>
             </>
           ) : (
@@ -305,16 +332,16 @@ function CaseCard({ item }: { item: CaseFile }) {
       </div>
       <div className="record-side">
         <div className="verified-label">
-          <BadgeCheck size={16} /> Verified owner record
+          <BadgeCheck size={iconSize.sm} /> Verified owner record
         </div>
         <h3>{item.businessName}</h3>
         <p>{item.statement}</p>
         <div className="receipt-line">
-          <FileCheck2 size={17} />
+          <FileCheck2 size={iconSize.sm} />
           {item.evidence.length} supporting records
         </div>
         <span className="text-link">
-          Read the full record <ArrowRight size={16} />
+          Read the full record <ArrowRight size={iconSize.sm} />
         </span>
       </div>
     </a>
@@ -346,7 +373,7 @@ function Home({
         <section className="hero">
           <div className="hero-inner">
             <div className="eyebrow">
-              <ShieldCheck size={16} /> Built for small business owners
+              <ShieldCheck size={iconSize.sm} /> Built for small business owners
             </div>
             <h1>
               Protect your business’s
@@ -364,22 +391,22 @@ function Home({
               >
                 {profile ? (
                   <>
-                    <Plus size={18} /> Create New Case
+                    <Plus size={iconSize.md} /> Create New Case
                   </>
                 ) : (
                   <>
-                    Set Up Business Profile <ArrowRight size={18} />
+                    Set Up Business Profile <ArrowRight size={iconSize.md} />
                   </>
                 )}
               </a>
               <a className="browse-link" href="#home?section=cases">
-                Browse Public Cases <ArrowDown size={16} />
+                Browse Public Cases <ArrowDown size={iconSize.sm} />
               </a>
             </div>
           </div>
           <div className="hero-preview" aria-label="Example verified case">
             <div className="preview-top">
-              <div className="mini-logo">BS</div>
+              <LogoMark className="mini-logo" />
               <span>VERIFIED CASE FILE</span>
               <span className="case-number">#1042</span>
             </div>
@@ -389,7 +416,7 @@ function Home({
                 <strong>Harbor Street Auto</strong>
                 <span>Portland, Maine</span>
               </div>
-              <BadgeCheck className="verified-icon" size={22} />
+              <BadgeCheck className="verified-icon" size={iconSize.lg} />
             </div>
             <div className="preview-columns">
               <div>
@@ -401,12 +428,12 @@ function Home({
                 <span className="micro-label accent">OWNER RECORD</span>
                 <p>Signed authorization and itemized estimate provided.</p>
                 <span className="evidence-stamp">
-                  <Check size={14} /> 3 records
+                  <Check size={iconSize.xs} /> 3 records
                 </span>
               </div>
             </div>
             <div className="preview-seal">
-              <ShieldCheck size={16} /> The review, the response, and the
+              <ShieldCheck size={iconSize.sm} /> The review, the response, and the
               records.
             </div>
           </div>
@@ -450,14 +477,137 @@ function Home({
       </main>
       <footer>
         <a className="logo footer-logo" href="#home">
-          <span className="logo-mark">
-            <span />
-          </span>
+          <LogoMark />
           BothSides
         </a>
         <p>Fair context, backed by records.</p>
+        <a className="back-link footer-about" href="#about">
+          About
+        </a>
       </footer>
     </>
+  )
+}
+
+function About() {
+  return (
+    <main className="about-page">
+      <div className="about-shell">
+        <a className="back-link" href="#home">
+          <ArrowLeft size={iconSize.sm} /> Back to home
+        </a>
+
+        <section className="about-intro">
+          <div className="about-intro-copy">
+            <span className="section-kicker">WHY BOTHSIDES EXISTS</span>
+            <h1>A fair record for businesses caught in the middle.</h1>
+            <p>
+              I created BothSides after watching a good business inherit a
+              reputation it did not earn—and seeing how hard it was to set the
+              record straight.
+            </p>
+            <div className="about-actions">
+              <a className="btn btn-primary btn-large" href="#setup-profile">
+                Tell your side <ArrowRight size={iconSize.sm} />
+              </a>
+              <a className="browse-link" href="#home?section=cases">
+                Explore public cases <ArrowDown size={iconSize.sm} />
+              </a>
+            </div>
+          </div>
+
+          <aside className="origin-card">
+            <div className="origin-icon">
+              <Sparkles size={iconSize.lg} />
+            </div>
+            <span>THE MOMENT THAT STARTED IT</span>
+            <blockquote>
+              “The review was hurting his shop, but it was not even about his
+              business.”
+            </blockquote>
+            <p>
+              That gap between what happened and what people saw online became
+              the reason to build something better.
+            </p>
+          </aside>
+        </section>
+
+        <section className="about-story">
+          <article className="story-copy">
+            <span className="section-kicker">A PERSONAL START</span>
+            <h2>My father’s new shop inherited an old problem.</h2>
+            <p>
+              My father recently opened his own auto shop. As he worked to earn
+              the trust of his customers, he found reviews attached to the
+              business that had been posted before he took over. He was not
+              responsible for those experiences, but getting the reviews
+              removed proved frustrating and difficult.
+            </p>
+            <p>
+              The confusion went beyond the change in ownership. A tow truck
+              company operates on the land next to his shop and has a similar
+              name. Customers often leave negative reviews meant for that
+              company on my father’s business profile instead. To someone
+              browsing online, the mistake is nearly impossible to see.
+            </p>
+            <div className="story-callout">
+              <MapPin size={iconSize.lg} />
+              <p>
+                Two nearby businesses. Similar names. One review profile taking
+                the blame.
+              </p>
+            </div>
+          </article>
+
+          <aside className="about-principles">
+            <span className="section-kicker">WHAT BUSINESSES NEED</span>
+            <div className="principle">
+              <FileCheck2 size={iconSize.lg} />
+              <div>
+                <strong>A place for verifiable context</strong>
+                <p>
+                  Not a heated reply—a clear account supported by records.
+                </p>
+              </div>
+            </div>
+            <div className="principle">
+              <Link2 size={iconSize.lg} />
+              <div>
+                <strong>One link that tells the full story</strong>
+                <p>
+                  Easy to share wherever an incomplete review appears.
+                </p>
+              </div>
+            </div>
+            <div className="principle">
+              <ShieldCheck size={iconSize.lg} />
+              <div>
+                <strong>Trust earned through transparency</strong>
+                <p>
+                  Readers can weigh both sides and decide for themselves.
+                </p>
+              </div>
+            </div>
+          </aside>
+        </section>
+
+        <section className="about-belief">
+          <div className="belief-icon">
+            <BadgeCheck size={iconSize.xl} />
+          </div>
+          <div>
+            <span className="section-kicker">THE BELIEF BEHIND THE PRODUCT</span>
+            <h2>Fairness does not mean silencing criticism.</h2>
+            <p>
+              BothSides gives responsible owners a durable way to add factual
+              context when a review is mistaken, incomplete, or attached to the
+              wrong business. The goal is simple: help people judge the full
+              record, not just the loudest version of it.
+            </p>
+          </div>
+        </section>
+      </div>
+    </main>
   )
 }
 
@@ -479,11 +629,11 @@ function ProfileForm({
     <main className="form-page">
       <div className="form-shell profile-shell">
         <a className="back-link" href="#home">
-          <ArrowLeft size={16} /> Back to home
+          <ArrowLeft size={iconSize.sm} /> Back to home
         </a>
         {notice && (
           <div className="notice">
-            <ShieldCheck size={20} />
+            <ShieldCheck size={iconSize.lg} />
             <div>
               <strong>Set up your business profile to create a case.</strong>
               <span>
@@ -526,7 +676,7 @@ function ProfileForm({
                   <option>Home Services</option>
                   <option>Retail</option>
                 </select>
-                <ChevronDown size={17} />
+                <ChevronDown size={iconSize.sm} />
               </div>
             </Field>
             <Field label="City">
@@ -554,7 +704,7 @@ function ProfileForm({
                 hint="Paste the Google Business Profile or Yelp page where customers leave reviews."
               >
                 <div className="input-with-icon">
-                  <Link2 size={18} />
+                  <Link2 size={iconSize.md} />
                   <input
                     name="reviewLink"
                     required
@@ -590,7 +740,7 @@ function ProfileForm({
               <div className="social-fields-grid">
                 <Field label="Instagram">
                   <div className="input-with-icon">
-                    <Link2 size={18} />
+                    <Link2 size={iconSize.md} />
                     <input
                       name="instagramUrl"
                       type="url"
@@ -602,7 +752,7 @@ function ProfileForm({
                 </Field>
                 <Field label="Facebook">
                   <div className="input-with-icon">
-                    <Link2 size={18} />
+                    <Link2 size={iconSize.md} />
                     <input
                       name="facebookUrl"
                       type="url"
@@ -614,7 +764,7 @@ function ProfileForm({
                 </Field>
                 <Field label="TikTok">
                   <div className="input-with-icon">
-                    <Link2 size={18} />
+                    <Link2 size={iconSize.md} />
                     <input
                       name="tiktokUrl"
                       type="url"
@@ -629,14 +779,14 @@ function ProfileForm({
           </div>
           <div className="form-footer">
             <div className="privacy-note">
-              <ShieldCheck size={18} />
+              <ShieldCheck size={iconSize.md} />
               <span>
                 Your manager name stays private. Only your business details
                 appear publicly.
               </span>
             </div>
             <Button type="submit">
-              Save Profile & Continue to New Case <ArrowRight size={17} />
+              Save Profile & Continue to New Case <ArrowRight size={iconSize.sm} />
             </Button>
           </div>
         </form>
@@ -663,7 +813,7 @@ function RatingPicker({
           onClick={() => onChange(star)}
           aria-label={`${star} stars`}
         >
-          <Star size={24} fill={star <= value ? "currentColor" : "none"} />
+          <Star size={iconSize.xl} fill={star <= value ? "currentColor" : "none"} />
         </button>
       ))}
       <span>
@@ -743,12 +893,12 @@ function NewCase({
       <div className="builder-shell">
         <div className="builder-top">
           <a className="back-link" href="#home">
-            <ArrowLeft size={16} /> Exit builder
+            <ArrowLeft size={iconSize.sm} /> Exit builder
           </a>
           <div className="publishing-as">
             <span>Publishing as</span>
             <strong>
-              <BadgeCheck size={17} /> {profile.name}
+              <BadgeCheck size={iconSize.sm} /> {profile.name}
             </strong>
             <a href="#setup-profile">Edit profile</a>
           </div>
@@ -779,7 +929,7 @@ function NewCase({
                   >
                     <span>{item === "Google" ? "G" : "Y"}</span>
                     {item}
-                    {platform === item && <Check size={15} />}
+                    {platform === item && <Check size={iconSize.xs} />}
                   </button>
                 ))}
               </div>
@@ -790,7 +940,7 @@ function NewCase({
                     hint="Paste the URL for the exact review this case addresses."
                   >
                     <div className="input-with-icon">
-                      <Link2 size={18} />
+                      <Link2 size={iconSize.md} />
                       <input
                         name="reviewUrl"
                         required
@@ -858,7 +1008,7 @@ function NewCase({
                       setPolished(false)
                     }}
                   >
-                    <RotateCcw size={16} /> Undo / Revert to Notes
+                    <RotateCcw size={iconSize.sm} /> Undo / Revert to Notes
                   </button>
                 ) : (
                   <button
@@ -867,7 +1017,7 @@ function NewCase({
                     onClick={polish}
                     disabled={!notes.trim()}
                   >
-                    <Sparkles size={16} /> Polish with AI
+                    <Sparkles size={iconSize.sm} /> Polish with AI
                   </button>
                 )}
                 <span>
@@ -888,7 +1038,7 @@ function NewCase({
                 private customer information.
               </p>
               <div className="evidence-entry">
-                <FileText size={20} />
+                <FileText size={iconSize.lg} />
                 <input
                   value={evidenceInput}
                   name="evidence"
@@ -911,7 +1061,7 @@ function NewCase({
                 <div className="evidence-list">
                   {evidence.map((item, index) => (
                     <span key={`${item}-${index}`}>
-                      <FileCheck2 size={15} />
+                      <FileCheck2 size={iconSize.xs} />
                       {item}
                       <button
                         type="button"
@@ -920,7 +1070,7 @@ function NewCase({
                           setEvidence(evidence.filter((_, i) => i !== index))
                         }
                       >
-                        <X size={14} />
+                        <X size={iconSize.xs} />
                       </button>
                     </span>
                   ))}
@@ -930,14 +1080,14 @@ function NewCase({
           </section>
           <div className="publish-bar">
             <div>
-              <ShieldCheck size={22} />
+              <ShieldCheck size={iconSize.lg} />
               <span>
                 <strong>Ready to publish?</strong>Anyone with the link will be
                 able to read this case.
               </span>
             </div>
             <Button type="submit">
-              Publish Case & Generate Link <ArrowRight size={17} />
+              Publish Case & Generate Link <ArrowRight size={iconSize.sm} />
             </Button>
           </div>
         </form>
@@ -976,7 +1126,7 @@ function CaseDetail({
     <main className="detail-page">
       <div className="detail-shell">
         <a className="back-link" href="#home?section=cases">
-          <ArrowLeft size={16} /> Back to public cases
+          <ArrowLeft size={iconSize.sm} /> Back to public cases
         </a>
         <div className="case-status">
           <span>
@@ -994,11 +1144,11 @@ function CaseDetail({
           </div>
           <div>
             <div className="verified-label">
-              <BadgeCheck size={17} /> Verified business owner
+              <BadgeCheck size={iconSize.sm} /> Verified business owner
             </div>
             <h1>{item.businessName}</h1>
             <p>
-              <MapPin size={15} />
+              <MapPin size={iconSize.xs} />
               {item.location}
               <span />
               {item.category}
@@ -1030,13 +1180,13 @@ function CaseDetail({
                 target="_blank"
                 rel="noreferrer"
               >
-                <Link2 size={16} /> View the original review
+                <Link2 size={iconSize.sm} /> View the original review
               </a>
             )}
           </div>
           <div className="detail-record">
             <div className="record-heading">
-              <ShieldCheck size={22} />
+              <ShieldCheck size={iconSize.lg} />
               <div>
                 <strong>Verified owner record</strong>
                 <span>Published by {item.businessName}</span>
@@ -1055,7 +1205,7 @@ function CaseDetail({
               <div>
                 {item.evidence.map((file) => (
                   <span key={file}>
-                    <FileCheck2 size={16} />
+                    <FileCheck2 size={iconSize.sm} />
                     {file}
                   </span>
                 ))}
@@ -1084,15 +1234,15 @@ function CaseDetail({
             <Button onClick={() => copy(snippet, "reply")} aria-live="polite">
               <StateIcon
                 active={copied === "reply"}
-                idle={<Clipboard size={17} />}
-                activeIcon={<Check size={17} />}
+                idle={<Clipboard size={iconSize.sm} />}
+                activeIcon={<Check size={iconSize.sm} />}
               />
               {copied === "reply" ? "Reply copied" : "Copy Reply with Link"}
             </Button>
           </div>
         </section>
         <div className="integrity-note">
-          <ShieldCheck size={21} />
+          <ShieldCheck size={iconSize.lg} />
           <p>
             <strong>About this record</strong>BothSides displays records
             supplied by the business alongside the original review. It does not
@@ -1131,11 +1281,11 @@ function BusinessProfilePage({
           </div>
           <div className="business-title">
             <div className="verified-label light">
-              <BadgeCheck size={17} /> Verified business profile
+              <BadgeCheck size={iconSize.sm} /> Verified business profile
             </div>
             <h1>{profile.name}</h1>
             <p>
-              <MapPin size={16} />
+              <MapPin size={iconSize.sm} />
               {profile.city}, {profile.state.toUpperCase()}
               <span />
               {profile.category}
@@ -1152,7 +1302,7 @@ function BusinessProfilePage({
                     target="_blank"
                     rel="noreferrer"
                   >
-                    <Link2 size={15} />
+                    <Link2 size={iconSize.xs} />
                     {social.label}
                   </a>
                 ))}
@@ -1164,7 +1314,7 @@ function BusinessProfilePage({
               Edit profile
             </a>
             <a className="btn btn-light" href="#new-case">
-              <Plus size={16} /> New case
+              <Plus size={iconSize.sm} /> New case
             </a>
           </div>
         </div>
@@ -1189,7 +1339,7 @@ function BusinessProfilePage({
         ) : (
           <div className="empty-state">
             <div>
-              <FileText size={28} />
+              <FileText size={iconSize.xxl} />
             </div>
             <h3>No cases published yet</h3>
             <p>
@@ -1197,7 +1347,7 @@ function BusinessProfilePage({
               share the case in your reply.
             </p>
             <a className="btn btn-primary" href="#new-case">
-              <Plus size={17} /> Create your first case
+              <Plus size={iconSize.sm} /> Create your first case
             </a>
           </div>
         )}
@@ -1265,6 +1415,8 @@ export default function App() {
     shareNext.current = false
   } else if (route.path === "business-profile" && profile) {
     view = <BusinessProfilePage profile={profile} cases={userCases} />
+  } else if (route.path === "about") {
+    view = <About />
   } else {
     view = <Home profile={profile} cases={allCases} />
   }

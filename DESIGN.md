@@ -8,7 +8,9 @@ BothSides uses the Tailwind UI Components Make Kit adapted for a calm, evidence-
 
 Application styling is defined in `src/index.css` and imports `@make-kits/tailwind-ui-components/style.css`. The file maps the kit’s palette, spacing, radius, weight, and typography primitives into product-level semantic aliases. Components must consume those variables rather than introducing isolated colors, spacing, typography, borders, radii, shadows, or motion values.
 
-Tailwind v4's `@theme inline` exposes the same semantic colors, font families, type scale, weights, radii, shadows, and spacing to utility classes. Update the aliases in `:root` to restyle existing screens and utility-based additions together. Component rules live in `@layer components` so intentional Tailwind utilities can override them. There is no separate `styles/global.css` in this project.
+Tailwind v4's `@theme inline` exposes the same semantic colors, font families, type scale, weights, radii, shadows, and spacing to utility classes. Update the aliases in `:root` to restyle existing screens and utility-based additions together. App component rules remain unlayered because the compiled kit hoists its empty `components` layer ahead of `base`; placing app rules in that layer would allow Preflight to erase component spacing and borders. Global element defaults remain in `@layer base`. There is no separate `styles/global.css` in this project.
+
+Lucide icons use the centralized `--icon-size-*` scale through the `iconSize` mapping in `src/App.tsx`; do not add numeric icon sizes directly in JSX.
 
 ## Typography
 

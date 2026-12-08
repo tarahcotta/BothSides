@@ -22,6 +22,7 @@ Business profiles may include optional Instagram, Facebook, and TikTok links.
 ## Surfaces
 
 - Public home and case feed
+- About and founder story
 - Business profile setup
 - New case builder
 - Public case detail
