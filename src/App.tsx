@@ -39,12 +39,14 @@ type BusinessProfile = {
   tiktokUrl?: string
 }
 
+type ReviewPlatform = "Google" | "Yelp" | "Other"
+
 type CaseFile = {
   id: string
   businessName: string
   category: string
   location: string
-  platform: "Google" | "Yelp"
+  platform: ReviewPlatform
   reviewUrl?: string
   reviewer: string
   rating: number
@@ -226,10 +228,12 @@ function Stars({
   )
 }
 
-function PlatformBadge({ platform }: { platform: "Google" | "Yelp" }) {
+function PlatformBadge({ platform }: { platform: ReviewPlatform }) {
+  const platformInitial = platform === "Google" ? "G" : platform === "Yelp" ? "Y" : "O"
+
   return (
     <span className={`platform platform-${platform.toLowerCase()}`}>
-      <span>{platform === "Google" ? "G" : "Y"}</span>
+      <span>{platformInitial}</span>
       {platform}
     </span>
   )
@@ -831,7 +835,7 @@ function NewCase({
   profile: BusinessProfile
   onPublish: (item: CaseFile) => void
 }) {
-  const [platform, setPlatform] = useState<"Google" | "Yelp">("Google")
+  const [platform, setPlatform] = useState<ReviewPlatform>("Google")
   const [rating, setRating] = useState(1)
   const [notes, setNotes] = useState("")
   const [originalNotes, setOriginalNotes] = useState("")
@@ -919,21 +923,48 @@ function NewCase({
             <div className="section-content">
               <h2>Original customer review</h2>
               <p>Copy the review exactly as it appears on the platform.</p>
-              <div className="platform-toggle">
-                {(["Google", "Yelp"] as const).map((item) => (
+              <>
+                {(["Google", "Yelp", "Other"] as const).map((item) => (
                   <button
                     type="button"
                     aria-pressed={platform === item}
-                    className={platform === item ? "active" : ""}
+                    aria-label={item === "Other" ? undefined : item}
+                    className={`platform-chip${item === "Google" ? " google-chip" : item === "Yelp" ? " yelp-chip" : ""}${platform === item ? " active" : ""}`}
                     onClick={() => setPlatform(item)}
                     key={item}
                   >
-                    <span>{item === "Google" ? "G" : "Y"}</span>
-                    {item}
-                    {platform === item && <Check size={iconSize.xs} />}
+                    {item === "Google" ? (
+                      <svg
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                        focusable="false"
+                      >
+                        <path
+                          fill="currentColor"
+                          d="M21.35 11.1H12v3.8h5.38c-.5 2.4-2.54 3.8-5.38 3.8a6.2 6.2 0 1 1 0-12.4c1.55 0 2.96.58 4.04 1.53l2.85-2.85A10.08 10.08 0 0 0 12 2a10 10 0 1 0 0 20c5.8 0 9.63-4.07 9.63-9.8 0-.66-.08-1.1-.28-1.1Z"
+                        />
+                      </svg>
+                    ) : item === "Yelp" ? (
+                      <svg
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                        focusable="false"
+                      >
+                        <path
+                          fill="currentColor"
+                          d="M11.2 2.2c-.1-.7.4-1.2 1.1-1.2h1.4c.7 0 1.2.6 1.1 1.3l-1.4 7c-.1.7-1 .9-1.4.4L8 4c-.4-.6 0-1.4.7-1.5l2.5-.3Zm3.8 8.1 5-2.2c.7-.3 1.4.2 1.5.9l.2 1.3c.1.7-.4 1.3-1.1 1.4l-5.3.7c-.7.1-1.1-.8-.3-2.1Zm0 3.7 4.5 2.8c.6.4.7 1.2.2 1.7l-1 1c-.5.5-1.3.4-1.7-.2l-3-4.2c-.4-.7.2-1.4 1-1.1Zm-2.8 1.2-.7 5.3c-.1.7-.8 1.2-1.5 1l-1.3-.4c-.7-.2-1-.9-.6-1.5l2.6-4.7c.4-.7 1.5-.5 1.5.3Zm-2.9-3-5.2-1.3c-.7-.2-1.1-.9-.8-1.6l.6-1.2c.3-.7 1.1-.9 1.7-.4L9.8 11c.6.5.3 1.5-.5 1.2Z"
+                        />
+                      </svg>
+                    ) : (
+                      <>
+                        <span>O</span>
+                        {item}
+                        {platform === item && <Check size={iconSize.xs} />}
+                      </>
+                    )}
                   </button>
                 ))}
-              </div>
+              </>
               <div className="form-grid review-grid">
                 <div className="full-span">
                   <Field

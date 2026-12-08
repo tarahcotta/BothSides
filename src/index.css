@@ -270,6 +270,7 @@ button:active, .btn:active { transform: scale(var(--press-scale)); }
 .platform > span { width: calc(var(--spacing) * 6); height: calc(var(--spacing) * 6); display: grid; place-items: center; border-radius: var(--radius-control); color: var(--primary-foreground); font-size: var(--type-caption); }
 .platform-google > span { background: var(--primary); }
 .platform-yelp > span { background: var(--destructive); }
+.platform-other > span { background: var(--accent-foreground); }
 .stars { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 2); color: var(--rating); }
 .star-row { display: flex; gap: calc(var(--spacing) * .5); }
 .stars strong { color: var(--foreground); font-size: var(--type-body-sm); }
@@ -358,12 +359,14 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
 .section-number { width: calc(var(--spacing) * 8); height: calc(var(--spacing) * 8); border-radius: var(--radius-round); display: grid; place-items: center; background: var(--foreground); color: var(--primary-foreground); font-size: var(--type-small); font-weight: var(--weight-bold); }
 .section-content h2 { font-family: var(--font-display); font-size: var(--type-title); font-weight: var(--weight-bold); letter-spacing: var(--tracking-heading); }
 .section-content > p { margin-top: calc(var(--spacing) * 1.5); color: var(--muted-foreground); font-size: var(--type-body-sm); }
-.platform-toggle { margin: calc(var(--spacing) * 6) 0; display: inline-flex; padding: calc(var(--spacing) * 1); background: var(--muted); border-radius: var(--radius-pill); gap: calc(var(--spacing) * 1); }
-.platform-toggle button { min-width: calc(var(--spacing) * 29); min-height: var(--hit-area); padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4); border-radius: var(--radius-pill); display: flex; align-items: center; gap: calc(var(--spacing) * 2); color: var(--muted-foreground); font-size: var(--type-small); font-weight: var(--weight-medium); }
-.platform-toggle button span { font-weight: var(--weight-bold); }
-.platform-toggle button:hover { background: var(--state-hover); }
-.platform-toggle button.active { color: var(--primary); background: var(--primary-soft); }
-.platform-toggle button svg { margin-left: auto; color: var(--success); }
+.platform-chip { min-width: calc(var(--spacing) * 29); min-height: var(--hit-area); margin: calc(var(--spacing) * 6) calc(var(--spacing) * 1) calc(var(--spacing) * 6) 0; padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4); border: var(--border-thin) solid var(--border); border-radius: var(--radius-pill); display: inline-flex; align-items: center; gap: calc(var(--spacing) * 2); color: var(--muted-foreground); background: var(--muted); font-size: var(--type-small); font-weight: var(--weight-medium); transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease); }
+.platform-chip span { font-weight: var(--weight-bold); }
+.platform-chip:hover { border-color: var(--primary); background: var(--state-hover); }
+.platform-chip.active { border-color: var(--primary); color: var(--primary-foreground); background: var(--primary); }
+.platform-chip.active:hover { border-color: var(--primary-hover); background: var(--primary-hover); }
+.platform-chip svg { margin-left: auto; color: currentColor; }
+.platform-chip.google-chip, .platform-chip.yelp-chip { width: var(--hit-area); min-width: var(--hit-area); padding: calc(var(--spacing) * 2); justify-content: center; }
+.platform-chip.google-chip svg, .platform-chip.yelp-chip svg { width: var(--icon-size-md); height: var(--icon-size-md); margin: 0; }
 .rating-picker { display: flex; align-items: center; gap: calc(var(--spacing) * 1); color: var(--rating); }
 .rating-picker button { width: var(--hit-area-compact); height: var(--hit-area-compact); display: grid; place-items: center; padding: calc(var(--spacing) * 1); }
 .rating-picker > span { margin-left: calc(var(--spacing) * 2); color: var(--muted-foreground); font-size: var(--type-small); }
