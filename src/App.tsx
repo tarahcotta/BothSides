@@ -499,19 +499,19 @@ function About() {
 
         <section className="about-intro">
           <div className="about-intro-copy">
-            <span className="section-kicker">WHY BOTHSIDES EXISTS</span>
-            <h1>A fair record for businesses caught in the middle.</h1>
+            <span className="section-kicker">WHY I BUILT BOTHSIDES</span>
+            <h1>This started with my dad's auto shop.</h1>
             <p>
-              I created BothSides after watching a good business inherit a
-              reputation it did not earn—and seeing how hard it was to set the
-              record straight.
+              My dad recently opened his own shop. Before long, he was spending
+              time defending himself against reviews that were not about him or
+              his team.
             </p>
             <div className="about-actions">
               <a className="btn btn-primary btn-large" href="#setup-profile">
-                Tell your side <ArrowRight size={iconSize.sm} />
+                Set up your business <ArrowRight size={iconSize.sm} />
               </a>
               <a className="browse-link" href="#home?section=cases">
-                Explore public cases <ArrowDown size={iconSize.sm} />
+                Read the cases <ArrowDown size={iconSize.sm} />
               </a>
             </div>
           </div>
@@ -520,71 +520,71 @@ function About() {
             <div className="origin-icon">
               <Sparkles size={iconSize.lg} />
             </div>
-            <span>THE MOMENT THAT STARTED IT</span>
+            <span>THE SHORT VERSION</span>
             <blockquote>
-              “The review was hurting his shop, but it was not even about his
-              business.”
+              "People were judging his shop for work his team never did."
             </blockquote>
             <p>
-              That gap between what happened and what people saw online became
-              the reason to build something better.
+              I kept thinking there had to be a better answer than posting
+              another frustrated reply and hoping people believed it.
             </p>
           </aside>
         </section>
 
         <section className="about-story">
           <article className="story-copy">
-            <span className="section-kicker">A PERSONAL START</span>
-            <h2>My father’s new shop inherited an old problem.</h2>
+            <span className="section-kicker">WHAT HAPPENED</span>
+            <h2>The reviews followed the address, not the owner.</h2>
             <p>
-              My father recently opened his own auto shop. As he worked to earn
-              the trust of his customers, he found reviews attached to the
-              business that had been posted before he took over. He was not
-              responsible for those experiences, but getting the reviews
-              removed proved frustrating and difficult.
+              When my dad took over the shop, the old reviews came with it.
+              Some described experiences from before he owned the business. He
+              tried to get them removed. They stayed up.
             </p>
             <p>
-              The confusion went beyond the change in ownership. A tow truck
-              company operates on the land next to his shop and has a similar
-              name. Customers often leave negative reviews meant for that
-              company on my father’s business profile instead. To someone
-              browsing online, the mistake is nearly impossible to see.
+              There is also a tow truck company on the land next to his shop.
+              It has a similar name, and people mix the two businesses up.
+              Complaints about a tow sometimes land on my dad's auto shop
+              instead. A new customer reading the review has no way to know
+              that.
             </p>
             <div className="story-callout">
               <MapPin size={iconSize.lg} />
               <p>
-                Two nearby businesses. Similar names. One review profile taking
-                the blame.
+                A complaint about the tow truck company can end up attached to
+                my dad's shop.
               </p>
             </div>
           </article>
 
           <aside className="about-principles">
-            <span className="section-kicker">WHAT BUSINESSES NEED</span>
+            <span className="section-kicker">WHAT I WANTED HIM TO HAVE</span>
             <div className="principle">
               <FileCheck2 size={iconSize.lg} />
               <div>
-                <strong>A place for verifiable context</strong>
+                <strong>Room to explain what happened</strong>
                 <p>
-                  Not a heated reply—a clear account supported by records.
+                  A calm account with the receipts, dates, and details to back
+                  it up.
                 </p>
               </div>
             </div>
             <div className="principle">
               <Link2 size={iconSize.lg} />
               <div>
-                <strong>One link that tells the full story</strong>
+                <strong>A link that fits in a review reply</strong>
                 <p>
-                  Easy to share wherever an incomplete review appears.
+                  The whole story rarely fits in the small reply box on Google
+                  or Yelp.
                 </p>
               </div>
             </div>
             <div className="principle">
               <ShieldCheck size={iconSize.lg} />
               <div>
-                <strong>Trust earned through transparency</strong>
+                <strong>A record people can check</strong>
                 <p>
-                  Readers can weigh both sides and decide for themselves.
+                  Customers should not have to take anyone's word for it. They
+                  can read both accounts and decide.
                 </p>
               </div>
             </div>
@@ -596,13 +596,14 @@ function About() {
             <BadgeCheck size={iconSize.xl} />
           </div>
           <div>
-            <span className="section-kicker">THE BELIEF BEHIND THE PRODUCT</span>
-            <h2>Fairness does not mean silencing criticism.</h2>
+            <span className="section-kicker">WHAT I'M TRYING TO BUILD</span>
+            <h2>BothSides is not a way to make bad reviews disappear.</h2>
             <p>
-              BothSides gives responsible owners a durable way to add factual
-              context when a review is mistaken, incomplete, or attached to the
-              wrong business. The goal is simple: help people judge the full
-              record, not just the loudest version of it.
+              Some criticism is fair. Business owners should answer for real
+              mistakes. But when a review belongs to the old owner, the
+              business next door, or only tells part of what happened, the
+              owner should have somewhere to show the receipts. I want
+              customers to read both sides and make up their own minds.
             </p>
           </div>
         </section>
