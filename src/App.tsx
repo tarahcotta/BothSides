@@ -926,14 +926,18 @@ function NewCase({
               <p className="platform-question" id="platform-question">
                 What platform hosts this review?
               </p>
-              <>
+              <div
+                className="platform-options"
+                role="group"
+                aria-labelledby="platform-question"
+              >
                 {(["Google", "Yelp", "Other"] as const).map((item) => (
                   <button
                     type="button"
                     aria-pressed={platform === item}
                     aria-describedby="platform-question"
                     aria-label={item === "Other" ? undefined : item}
-                    className={`platform-chip${item === "Google" ? " google-chip" : item === "Yelp" ? " yelp-chip" : ""}${platform === item ? " active" : ""}`}
+                    className={`platform-chip${item === "Google" ? " google-chip" : item === "Yelp" ? " yelp-chip" : " other-chip"}${platform === item ? " active" : ""}`}
                     onClick={() => setPlatform(item)}
                     key={item}
                   >
@@ -966,15 +970,11 @@ function NewCase({
                         <span>Yelp</span>
                       </>
                     ) : (
-                      <>
-                        <span>O</span>
-                        {item}
-                        {platform === item && <Check size={iconSize.xs} />}
-                      </>
+                      <span>Other</span>
                     )}
                   </button>
                 ))}
-              </>
+              </div>
               <div className="form-grid review-grid">
                 <div className="full-span">
                   <Field
