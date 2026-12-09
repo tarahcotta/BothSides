@@ -1,4 +1,4 @@
-import type { CollectionConfig } from "payload"
+import type { CollectionConfig, PayloadRequest } from "payload"
 import { APIError } from "payload"
 import { appUserId, isPayloadAdmin } from "../lib/access"
 import {
@@ -6,10 +6,49 @@ import {
   safeRevalidate,
   validateOptionalUrl,
 } from "../lib/case-utils"
+import { EVIDENCE_MAX_RECORDS } from "../lib/evidence-rules"
 
 export const REVIEW_PLATFORMS = ["Google", "Yelp", "Other"] as const
 
 const serverOwned = { create: () => false, update: () => false }
+
+const idOf = (value: unknown) =>
+  value && typeof value === "object"
+    ? (value as { id: string | number }).id
+    : (value as string | number | null | undefined)
+
+/**
+ * Owners may only attach files they uploaded themselves, so nobody can borrow
+ * another business's records to earn a verified badge.
+ */
+async function assertOwnsEvidence(
+  evidence: unknown,
+  ownerId: unknown,
+  req: PayloadRequest,
+) {
+  if (isPayloadAdmin({ req }) || !Array.isArray(evidence)) return
+  const fileIds = evidence
+    .map((row) => idOf((row as { file?: unknown })?.file))
+    .filter((id): id is string | number => id != null && id !== "")
+  if (!fileIds.length) return
+  if (new Set(fileIds.map(String)).size !== fileIds.length) {
+    throw new APIError("Each file can be attached only once.", 400)
+  }
+  const files = await req.payload.find({
+    collection: "evidence-files",
+    where: { id: { in: fileIds } },
+    depth: 0,
+    limit: fileIds.length,
+    overrideAccess: true,
+    req,
+  })
+  const allOwned =
+    files.docs.length === fileIds.length &&
+    files.docs.every((file) => idOf(file.owner) === ownerId)
+  if (!allOwned) {
+    throw new APIError("One of the attached files isn't yours.", 403)
+  }
+}
 
 /**
  * A published case file: the customer's review next to the owner's response.
@@ -56,10 +95,28 @@ export const Cases: CollectionConfig = {
         if (!isPayloadAdmin({ req }) && ownerId !== appUserId(req)) {
           throw new APIError("You can't publish cases for this business.", 403)
         }
+        await assertOwnsEvidence(data.evidence, ownerId, req)
         return { ...data, slug: caseSlug(business.name) }
       },
     ],
     afterChange: [
+      async ({ doc, req }) => {
+        // Publishing makes the attached files public (see EvidenceFiles).
+        const fileIds = (doc.evidence ?? [])
+          .map((row: { file?: unknown }) => idOf(row.file))
+          .filter((id: unknown): id is string | number => id != null)
+        if (fileIds.length) {
+          await req.payload.update({
+            collection: "evidence-files",
+            where: { id: { in: fileIds } },
+            data: { attached: true },
+            overrideAccess: true,
+            depth: 0,
+            req,
+          })
+        }
+        return doc
+      },
       async ({ doc, previousDoc }) => {
         await safeRevalidate([
           "/",
@@ -120,9 +177,18 @@ export const Cases: CollectionConfig = {
     {
       name: "evidence",
       type: "array",
-      maxRows: 20,
+      maxRows: EVIDENCE_MAX_RECORDS,
       labels: { singular: "Record", plural: "Supporting records" },
-      fields: [{ name: "label", type: "text", required: true, maxLength: 200 }],
+      fields: [
+        { name: "label", type: "text", required: true, maxLength: 200 },
+        {
+          // Optional: a record without a file still shows, but the case only
+          // counts as verified when every record has one.
+          name: "file",
+          type: "upload",
+          relationTo: "evidence-files",
+        },
+      ],
     },
     { name: "timeline", type: "text", maxLength: 500 },
   ],

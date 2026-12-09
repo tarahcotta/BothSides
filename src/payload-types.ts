@@ -164,6 +164,7 @@ export interface Config {
     tags: Tag;
     'business-profiles': BusinessProfile;
     cases: Case;
+    'evidence-files': EvidenceFile;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -179,6 +180,7 @@ export interface Config {
     tags: TagsSelect<false> | TagsSelect<true>;
     'business-profiles': BusinessProfilesSelect<false> | BusinessProfilesSelect<true>;
     cases: CasesSelect<false> | CasesSelect<true>;
+    'evidence-files': EvidenceFilesSelect<false> | EvidenceFilesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -504,6 +506,7 @@ export interface Case {
   evidence?:
     | {
         label: string;
+        file?: (string | null) | EvidenceFile;
         id?: string | null;
       }[]
     | null;
@@ -528,6 +531,45 @@ export interface Case {
       } | null);
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "evidence-files".
+ */
+export interface EvidenceFile {
+  id: string;
+  owner?: (string | null) | User;
+  sha256?: string | null;
+  attached?: boolean | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -817,6 +859,7 @@ export interface CasesSelect<T extends boolean = true> {
     | T
     | {
         label?: T;
+        file?: T;
         id?: T;
       };
   timeline?: T;
@@ -824,6 +867,28 @@ export interface CasesSelect<T extends boolean = true> {
   updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "evidence-files_select".
+ */
+export interface EvidenceFilesSelect<T extends boolean = true> {
+  owner?: T;
+  sha256?: T;
+  attached?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -908,7 +973,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases';
+    relatedCollection: 'admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files';
     where?:
       | {
           [k: string]: unknown;
@@ -930,7 +995,7 @@ export interface CollectionQueryWidget {
  */
 export interface ActivityWidget {
   data?: {
-    excludedCollections?: ('admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases')[] | null;
+    excludedCollections?: ('admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
