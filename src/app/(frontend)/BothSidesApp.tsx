@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react"
+import { checkStatement, tidyStatement } from "./statementCheck"
 import {
   ArrowDown,
   ArrowLeft,
@@ -19,13 +20,16 @@ import {
   FileCheck2,
   FileText,
   Link2,
+  ListChecks,
   MapPin,
   Menu,
+  Paperclip,
   Plus,
   RotateCcw,
   ShieldCheck,
   Sparkles,
   Star,
+  Store,
   X,
 } from "lucide-react"
 
@@ -43,6 +47,18 @@ type BusinessProfile = {
 
 type ReviewPlatform = "Google" | "Yelp" | "Other"
 
+type EvidenceFile = {
+  name: string
+  type: string
+  size: number
+  dataUrl: string
+}
+
+type EvidenceItem = {
+  label: string
+  file?: EvidenceFile
+}
+
 type CaseFile = {
   id: string
   businessName: string
@@ -54,7 +70,7 @@ type CaseFile = {
   rating: number
   review: string
   statement: string
-  evidence: string[]
+  evidence: EvidenceItem[]
   date: string
   timeline: string
 }
@@ -70,6 +86,94 @@ const iconSize = {
   xxl: "var(--icon-size-xxl)",
 } as const
 
+function sampleDocument(title: string, lines: string[]): EvidenceFile {
+  const escape = (value: string) =>
+    value.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+  const rows = lines
+    .map(
+      (line, index) =>
+        `<text x="32" y="${132 + index * 34}" font-size="17" fill="#1e293b">${escape(line)}</text>`,
+    )
+    .join("")
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="560" height="320" viewBox="0 0 560 320"><rect width="560" height="320" fill="#f8fafc"/><rect x="12" y="12" width="536" height="296" rx="10" fill="#fff" stroke="#cbd5e1"/><text x="32" y="64" font-family="sans-serif" font-size="24" font-weight="700" fill="#0f172a">${escape(title)}</text><line x1="32" y1="88" x2="528" y2="88" stroke="#e2e8f0"/><g font-family="sans-serif">${rows}</g><text x="528" y="292" text-anchor="end" font-family="sans-serif" font-size="13" fill="#94a3b8">SAMPLE DOCUMENT</text></svg>`
+  return {
+    name: `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.svg`,
+    type: "image/svg+xml",
+    size: svg.length,
+    dataUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+  }
+}
+
+type EvidenceLevel = "attached" | "listed" | "statement"
+
+const levelCopy: Record<
+  EvidenceLevel,
+  { label: string; meaning: string }
+> = {
+  attached: {
+    label: "Records attached",
+    meaning:
+      "The business uploaded at least one record. You can open it and judge it yourself.",
+  },
+  listed: {
+    label: "Records named, not shown",
+    meaning:
+      "The business says these records exist but has not uploaded them.",
+  },
+  statement: {
+    label: "Owner statement only",
+    meaning: "The business gave its account without naming any records.",
+  },
+}
+
+function evidenceLevel(item: CaseFile): EvidenceLevel {
+  if (item.evidence.some((record) => record.file)) return "attached"
+  if (item.evidence.length) return "listed"
+  return "statement"
+}
+
+function evidenceSummary(item: CaseFile) {
+  const total = item.evidence.length
+  const attached = item.evidence.filter((record) => record.file).length
+  if (!total) return "No records provided"
+  if (attached === total)
+    return `${total} ${total === 1 ? "record" : "records"} attached`
+  if (attached) return `${attached} of ${total} records attached`
+  return `${total} ${total === 1 ? "record" : "records"} named, none attached`
+}
+
+function EvidenceBadge({
+  item,
+  className = "",
+}: {
+  item: CaseFile
+  className?: string
+}) {
+  const level = evidenceLevel(item)
+  const Icon =
+    level === "attached" ? FileCheck2 : level === "listed" ? FileText : Store
+  return (
+    <div className={`evidence-badge level-${level} ${className}`}>
+      <Icon size={iconSize.sm} /> {levelCopy[level].label}
+    </div>
+  )
+}
+
+const MAX_FILE_BYTES = 1_500_000
+
+function formatBytes(bytes: number) {
+  return bytes > 1_000_000
+    ? `${(bytes / 1_000_000).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1000))} KB`
+}
+
+async function openEvidenceFile(file: EvidenceFile) {
+  const blob = await (await fetch(file.dataUrl)).blob()
+  const url = URL.createObjectURL(blob)
+  window.open(url, "_blank", "noopener")
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
 const sampleCases: CaseFile[] = [
   {
     id: "harbor-1042",
@@ -84,7 +188,25 @@ const sampleCases: CaseFile[] = [
       "They charged me for a repair I never approved and kept my car for nearly a week. No one would return my calls.",
     statement:
       "The vehicle arrived with an intermittent electrical fault. The customer approved a two-hour diagnostic in writing. We paused all work after identifying a failed control module and sent an estimate the same afternoon. No repair charge was added.",
-    evidence: ["Signed diagnostic authorization", "Call log", "Estimate #1042"],
+    evidence: [
+      {
+        label: "Signed diagnostic authorization",
+        file: sampleDocument("Diagnostic authorization", [
+          "Customer approves 2.0 hr diagnostic",
+          "No repairs without written estimate",
+          "Signed: J. D.   May 8",
+        ]),
+      },
+      { label: "Call log" },
+      {
+        label: "Estimate #1042",
+        file: sampleDocument("Estimate #1042", [
+          "Control module (part + labor)",
+          "Sent to customer May 9, 2:14 PM",
+          "Status: not approved",
+        ]),
+      },
+    ],
     date: "May 14, 2025",
     timeline:
       "May 8 · Vehicle received   /   May 9 · Estimate sent   /   May 10 · Vehicle collected",
@@ -103,9 +225,9 @@ const sampleCases: CaseFile[] = [
     statement:
       "The party arrived 38 minutes after the reservation grace period. We seated them at the next available table 22 minutes later and removed two entrées from the bill as a courtesy.",
     evidence: [
-      "Reservation activity",
-      "Itemized receipt",
-      "Manager incident note",
+      { label: "Reservation activity" },
+      { label: "Itemized receipt" },
+      { label: "Manager incident note" },
     ],
     date: "April 26, 2025",
     timeline:
@@ -124,7 +246,18 @@ const sampleCases: CaseFile[] = [
       "The electrician never showed up, then billed a cancellation fee. Completely unprofessional.",
     statement:
       "Our technician arrived inside the confirmed service window and waited for 24 minutes. Three calls and one text went unanswered. The invoice reflects the disclosed dispatch fee, not a cancellation charge.",
-    evidence: ["GPS arrival record", "Call attempts", "Service agreement"],
+    evidence: [
+      {
+        label: "GPS arrival record",
+        file: sampleDocument("Vehicle GPS log", [
+          "10:12 AM  Arrived at service address",
+          "10:36 AM  Departed",
+          "Window confirmed: 10:00 AM to 12:00 PM",
+        ]),
+      },
+      { label: "Call attempts" },
+      { label: "Service agreement" },
+    ],
     date: "March 8, 2025",
     timeline:
       "10:12 AM · Arrival   /   10:15–10:31 AM · Contact attempts   /   10:36 AM · Departure",
@@ -143,7 +276,21 @@ function readProfile(): BusinessProfile | null {
 function readCases(): CaseFile[] {
   if (typeof localStorage === "undefined") return []
   try {
-    return JSON.parse(localStorage.getItem(CASES_KEY) || "[]")
+    const stored: CaseFile[] = JSON.parse(
+      localStorage.getItem(CASES_KEY) || "[]",
+    )
+    // Cases saved before files existed stored evidence as plain names.
+    return stored.map((item) => ({
+      ...item,
+      evidence: (item.evidence as unknown[])
+        .map((record) =>
+          typeof record === "string" ? { label: record } : record,
+        )
+        .filter(
+          (record) =>
+            (record as EvidenceItem).label !== "Owner statement",
+        ) as EvidenceItem[],
+    }))
   } catch {
     return []
   }
@@ -296,7 +443,7 @@ function Header({ profile }: { profile: BusinessProfile | null }) {
                 href="#business-profile"
                 onClick={close}
               >
-                <BadgeCheck size={iconSize.sm} />
+                <Store size={iconSize.sm} />
                 {profile.name}
               </a>
               <a
@@ -342,14 +489,12 @@ function CaseCard({ item }: { item: CaseFile }) {
         <span className="reviewer">— {item.reviewer}</span>
       </div>
       <div className="record-side">
-        <div className="verified-label">
-          <BadgeCheck size={iconSize.sm} /> Verified owner record
-        </div>
+        <EvidenceBadge item={item} />
         <h3>{item.businessName}</h3>
         <p>{item.statement}</p>
-        <div className="receipt-line">
-          <FileCheck2 size={iconSize.sm} />
-          {item.evidence.length} supporting records
+        <div className={`receipt-line level-${evidenceLevel(item)}`}>
+          <Paperclip size={iconSize.sm} />
+          {evidenceSummary(item)}
         </div>
         <span className="text-link">
           Read the full record <ArrowRight size={iconSize.sm} />
@@ -415,10 +560,10 @@ function Home({
               </a>
             </div>
           </div>
-          <div className="hero-preview" aria-label="Example verified case">
+          <div className="hero-preview" aria-label="Example case file">
             <div className="preview-top">
               <LogoMark className="mini-logo" />
-              <span>VERIFIED CASE FILE</span>
+              <span>PUBLIC CASE FILE</span>
               <span className="case-number">#1042</span>
             </div>
             <div className="preview-business">
@@ -427,7 +572,6 @@ function Home({
                 <strong>Harbor Street Auto</strong>
                 <span>Portland, Maine</span>
               </div>
-              <BadgeCheck className="verified-icon" size={iconSize.lg} />
             </div>
             <div className="preview-columns">
               <div>
@@ -439,7 +583,7 @@ function Home({
                 <span className="micro-label accent">OWNER RECORD</span>
                 <p>Signed authorization and itemized estimate provided.</p>
                 <span className="evidence-stamp">
-                  <Check size={iconSize.xs} /> 3 records
+                  <Paperclip size={iconSize.xs} /> 2 of 3 records attached
                 </span>
               </div>
             </div>
@@ -459,7 +603,7 @@ function Home({
           <div>
             <span>02</span>
             <strong>Add the missing context</strong>
-            <p>Write what happened and name your records.</p>
+            <p>Write what happened and attach your records.</p>
           </div>
           <div>
             <span>03</span>
@@ -649,7 +793,7 @@ function ProfileForm({
             <div>
               <strong>Set up your business profile to create a case.</strong>
               <span>
-                Readers need to know which verified business is responding.
+                Readers need to know which business is responding.
               </span>
             </div>
           </div>
@@ -731,7 +875,7 @@ function ProfileForm({
             <div className="full-span">
               <Field
                 label="Owner or manager name"
-                hint="For verification only. This name stays private."
+                hint="Kept private. It is never shown on your cases."
               >
                 <input
                   name="ownerName"
@@ -840,44 +984,79 @@ function NewCase({
   onPublish,
 }: {
   profile: BusinessProfile
-  onPublish: (item: CaseFile) => void
+  onPublish: (item: CaseFile) => string | null
 }) {
   const [platform, setPlatform] = useState<ReviewPlatform>("Google")
   const [rating, setRating] = useState(1)
   const [notes, setNotes] = useState("")
-  const [originalNotes, setOriginalNotes] = useState("")
-  const [polished, setPolished] = useState(false)
-  const [evidence, setEvidence] = useState<string[]>([])
+  const [checked, setChecked] = useState(false)
+  const [beforeFixes, setBeforeFixes] = useState<string | null>(null)
+  const [evidence, setEvidence] = useState<EvidenceItem[]>([])
   const [evidenceInput, setEvidenceInput] = useState("")
+  const [pendingFile, setPendingFile] = useState<EvidenceFile | null>(null)
+  const [fileError, setFileError] = useState("")
+  const [publishError, setPublishError] = useState("")
+  const fileInput = useRef<HTMLInputElement>(null)
 
-  const polish = () => {
-    if (!notes.trim()) return
-    setOriginalNotes(notes)
-    const cleaned = notes
-      .split(/\n|•|-/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .join(" ")
-    setNotes(`Here is what our records show. ${cleaned}`)
-    setPolished(true)
+  const issues = useMemo(
+    () => checkStatement(notes, evidence.length),
+    [notes, evidence.length],
+  )
+  const tidied = useMemo(() => tidyStatement(notes), [notes])
+  const mustFix = issues.filter((issue) => issue.severity === "fix").length
+  const hasFiles = evidence.some((record) => record.file)
+
+  const applyFixes = () => {
+    setBeforeFixes(notes)
+    setNotes(tidied)
+  }
+
+  const pickFile = (file: File | undefined) => {
+    setFileError("")
+    if (!file) return
+    if (!/^(image\/(png|jpeg|webp|gif)|application\/pdf)$/.test(file.type)) {
+      setFileError("Attach a photo (PNG, JPG, WebP) or a PDF.")
+      return
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setFileError(
+        `That file is ${formatBytes(file.size)}. Files must be under ${formatBytes(MAX_FILE_BYTES)}.`,
+      )
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () =>
+      setPendingFile({
+        name: file.name,
+        type: file.type,
+        size: file.size,
+        dataUrl: String(reader.result),
+      })
+    reader.onerror = () => setFileError("That file couldn't be read.")
+    reader.readAsDataURL(file)
   }
 
   const addEvidence = () => {
-    const value = evidenceInput.trim()
-    if (value) {
-      setEvidence([...evidence, value])
-      setEvidenceInput("")
-    }
+    const label =
+      evidenceInput.trim() ||
+      pendingFile?.name.replace(/\.[a-z0-9]+$/i, "") ||
+      ""
+    if (!label) return
+    setEvidence([...evidence, { label, file: pendingFile ?? undefined }])
+    setEvidenceInput("")
+    setPendingFile(null)
+    if (fileInput.current) fileInput.current.value = ""
   }
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    setPublishError("")
     const data = new FormData(event.currentTarget)
     const id = `${profile.name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)/g, "")}-${Date.now().toString().slice(-5)}`
-    onPublish({
+    const error = onPublish({
       id,
       businessName: profile.name,
       category: profile.category,
@@ -888,7 +1067,7 @@ function NewCase({
       rating,
       review: String(data.get("review")),
       statement: notes,
-      evidence: evidence.length ? evidence : ["Owner statement"],
+      evidence,
       date: new Date().toLocaleDateString("en-US", {
         month: "long",
         day: "numeric",
@@ -896,6 +1075,7 @@ function NewCase({
       }),
       timeline: `Published ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`,
     })
+    if (error) setPublishError(error)
   }
 
   return (
@@ -908,7 +1088,7 @@ function NewCase({
           <div className="publishing-as">
             <span>Publishing as</span>
             <strong>
-              <BadgeCheck size={iconSize.sm} /> {profile.name}
+              <Store size={iconSize.sm} /> {profile.name}
             </strong>
             <a href="#setup-profile">Edit profile</a>
           </div>
@@ -917,7 +1097,7 @@ function NewCase({
           <div>
             <h1>Write down what happened. Back it up with records.</h1>
             <p>
-              Stick to what you can verify. Add dates and name the records you
+              Stick to what you can show. Add dates and attach the records you
               have.
             </p>
           </div>
@@ -1032,47 +1212,111 @@ function NewCase({
                 Start with rough notes. Write down what the customer agreed to,
                 what your team did, and when it happened.
               </p>
-              <Field label="Your notes">
+              <Field label="Your statement">
                 <textarea
                   required
                   name="statement"
                   autoComplete="off"
                   rows={8}
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+                  onChange={(e) => {
+                    setNotes(e.target.value)
+                    setBeforeFixes(null)
+                  }}
                   placeholder={
                     "Write rough notes here.\n\nWhat did the customer agree to?\nWhat did your team do?\nWhich records back this up?"
                   }
                 />
               </Field>
-              <div className="ai-row">
-                {polished ? (
+              {!checked ? (
+                <div className="ai-row">
                   <button
                     type="button"
                     className="ai-button"
-                    onClick={() => {
-                      setNotes(originalNotes)
-                      setPolished(false)
-                    }}
-                  >
-                    <RotateCcw size={iconSize.sm} /> Restore my notes
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="ai-button"
-                    onClick={polish}
+                    onClick={() => setChecked(true)}
                     disabled={!notes.trim()}
                   >
-                    <Sparkles size={iconSize.sm} /> Clean up my notes
+                    <ListChecks size={iconSize.sm} /> Check my statement
                   </button>
-                )}
-                <span>
-                  {polished
-                    ? "Your statement is ready. Read it closely before you publish."
-                    : "This turns your notes into a neutral statement. It won't add new claims."}
-                </span>
-              </div>
+                  <span>
+                    Flags insults, guesses about motive, private details, and
+                    missing dates. It never rewrites your account.
+                  </span>
+                </div>
+              ) : (
+                <div className="statement-check" aria-live="polite">
+                  <div className="check-summary">
+                    <strong>
+                      {!notes.trim()
+                        ? "Write your statement to check it."
+                        : issues.length === 0
+                          ? "Nothing to flag."
+                          : mustFix
+                            ? `${mustFix} ${mustFix === 1 ? "thing" : "things"} to fix before publishing`
+                            : `${issues.length} ${issues.length === 1 ? "suggestion" : "suggestions"}`}
+                    </strong>
+                    <span>
+                      {issues.length === 0 && notes.trim()
+                        ? "Read it once more as a stranger would, then publish."
+                        : "This updates as you edit."}
+                    </span>
+                  </div>
+                  {issues.length > 0 && (
+                    <ul className="check-list">
+                      {issues.map((issue) => (
+                        <li key={issue.kind} className={`check-${issue.severity}`}>
+                          <span className="check-tag">
+                            {issue.severity === "fix" ? "Fix" : "Consider"}
+                          </span>
+                          <div>
+                            <strong>{issue.title}</strong>
+                            <p>{issue.advice}</p>
+                            {issue.matches.length > 0 && (
+                              <div className="check-matches">
+                                {issue.matches.map((match) => (
+                                  <mark key={match}>{match}</mark>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="check-actions">
+                    {beforeFixes !== null ? (
+                      <button
+                        type="button"
+                        className="ai-button"
+                        onClick={() => {
+                          setNotes(beforeFixes)
+                          setBeforeFixes(null)
+                        }}
+                      >
+                        <RotateCcw size={iconSize.sm} /> Undo fixes
+                      </button>
+                    ) : (
+                      tidied !== notes &&
+                      notes.trim() && (
+                        <button
+                          type="button"
+                          className="ai-button"
+                          onClick={applyFixes}
+                        >
+                          <Sparkles size={iconSize.sm} /> Apply safe fixes
+                        </button>
+                      )
+                    )}
+                    <span>
+                      {beforeFixes !== null
+                        ? "Fixed capitals, punctuation, and line breaks. Your words are unchanged."
+                        : tidied !== notes && notes.trim()
+                          ? "Tones down capitals and exclamation marks and joins bullet points into sentences. Wording stays yours."
+                          : ""}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           </section>
 
@@ -1081,8 +1325,8 @@ function NewCase({
             <div className="section-content">
               <h2>Records that back this up</h2>
               <p>
-                List the records that support your statement. Leave out customer
-                names and other private details.
+                Attach the records that support your statement. Readers can open
+                attached files. Records you only name show as “not shown”.
               </p>
               <div className="evidence-entry">
                 <FileText size={iconSize.lg} />
@@ -1100,19 +1344,56 @@ function NewCase({
                   }}
                   placeholder="Example: Invoice 1042 or security camera log"
                 />
-                <Button type="button" variant="secondary" onClick={addEvidence}>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
+                  className="sr-only"
+                  id="evidence-file"
+                  onChange={(e) => pickFile(e.target.files?.[0])}
+                />
+                <label htmlFor="evidence-file" className="btn btn-ghost attach-button">
+                  <Paperclip size={iconSize.sm} />
+                  {pendingFile ? "Change file" : "Attach file"}
+                </label>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={addEvidence}
+                  disabled={!evidenceInput.trim() && !pendingFile}
+                >
                   Add record
                 </Button>
               </div>
+              {pendingFile && (
+                <p className="pending-file">
+                  <Paperclip size={iconSize.xs} /> {pendingFile.name} (
+                  {formatBytes(pendingFile.size)}) will be attached when you add
+                  this record.
+                </p>
+              )}
+              {fileError && (
+                <p className="form-error" role="alert">
+                  {fileError}
+                </p>
+              )}
               {evidence.length > 0 && (
                 <div className="evidence-list">
                   {evidence.map((item, index) => (
-                    <span key={`${item}-${index}`}>
-                      <FileCheck2 size={iconSize.xs} />
-                      {item}
+                    <span
+                      key={`${item.label}-${index}`}
+                      className={item.file ? "is-attached" : "is-named"}
+                    >
+                      {item.file ? (
+                        <FileCheck2 size={iconSize.xs} />
+                      ) : (
+                        <FileText size={iconSize.xs} />
+                      )}
+                      {item.label}
+                      <small>{item.file ? "Attached" : "Name only"}</small>
                       <button
                         type="button"
-                        aria-label={`Remove ${item}`}
+                        aria-label={`Remove ${item.label}`}
                         onClick={() =>
                           setEvidence(evidence.filter((_, i) => i !== index))
                         }
@@ -1123,20 +1404,36 @@ function NewCase({
                   ))}
                 </div>
               )}
+              {hasFiles && (
+                <label className="privacy-confirm">
+                  <input type="checkbox" required name="privacyConfirmed" />
+                  <span>
+                    I have covered customer names, contact details, and payment
+                    numbers in these files. Anyone with the link can open them.
+                  </span>
+                </label>
+              )}
             </div>
           </section>
           <div className="publish-bar">
             <div>
               <ShieldCheck size={iconSize.lg} />
               <span>
-                <strong>Ready to publish?</strong> Anyone with the link can read
-                the review, your statement, and the record names.
+                <strong>Ready to publish?</strong>{" "}
+                {mustFix
+                  ? `Your statement has ${mustFix} flagged ${mustFix === 1 ? "problem" : "problems"}. Fix ${mustFix === 1 ? "it" : "them"} first so readers take it seriously.`
+                  : "Anyone with the link can read the review, your statement, and any files you attach."}
               </span>
             </div>
             <Button type="submit">
               Publish case and get link <ArrowRight size={iconSize.sm} />
             </Button>
           </div>
+          {publishError && (
+            <p className="form-error publish-error" role="alert">
+              {publishError}
+            </p>
+          )}
         </form>
       </div>
     </main>
@@ -1190,8 +1487,8 @@ function CaseDetail({
               .join("")}
           </div>
           <div>
-            <div className="verified-label">
-              <BadgeCheck size={iconSize.sm} /> Verified business owner
+            <div className="profile-label">
+              <Store size={iconSize.sm} /> Business-provided profile
             </div>
             <h1>{item.businessName}</h1>
             <p>
@@ -1233,11 +1530,8 @@ function CaseDetail({
           </div>
           <div className="detail-record">
             <div className="record-heading">
-              <ShieldCheck size={iconSize.lg} />
-              <div>
-                <strong>Verified owner record</strong>
-                <span>Published by {item.businessName}</span>
-              </div>
+              <EvidenceBadge item={item} />
+              <span>Published by {item.businessName}</span>
             </div>
             <div className="timeline">
               <span>TIMELINE</span>
@@ -1249,15 +1543,69 @@ function CaseDetail({
             </div>
             <div className="attachments">
               <span>SUPPORTING RECORDS</span>
-              <div>
-                {item.evidence.map((file) => (
-                  <span key={file}>
-                    <FileCheck2 size={iconSize.sm} />
-                    {file}
-                  </span>
-                ))}
-              </div>
+              {item.evidence.length ? (
+                <ul className="record-list">
+                  {item.evidence.map((record, index) => (
+                    <li key={`${record.label}-${index}`}>
+                      {record.file ? (
+                        <button
+                          type="button"
+                          className="record-file"
+                          onClick={() => openEvidenceFile(record.file!)}
+                          aria-label={`Open ${record.label} (opens in a new tab)`}
+                        >
+                          {record.file.type.startsWith("image/") ? (
+                            <img src={record.file.dataUrl} alt="" />
+                          ) : (
+                            <span className="record-file-icon">
+                              <FileText size={iconSize.lg} />
+                              PDF
+                            </span>
+                          )}
+                          <span className="record-file-meta">
+                            <strong>{record.label}</strong>
+                            <span>
+                              <FileCheck2 size={iconSize.xs} /> Attached ·
+                              Open file
+                            </span>
+                          </span>
+                        </button>
+                      ) : (
+                        <div className="record-named">
+                          <FileText size={iconSize.sm} />
+                          <span>
+                            <strong>{record.label}</strong>
+                            <span>Named only. File not provided.</span>
+                          </span>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="no-records">
+                  The business did not name any records for this case.
+                </p>
+              )}
             </div>
+            <details className="level-explainer">
+              <summary>What does “{levelCopy[evidenceLevel(item)].label}” mean?</summary>
+              <ul>
+                {(Object.keys(levelCopy) as EvidenceLevel[]).map((level) => (
+                  <li
+                    key={level}
+                    className={level === evidenceLevel(item) ? "current" : ""}
+                  >
+                    <strong>{levelCopy[level].label}</strong>
+                    <span>{levelCopy[level].meaning}</span>
+                  </li>
+                ))}
+              </ul>
+              <p>
+                BothSides has not checked these records. The label only tells
+                you what the business has shared.
+              </p>
+            </details>
           </div>
         </section>
         <section className={`share-tool ${shareOpen ? "highlight" : ""}`}>
@@ -1293,7 +1641,8 @@ function CaseDetail({
           <p>
             <strong>About this record</strong>BothSides displays records
             supplied by the business alongside the original review. It does not
-            remove reviews or decide which side is right.
+            check those records, remove reviews, or decide which side is
+            right.
           </p>
         </div>
       </div>
@@ -1327,8 +1676,8 @@ function BusinessProfilePage({
               .join("")}
           </div>
           <div className="business-title">
-            <div className="verified-label light">
-              <BadgeCheck size={iconSize.sm} /> Verified business profile
+            <div className="profile-label light">
+              <Store size={iconSize.sm} /> Business-provided profile
             </div>
             <h1>{profile.name}</h1>
             <p>
@@ -1435,12 +1784,17 @@ export default function App() {
     window.location.hash = "#new-case"
   }
 
-  const publishCase = (item: CaseFile) => {
+  const publishCase = (item: CaseFile): string | null => {
     const next = [item, ...userCases]
-    localStorage.setItem(CASES_KEY, JSON.stringify(next))
+    try {
+      localStorage.setItem(CASES_KEY, JSON.stringify(next))
+    } catch {
+      return "This browser is out of space for attached files. Remove a file or use smaller photos, then publish again."
+    }
     setUserCases(next)
     shareNext.current = true
     window.location.hash = `#case-detail?id=${item.id}`
+    return null
   }
 
   let view: ReactNode
