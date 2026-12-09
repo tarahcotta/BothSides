@@ -23,7 +23,16 @@
     "@payloadcms/richtext-lexical": "4.0.0-beta.12",
     "@payloadcms/translations": "4.0.0-beta.12",
     "@payloadcms/ui": "4.0.0-beta.12",
-    "@vercel/speed-insights": "^2.1.1",
+    "graphql": "^16.8.1",
+    "html-react-parser": "^5.2.10",
+    "monaco-editor": "0.55.1",
+    "next": "16.4.6",
+    "payload": "4.0.0-beta.12",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@make-kits/tailwind-ui-components": "0.0.2",
+    "@emotion/react": "11.14.0",
+    "@emotion/styled": "11.14.1",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "cmdk": "1.1.1",
@@ -57,6 +66,7 @@
     "vaul": "1.1.2"
   },
   "devDependencies": {
+    "@google/gemini-cli": "0.73.0",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "24.12.3",
     "@types/react": "19.3.0",
@@ -71,9 +81,6 @@
     "pnpm": "^9 || ^10 || ^11"
   },
   "pnpm": {
-    "overrides": {
-      "@make-kits/tailwind-ui-components": "file:./vendor/tailwind-ui-components"
-    },
     "onlyBuiltDependencies": [
       "esbuild",
       "unrs-resolver"

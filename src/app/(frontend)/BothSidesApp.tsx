@@ -61,7 +61,6 @@ type CaseFile = {
 
 const PROFILE_KEY = "bothsides-profile"
 const CASES_KEY = "bothsides-cases"
-const OWNER_KEY = "bothsides-owner-token"
 const iconSize = {
   xs: "var(--icon-size-xs)",
   sm: "var(--icon-size-sm)",
@@ -148,14 +147,6 @@ function readCases(): CaseFile[] {
   } catch {
     return []
   }
-}
-
-function getOwnerToken() {
-  const existing = localStorage.getItem(OWNER_KEY)
-  if (existing) return existing
-  const token = crypto.randomUUID()
-  localStorage.setItem(OWNER_KEY, token)
-  return token
 }
 
 function routeFromHash() {
@@ -1414,90 +1405,13 @@ function BusinessProfilePage({
 
 export default function App() {
   const [route, setRoute] = useState(routeFromHash)
-  const [profile, setProfile] = useState<BusinessProfile | null>(null)
-  const [userCases, setUserCases] = useState<CaseFile[]>([])
+  const [profile, setProfile] = useState<BusinessProfile | null>(readProfile)
+  const [userCases, setUserCases] = useState<CaseFile[]>(readCases)
   const [profileNotice, setProfileNotice] = useState(false)
-  const [dataError, setDataError] = useState("")
   const shareNext = useRef(false)
   const allCases = useMemo(() => [...userCases, ...sampleCases], [userCases])
 
   useEffect(() => {
-    const ownerToken = getOwnerToken()
-    const request = async (
-      path: string,
-      init?: RequestInit,
-    ): Promise<Record<string, unknown>> => {
-      const response = await fetch(path, {
-        ...init,
-        headers: {
-          "Content-Type": "application/json",
-          "x-bothsides-owner": ownerToken,
-          ...init?.headers,
-        },
-      })
-      const result = (await response.json()) as Record<string, unknown>
-      if (!response.ok) {
-        throw new Error(
-          typeof result.error === "string" ? result.error : "Request failed.",
-        )
-      }
-      return result
-    }
-
-    const loadData = async () => {
-      const localProfile = readProfile()
-      const localCases = readCases()
-      try {
-        const [profileResult, casesResult] = await Promise.all([
-          request("/data/profile"),
-          request("/data/cases"),
-        ])
-        let savedProfile =
-          (profileResult.profile as BusinessProfile | null | undefined) ?? null
-
-        if (!savedProfile && localProfile) {
-          const migrated = await request("/data/profile", {
-            method: "PUT",
-            body: JSON.stringify(localProfile),
-          })
-          savedProfile = migrated.profile as BusinessProfile
-        }
-
-        let savedCases = Array.isArray(casesResult.cases)
-          ? (casesResult.cases as CaseFile[])
-          : []
-        if (savedProfile && localCases.length) {
-          const existingIds = new Set(savedCases.map((item) => item.id))
-          for (const item of localCases) {
-            if (existingIds.has(item.id)) continue
-            const migrated = await request("/data/cases", {
-              method: "POST",
-              body: JSON.stringify(item),
-            })
-            const migratedCase = migrated.case as CaseFile
-            savedCases = [migratedCase, ...savedCases]
-            existingIds.add(migratedCase.id)
-          }
-        }
-
-        if (savedProfile) {
-          localStorage.setItem(PROFILE_KEY, JSON.stringify(savedProfile))
-        }
-        localStorage.setItem(CASES_KEY, JSON.stringify(savedCases))
-        setProfile(savedProfile)
-        setUserCases(savedCases)
-        setDataError("")
-      } catch {
-        setProfile(localProfile)
-        setUserCases(localCases)
-        setDataError(
-          "Saved data could not be reached. Changes will stay in this browser until the connection returns.",
-        )
-      }
-    }
-
-    void loadData()
-
     const onHashChange = () => {
       const next = routeFromHash()
       if (next.path === "new-case" && !readProfile()) {
@@ -1514,66 +1428,19 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHashChange)
   }, [])
 
-  const saveProfile = async (next: BusinessProfile) => {
-    try {
-      const response = await fetch("/data/profile", {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          "x-bothsides-owner": getOwnerToken(),
-        },
-        body: JSON.stringify(next),
-      })
-      const result = (await response.json()) as {
-        error?: string
-        profile?: BusinessProfile
-      }
-      if (!response.ok || !result.profile) {
-        throw new Error(result.error || "Could not save the profile.")
-      }
-      localStorage.setItem(PROFILE_KEY, JSON.stringify(result.profile))
-      setProfile(result.profile)
-      setProfileNotice(false)
-      setDataError("")
-      window.location.hash = "#new-case"
-    } catch (error) {
-      setDataError(
-        error instanceof Error ? error.message : "Could not save the profile.",
-      )
-    }
+  const saveProfile = (next: BusinessProfile) => {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(next))
+    setProfile(next)
+    setProfileNotice(false)
+    window.location.hash = "#new-case"
   }
 
-  const publishCase = async (item: CaseFile) => {
-    try {
-      const response = await fetch("/data/cases", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-bothsides-owner": getOwnerToken(),
-        },
-        body: JSON.stringify(item),
-      })
-      const result = (await response.json()) as {
-        error?: string
-        case?: CaseFile
-      }
-      if (!response.ok || !result.case) {
-        throw new Error(result.error || "Could not publish this case.")
-      }
-      const next = [
-        result.case,
-        ...userCases.filter((existing) => existing.id !== result.case?.id),
-      ]
-      localStorage.setItem(CASES_KEY, JSON.stringify(next))
-      setUserCases(next)
-      setDataError("")
-      shareNext.current = true
-      window.location.hash = `#case-detail?id=${result.case.id}`
-    } catch (error) {
-      setDataError(
-        error instanceof Error ? error.message : "Could not publish this case.",
-      )
-    }
+  const publishCase = (item: CaseFile) => {
+    const next = [item, ...userCases]
+    localStorage.setItem(CASES_KEY, JSON.stringify(next))
+    setUserCases(next)
+    shareNext.current = true
+    window.location.hash = `#case-detail?id=${item.id}`
   }
 
   let view: ReactNode
@@ -1604,11 +1471,6 @@ export default function App() {
   return (
     <div className="app">
       <Header profile={profile} />
-      {dataError && (
-        <div className="data-error" role="alert">
-          {dataError}
-        </div>
-      )}
       {view}
     </div>
   )

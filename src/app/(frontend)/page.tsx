@@ -1,5 +1,5 @@
-import App from "./BothSidesApp"
+import BothSidesApp from "./BothSidesApp"
 
 export default function HomePage() {
-  return <App />
+  return <BothSidesApp />
 }
