@@ -160,6 +160,8 @@ export interface Config {
     media: Media;
     folders: Folder;
     tags: Tag;
+    'business-profiles': BusinessProfile;
+    cases: Case;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -172,6 +174,8 @@ export interface Config {
     media: MediaSelect<false> | MediaSelect<true>;
     folders: FoldersSelect<false> | FoldersSelect<true>;
     tags: TagsSelect<false> | TagsSelect<true>;
+    'business-profiles': BusinessProfilesSelect<false> | BusinessProfilesSelect<true>;
+    cases: CasesSelect<false> | CasesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -327,6 +331,65 @@ export interface Tag {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "business-profiles".
+ */
+export interface BusinessProfile {
+  id: string;
+  name: string;
+  category: 'Restaurant' | 'Auto Services' | 'Home Services' | 'Retail';
+  city: string;
+  state: string;
+  ownerName: string;
+  reviewLink?: string | null;
+  instagramUrl?: string | null;
+  facebookUrl?: string | null;
+  tiktokUrl?: string | null;
+  editKeyHash?: string | null;
+  createdBy?: {
+    relationTo: 'admins';
+    value: string | Admin;
+  } | null;
+  updatedBy?: {
+    relationTo: 'admins';
+    value: string | Admin;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cases".
+ */
+export interface Case {
+  id: string;
+  slug?: string | null;
+  business: string | BusinessProfile;
+  platform: 'Google' | 'Yelp' | 'Other';
+  rating: number;
+  reviewer: string;
+  review: string;
+  reviewUrl?: string | null;
+  statement: string;
+  evidence?:
+    | {
+        label: string;
+        id?: string | null;
+      }[]
+    | null;
+  timeline?: string | null;
+  createdBy?: {
+    relationTo: 'admins';
+    value: string | Admin;
+  } | null;
+  updatedBy?: {
+    relationTo: 'admins';
+    value: string | Admin;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -364,6 +427,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'tags';
         value: string | Tag;
+      } | null)
+    | ({
+        relationTo: 'business-profiles';
+        value: string | BusinessProfile;
+      } | null)
+    | ({
+        relationTo: 'cases';
+        value: string | Case;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -510,6 +581,51 @@ export interface TagsSelect<T extends boolean = true> {
   createdAt?: T;
   _h_slugPath?: T;
   _h_titlePath?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "business-profiles_select".
+ */
+export interface BusinessProfilesSelect<T extends boolean = true> {
+  name?: T;
+  category?: T;
+  city?: T;
+  state?: T;
+  ownerName?: T;
+  reviewLink?: T;
+  instagramUrl?: T;
+  facebookUrl?: T;
+  tiktokUrl?: T;
+  editKeyHash?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cases_select".
+ */
+export interface CasesSelect<T extends boolean = true> {
+  slug?: T;
+  business?: T;
+  platform?: T;
+  rating?: T;
+  reviewer?: T;
+  review?: T;
+  reviewUrl?: T;
+  statement?: T;
+  evidence?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
+  timeline?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
