@@ -37,8 +37,12 @@ type AuthError =
   | "unverified"
 
 function siteOrigin(req: PayloadRequest) {
+  // next.config.ts inlines NEXT_PUBLIC_SITE_URL as localhost when
+  // FIGMA_PUBLIC_URL is unset, so it is only trusted inside Figma Make. On
+  // Vercel the origin comes from the request, so each preview URL works.
   const configured =
-    process.env.NEXT_PUBLIC_SITE_URL || process.env.FIGMA_PUBLIC_URL
+    process.env.FIGMA_PUBLIC_URL ||
+    (process.env.VERCEL ? undefined : process.env.NEXT_PUBLIC_SITE_URL)
   if (configured) return new URL(configured).origin
   const host = req.headers.get("x-forwarded-host") || req.headers.get("host")
   const proto = req.headers.get("x-forwarded-proto") || "https"
