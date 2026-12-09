@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { PublicCasePage } from "../../BothSidesApp"
-import { toCaseFile } from "@/lib/cases"
+import { isPayloadUnavailable, toCaseFile } from "@/lib/cases"
 import { findBySlug } from "@/lib/payload"
 import type { Case } from "@/payload-types"
 
@@ -16,8 +16,14 @@ export function generateStaticParams() {
 type Props = { params: Promise<{ slug: string }> }
 
 async function loadCase(slug: string) {
-  const doc = await findBySlug("cases", slug, { depth: 1 })
-  return doc ? toCaseFile(doc as Case) : null
+  try {
+    const doc = await findBySlug("cases", slug, { depth: 1 })
+    return doc ? toCaseFile(doc as Case) : null
+  } catch (error) {
+    // No Payload backend (Vercel previews): show the not-found page.
+    if (isPayloadUnavailable(error)) return null
+    throw error
+  }
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

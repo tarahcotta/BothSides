@@ -38,8 +38,26 @@ export function toCaseFile(doc: Case): CaseFile {
   }
 }
 
+/**
+ * Outside Figma Make (e.g. Vercel previews) buildFigmaConfig() rejects with
+ * FigmaEnvironmentError because there is no Payload backend.
+ */
+export function isPayloadUnavailable(error: unknown) {
+  return (error as Error)?.name === "FigmaEnvironmentError"
+}
+
 export async function listRecentCases(limit = 12): Promise<CaseFile[]> {
-  const payload = await getPayloadClient()
+  let payload: Awaited<ReturnType<typeof getPayloadClient>>
+  try {
+    payload = await getPayloadClient()
+  } catch (error) {
+    // Without a backend the home page shows sample cases only.
+    if (isPayloadUnavailable(error)) {
+      console.warn("Payload unavailable; listing no server cases.")
+      return []
+    }
+    throw error
+  }
   const result = await payload.find({
     collection: "cases",
     overrideAccess: false,
