@@ -216,17 +216,9 @@ export async function saveBusinessProfile(
   }
 }
 
-export async function publishCaseFile(
-  input: Record<string, unknown>,
-): Promise<ActionResult<{ caseFile: CaseFile }>> {
-  const errors: FieldErrors = {}
-  const platform = text(input, "platform", 20)
-  const rating = Number(input.rating)
-  const reviewer = text(input, "reviewer", 120)
-  const review = text(input, "review", 5000)
-  const reviewUrl = text(input, "reviewUrl", 500)
+/** Statement and records, validated the same way for publishing and edits. */
+function ownerSide(input: Record<string, unknown>, errors: FieldErrors) {
   const statement = text(input, "statement", 5000)
-  const timeline = text(input, "timeline", 500)
   const evidence = (Array.isArray(input.evidence) ? input.evidence : [])
     .flatMap((item): { label: string; file?: string }[] => {
       if (!item || typeof item !== "object") return []
@@ -244,6 +236,76 @@ export async function publishCaseFile(
   if (evidence.filter((item) => item.file).length > EVIDENCE_MAX_FILES) {
     errors.evidence = `A case can have up to ${EVIDENCE_MAX_FILES} files.`
   }
+  requireText(errors, "statement", statement, "Your statement")
+  return { statement, evidence }
+}
+
+/**
+ * Save an owner's corrections to a published case. Only the owner's side
+ * (statement and records) can change; the customer's review stays as it was
+ * quoted. The Cases collection keeps the previous version and marks the case
+ * as updated, so readers of a shared link can see what changed.
+ */
+export async function updateCaseFile(
+  input: Record<string, unknown>,
+): Promise<ActionResult<{ caseFile: CaseFile }>> {
+  const errors: FieldErrors = {}
+  const slug = text(input, "slug", 80)
+  const { statement, evidence } = ownerSide(input, errors)
+  if (Object.keys(errors).length) {
+    return {
+      ok: false,
+      error: "Some fields need attention.",
+      fieldErrors: errors,
+    }
+  }
+  const { payload, user } = await currentOwner()
+  if (!user) return SIGN_IN_REQUIRED
+  try {
+    // Owner-only: the update below runs with the owner's access, which only
+    // matches cases of their own business; a stranger's slug finds nothing.
+    const existing = await payload.find({
+      collection: "cases",
+      where: { slug: { equals: slug } },
+      depth: 0,
+      limit: 1,
+      overrideAccess: true,
+    })
+    const doc = existing.docs[0]
+    if (!doc) return { ok: false, error: "This case no longer exists." }
+    const profile = await findOwnProfile(payload, user)
+    const businessId =
+      doc.business && typeof doc.business === "object"
+        ? doc.business.id
+        : doc.business
+    if (!profile || businessId !== profile.id) {
+      return { ok: false, error: "You can only edit cases your business published." }
+    }
+    const updated = await payload.update({
+      collection: "cases",
+      id: doc.id,
+      data: { statement, evidence },
+      overrideAccess: false,
+      user,
+      depth: 1,
+    })
+    return { ok: true, caseFile: toCaseFile(updated) }
+  } catch (error) {
+    return toFailure(error)
+  }
+}
+
+export async function publishCaseFile(
+  input: Record<string, unknown>,
+): Promise<ActionResult<{ caseFile: CaseFile }>> {
+  const errors: FieldErrors = {}
+  const platform = text(input, "platform", 20)
+  const rating = Number(input.rating)
+  const reviewer = text(input, "reviewer", 120)
+  const review = text(input, "review", 5000)
+  const reviewUrl = text(input, "reviewUrl", 500)
+  const timeline = text(input, "timeline", 500)
+  const { statement, evidence } = ownerSide(input, errors)
 
   if (!(REVIEW_PLATFORMS as readonly string[]).includes(platform)) {
     errors.platform = "Choose where the review was posted."
@@ -253,7 +315,6 @@ export async function publishCaseFile(
   }
   requireText(errors, "reviewer", reviewer, "Reviewer name")
   requireText(errors, "review", review, "The review")
-  requireText(errors, "statement", statement, "Your statement")
   optionalUrl(errors, "reviewUrl", reviewUrl)
   if (Object.keys(errors).length) {
     return {

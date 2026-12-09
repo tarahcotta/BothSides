@@ -511,6 +511,27 @@ export interface Case {
       }[]
     | null;
   timeline?: string | null;
+  editedAt?: string | null;
+  revisions?:
+    | {
+        replacedAt: string;
+        platform?: ('Google' | 'Yelp' | 'Other') | null;
+        rating?: number | null;
+        reviewer?: string | null;
+        review?: string | null;
+        reviewUrl?: string | null;
+        statement?: string | null;
+        timeline?: string | null;
+        evidence?:
+          | {
+              label?: string | null;
+              file?: (string | null) | EvidenceFile;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -863,6 +884,27 @@ export interface CasesSelect<T extends boolean = true> {
         id?: T;
       };
   timeline?: T;
+  editedAt?: T;
+  revisions?:
+    | T
+    | {
+        replacedAt?: T;
+        platform?: T;
+        rating?: T;
+        reviewer?: T;
+        review?: T;
+        reviewUrl?: T;
+        statement?: T;
+        timeline?: T;
+        evidence?:
+          | T
+          | {
+              label?: T;
+              file?: T;
+              id?: T;
+            };
+        id?: T;
+      };
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
