@@ -1,13 +1,23 @@
 #!/usr/bin/env bash
 # Vercel-only build. Figma Make builds with .figma/make/deploy instead.
 #
-# `payload build` stops at once outside Figma Make because buildFigmaConfig()
-# needs the Figma environment (FIGMA_EID and friends). The app's pages do not
-# use Payload yet, so build the Next.js app directly. /admin and /api will not
-# work on Vercel; the public pages will.
+# `payload build` would load buildFigmaConfig(), which needs the Figma
+# environment, so build the Next.js app directly. On Vercel, payload.config.ts
+# switches to src/payload.standalone.ts (Neon Postgres + Vercel Blob). If its
+# env vars are missing, the public pages still build and /admin and /api
+# return 500.
 set -euo pipefail
+
+export NODE_OPTIONS="${NODE_OPTIONS:-} --no-deprecation"
 
 # Figma Make generates this Payload admin stylesheet but does not commit it.
 touch 'src/app/(payload)/custom.css'
 
-NODE_OPTIONS="${NODE_OPTIONS:-} --no-deprecation" pnpm exec next build
+# Bring the database schema up to date before pages read from it.
+if [[ -n "${DATABASE_URL:-}${POSTGRES_URL:-}" && -n "${PAYLOAD_SECRET:-}" ]]; then
+  NODE_ENV=production PAYLOAD_STANDALONE=true pnpm exec payload migrate
+else
+  echo "vercel/build.sh: DATABASE_URL or PAYLOAD_SECRET missing, skipping migrations."
+fi
+
+pnpm exec next build

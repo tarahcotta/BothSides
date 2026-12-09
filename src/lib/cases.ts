@@ -39,11 +39,16 @@ export function toCaseFile(doc: Case): CaseFile {
 }
 
 /**
- * Outside Figma Make (e.g. Vercel previews) buildFigmaConfig() rejects with
- * FigmaEnvironmentError because there is no Payload backend.
+ * True when there is no Payload backend to talk to: buildFigmaConfig() throws
+ * FigmaEnvironmentError outside Figma Make, and the standalone (Vercel) config
+ * throws PayloadBackendUnavailableError while its env vars are missing.
  */
 export function isPayloadUnavailable(error: unknown) {
-  return (error as Error)?.name === "FigmaEnvironmentError"
+  const name = (error as Error)?.name
+  return (
+    name === "FigmaEnvironmentError" ||
+    name === "PayloadBackendUnavailableError"
+  )
 }
 
 export async function listRecentCases(limit = 12): Promise<CaseFile[]> {

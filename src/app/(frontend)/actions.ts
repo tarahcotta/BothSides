@@ -44,8 +44,10 @@ async function findOwnProfile(
     where: { owner: { equals: user.id } },
     limit: 1,
     depth: 0,
-    overrideAccess: false,
-    user,
+    // `owner` has doc-level read access, which Payload can't evaluate while
+    // validating a query, so it rejects `where: { owner }` as "cannot be
+    // queried". The id comes from the verified session, so skip that check.
+    overrideAccess: true,
   })
   return result.docs[0] ?? null
 }
