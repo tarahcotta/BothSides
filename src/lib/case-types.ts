@@ -35,4 +35,18 @@ export type CaseFile = {
 export type FieldErrors = Record<string, string>
 
 export type ActionResult<T> =
-  ({ ok: true } & T) | { ok: false; error: string; fieldErrors?: FieldErrors }
+  | ({ ok: true } & T)
+  | {
+      ok: false
+      error: string
+      fieldErrors?: FieldErrors
+      /** "signin" when the owner must sign in with Google again. */
+      code?: "signin"
+    }
+
+/** The signed-in business owner as the app sees them. */
+export type OwnerSession = {
+  user: { name: string; email: string; avatarUrl?: string }
+  profile: BusinessProfile | null
+  cases: CaseFile[]
+}

@@ -1,20 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from "crypto"
-
-/** Hash a profile edit key before it is stored. Only the hash is persisted. */
-export function hashEditKey(key: string) {
-  return createHash("sha256").update(key).digest("hex")
-}
-
-export function newEditKey() {
-  return randomBytes(24).toString("base64url")
-}
-
-export function editKeyMatches(key: unknown, storedHash: unknown) {
-  if (typeof key !== "string" || typeof storedHash !== "string") return false
-  const a = Buffer.from(hashEditKey(key), "hex")
-  const b = Buffer.from(storedHash, "hex")
-  return a.length === b.length && timingSafeEqual(a, b)
-}
+import { randomBytes } from "crypto"
 
 /** Only allow http(s) links; anything else (javascript:, data:) is rejected. */
 export function isSafeHttpUrl(value: unknown) {

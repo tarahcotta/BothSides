@@ -1,21 +1,20 @@
 import type { CollectionConfig } from "payload"
 import { APIError } from "payload"
+import { appUserId, isPayloadAdmin } from "../lib/access"
 import {
   caseSlug,
-  editKeyMatches,
   safeRevalidate,
   validateOptionalUrl,
 } from "../lib/case-utils"
 
 export const REVIEW_PLATFORMS = ["Google", "Yelp", "Other"] as const
 
-const isAdmin = ({ req }: { req: { user?: unknown } }) => Boolean(req.user)
 const serverOwned = { create: () => false, update: () => false }
 
 /**
  * A published case file: the customer's review next to the owner's response.
- * Public read, so shared links work for anyone. Created only by an admin or by
- * the app's server action presenting the business profile's edit key.
+ * Public read, so shared links work for anyone. Created by an admin, or by a
+ * signed-in owner for their own business profile.
  */
 export const Cases: CollectionConfig = {
   slug: "cases",
@@ -28,9 +27,9 @@ export const Cases: CollectionConfig = {
   defaultSort: "-createdAt",
   access: {
     read: () => true,
-    create: ({ req }) => Boolean(req.user) || req.context?.viaApp === true,
-    update: isAdmin,
-    delete: isAdmin,
+    create: ({ req }) => isPayloadAdmin({ req }) || Boolean(appUserId(req)),
+    update: isPayloadAdmin,
+    delete: isPayloadAdmin,
   },
   hooks: {
     beforeValidate: [
@@ -46,15 +45,15 @@ export const Cases: CollectionConfig = {
           id: businessId,
           depth: 0,
           overrideAccess: true,
-          showHiddenFields: true,
           disableErrors: true,
           req,
         })
         if (!business) throw new APIError("Business profile not found.", 400)
-        if (
-          !req.user &&
-          !editKeyMatches(req.context?.profileKey, business.editKeyHash)
-        ) {
+        const ownerId =
+          business.owner && typeof business.owner === "object"
+            ? business.owner.id
+            : business.owner
+        if (!isPayloadAdmin({ req }) && ownerId !== appUserId(req)) {
           throw new APIError("You can't publish cases for this business.", 403)
         }
         return { ...data, slug: caseSlug(business.name) }

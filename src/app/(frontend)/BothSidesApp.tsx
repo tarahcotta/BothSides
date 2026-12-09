@@ -34,14 +34,62 @@ import type {
   BusinessProfile,
   CaseFile,
   FieldErrors,
+  OwnerSession,
   ReviewPlatform,
 } from "@/lib/case-types"
-import { publishCaseFile, saveBusinessProfile } from "./actions"
+import {
+  getOwnerSession,
+  publishCaseFile,
+  saveBusinessProfile,
+  signOut,
+} from "./actions"
 
-const PROFILE_KEY = "bothsides-profile"
-const CASES_KEY = "bothsides-cases"
-/** Secret returned once when the profile is created; proves this browser owns it. */
-const EDIT_KEY = "bothsides-profile-key"
+/** Payload endpoint that starts Google sign-in (see src/lib/google-oauth.ts). */
+const GOOGLE_SIGN_IN = "/api/users/oauth/google"
+const googleSignInHref = (next?: string) =>
+  next ? `${GOOGLE_SIGN_IN}?next=${next}` : GOOGLE_SIGN_IN
+
+const AUTH_ERRORS: Record<string, { title: string; detail: string }> = {
+  not_configured: {
+    title: "Google sign-in isn't switched on yet.",
+    detail: "The site owner needs to add Google sign-in credentials.",
+  },
+  cancelled: {
+    title: "Sign-in was cancelled.",
+    detail: "You can try again whenever you're ready.",
+  },
+  expired: {
+    title: "That sign-in link expired.",
+    detail: "Start again with the Google button below.",
+  },
+  unverified: {
+    title: "Google hasn't verified that email address.",
+    detail: "Verify it with Google, or choose a different account.",
+  },
+  failed: {
+    title: "We couldn't finish signing you in.",
+    detail: "Try again. If it keeps happening, contact us.",
+  },
+}
+
+/** Loads the signed-in owner once, and lets views refresh it after a save. */
+function useOwnerSession() {
+  const [session, setSession] = useState<OwnerSession | null>(null)
+  const [loaded, setLoaded] = useState(false)
+  const refresh = async () => {
+    try {
+      setSession(await getOwnerSession())
+    } catch {
+      setSession(null)
+    } finally {
+      setLoaded(true)
+    }
+  }
+  useEffect(() => {
+    void refresh()
+  }, [])
+  return { session, loaded, refresh, setSession }
+}
 const iconSize = {
   xs: "var(--icon-size-xs)",
   sm: "var(--icon-size-sm)",
@@ -112,37 +160,20 @@ const sampleCases: CaseFile[] = [
   },
 ]
 
-function readProfile(): BusinessProfile | null {
-  if (typeof localStorage === "undefined") return null
-  try {
-    return JSON.parse(localStorage.getItem(PROFILE_KEY) || "null")
-  } catch {
-    return null
-  }
-}
-
-function readCases(): CaseFile[] {
-  if (typeof localStorage === "undefined") return []
-  try {
-    return JSON.parse(localStorage.getItem(CASES_KEY) || "[]")
-  } catch {
-    return []
-  }
-}
-
-function readEditKey(): string | null {
-  if (typeof localStorage === "undefined") return null
-  return localStorage.getItem(EDIT_KEY)
-}
-
 function caseHref(item: CaseFile) {
   return item.slug ? `/cases/${item.slug}` : `/#case-detail?id=${item.id}`
 }
 
 function FormError({
   result,
+  next,
 }: {
-  result: { error: string; fieldErrors?: FieldErrors } | null
+  result: {
+    error: string
+    fieldErrors?: FieldErrors
+    code?: "signin"
+  } | null
+  next?: string
 }) {
   if (!result) return null
   const messages = Object.values(result.fieldErrors ?? {})
@@ -154,8 +185,83 @@ function FormError({
         {messages.map((message) => (
           <span key={message}>{message}</span>
         ))}
+        {result.code === "signin" && (
+          <a className="text-link" href={googleSignInHref(next)}>
+            Sign in with Google
+          </a>
+        )}
       </div>
     </div>
+  )
+}
+
+function GoogleMark() {
+  return (
+    <svg
+      className="google-mark"
+      viewBox="0 0 18 18"
+      width="18"
+      height="18"
+      aria-hidden="true"
+    >
+      <path
+        fill="#4285F4"
+        d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"
+      />
+      <path
+        fill="#34A853"
+        d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M3.97 10.72A5.4 5.4 0 0 1 3.68 9c0-.6.1-1.18.29-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.05l3.01-2.33z"
+      />
+      <path
+        fill="#EA4335"
+        d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"
+      />
+    </svg>
+  )
+}
+
+/** Shown in place of the profile form until the owner signs in. */
+function SignInGate({
+  next,
+  authError,
+}: {
+  next: string
+  authError: string | null
+}) {
+  const error = authError
+    ? (AUTH_ERRORS[authError] ?? AUTH_ERRORS.failed)
+    : null
+  return (
+    <section className="signin-card" aria-labelledby="signin-title">
+      <div className="signin-icon">
+        <BadgeCheck size={iconSize.xl} />
+      </div>
+      <h2 id="signin-title">Sign in to set up your business</h2>
+      <p>
+        Your Google account is how BothSides knows a case really comes from you.
+        Only you can edit your profile or publish cases for your business.
+      </p>
+      {error && (
+        <div className="notice" role="alert">
+          <ShieldCheck size={iconSize.lg} />
+          <div>
+            <strong>{error.title}</strong>
+            <span>{error.detail}</span>
+          </div>
+        </div>
+      )}
+      <a className="btn btn-google btn-large" href={googleSignInHref(next)}>
+        <GoogleMark /> Continue with Google
+      </a>
+      <span className="signin-fineprint">
+        We use your name and email to set up your account. Readers only see your
+        business name, location, and the cases you publish.
+      </span>
+    </section>
   )
 }
 
@@ -280,9 +386,18 @@ function LogoMark({ className = "logo-mark" }: { className?: string }) {
   )
 }
 
-function Header({ profile }: { profile: BusinessProfile | null }) {
+function Header({
+  session,
+  loaded,
+  onSignOut,
+}: {
+  session: OwnerSession | null
+  loaded: boolean
+  onSignOut: () => void
+}) {
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
+  const profile = session?.profile ?? null
   return (
     <header className="site-header">
       <div className="nav-wrap">
@@ -302,7 +417,7 @@ function Header({ profile }: { profile: BusinessProfile | null }) {
           <a href="/#home?section=cases" onClick={close}>
             Explore Cases
           </a>
-          {profile ? (
+          {!loaded ? null : profile ? (
             <>
               <a
                 className="business-badge"
@@ -320,14 +435,52 @@ function Header({ profile }: { profile: BusinessProfile | null }) {
                 <Plus size={iconSize.sm} /> New Case
               </a>
             </>
-          ) : (
+          ) : session ? (
             <a
               className="btn btn-primary btn-small"
               href="/#setup-profile"
               onClick={close}
             >
-              Set Up Business Profile
+              Finish Business Profile
             </a>
+          ) : (
+            <>
+              <a href={googleSignInHref()} onClick={close}>
+                Sign in
+              </a>
+              <a
+                className="btn btn-primary btn-small"
+                href="/#setup-profile"
+                onClick={close}
+              >
+                Set Up Business Profile
+              </a>
+            </>
+          )}
+          {session && (
+            <button
+              type="button"
+              className="account-chip"
+              onClick={() => {
+                close()
+                onSignOut()
+              }}
+              title={`Signed in as ${session.user.email}`}
+            >
+              {session.user.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={session.user.avatarUrl}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <span className="account-initial" aria-hidden="true">
+                  {(session.user.name || session.user.email)[0]?.toUpperCase()}
+                </span>
+              )}
+              Sign out
+            </button>
           )}
         </nav>
         <button
@@ -637,14 +790,19 @@ function About() {
 }
 
 function ProfileForm({
-  existing,
+  session,
+  loaded,
+  authError,
   notice,
   onSave,
 }: {
-  existing: BusinessProfile | null
+  session: OwnerSession | null
+  loaded: boolean
+  authError: string | null
   notice: boolean
   onSave: (profile: BusinessProfile) => Promise<Failure | null>
 }) {
+  const existing = session?.profile ?? null
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -676,155 +834,177 @@ function ProfileForm({
           </div>
         )}
         <div className="form-heading">
-          <h1>Set up your business profile</h1>
+          <h1>
+            {existing
+              ? "Edit your business profile"
+              : "Set up your business profile"}
+          </h1>
           <p>
             Your business name, category, and location will appear on every case
             you publish.
           </p>
+          {session && (
+            <p className="signed-in-as">
+              <BadgeCheck size={iconSize.sm} /> Signed in as{" "}
+              <strong>{session.user.email}</strong>
+            </p>
+          )}
         </div>
-        <form onSubmit={handleSubmit} className="profile-form">
-          <div className="form-grid">
-            <Field label="Business name">
-              <input
-                name="name"
-                required
-                autoComplete="organization"
-                defaultValue={existing?.name}
-                placeholder="e.g. Harbor Street Auto"
-              />
-            </Field>
-            <Field label="Business category">
-              <div className="select-wrap">
-                <select
-                  name="category"
-                  required
-                  autoComplete="off"
-                  defaultValue={existing?.category || ""}
-                >
-                  <option value="" disabled>
-                    Select a category
-                  </option>
-                  <option>Restaurant</option>
-                  <option>Auto Services</option>
-                  <option>Home Services</option>
-                  <option>Retail</option>
-                </select>
-                <ChevronDown size={iconSize.sm} />
-              </div>
-            </Field>
-            <Field label="City">
-              <input
-                name="city"
-                required
-                autoComplete="address-level2"
-                defaultValue={existing?.city}
-                placeholder="Portland"
-              />
-            </Field>
-            <Field label="State">
-              <input
-                name="state"
-                required
-                autoComplete="address-level1"
-                defaultValue={existing?.state}
-                placeholder="ME"
-                maxLength={2}
-              />
-            </Field>
-            <div className="full-span">
-              <Field
-                label="Primary review link"
-                hint="Paste the Google Business Profile or Yelp page where customers leave reviews."
-              >
-                <div className="input-with-icon">
-                  <Link2 size={iconSize.md} />
-                  <input
-                    name="reviewLink"
-                    required
-                    type="url"
-                    autoComplete="url"
-                    defaultValue={existing?.reviewLink}
-                    placeholder="https://…"
-                  />
-                </div>
-              </Field>
-            </div>
-            <div className="full-span">
-              <Field
-                label="Owner or manager name"
-                hint="For verification only. This name stays private."
-              >
+        {!loaded ? (
+          <p className="loading-line" aria-live="polite">
+            Checking your sign-in…
+          </p>
+        ) : !session ? (
+          <SignInGate next="setup-profile" authError={authError} />
+        ) : (
+          <form onSubmit={handleSubmit} className="profile-form">
+            <div className="form-grid">
+              <Field label="Business name">
                 <input
-                  name="ownerName"
+                  name="name"
                   required
-                  autoComplete="name"
-                  defaultValue={existing?.ownerName}
-                  placeholder="Full name"
+                  autoComplete="organization"
+                  defaultValue={existing?.name}
+                  placeholder="e.g. Harbor Street Auto"
                 />
               </Field>
+              <Field label="Business category">
+                <div className="select-wrap">
+                  <select
+                    name="category"
+                    required
+                    autoComplete="off"
+                    defaultValue={existing?.category || ""}
+                  >
+                    <option value="" disabled>
+                      Select a category
+                    </option>
+                    <option>Restaurant</option>
+                    <option>Auto Services</option>
+                    <option>Home Services</option>
+                    <option>Retail</option>
+                  </select>
+                  <ChevronDown size={iconSize.sm} />
+                </div>
+              </Field>
+              <Field label="City">
+                <input
+                  name="city"
+                  required
+                  autoComplete="address-level2"
+                  defaultValue={existing?.city}
+                  placeholder="Portland"
+                />
+              </Field>
+              <Field label="State">
+                <input
+                  name="state"
+                  required
+                  autoComplete="address-level1"
+                  defaultValue={existing?.state}
+                  placeholder="ME"
+                  maxLength={2}
+                />
+              </Field>
+              <div className="full-span">
+                <Field
+                  label="Primary review link"
+                  hint="Paste the Google Business Profile or Yelp page where customers leave reviews."
+                >
+                  <div className="input-with-icon">
+                    <Link2 size={iconSize.md} />
+                    <input
+                      name="reviewLink"
+                      required
+                      type="url"
+                      autoComplete="url"
+                      defaultValue={existing?.reviewLink}
+                      placeholder="https://…"
+                    />
+                  </div>
+                </Field>
+              </div>
+              <div className="full-span">
+                <Field
+                  label="Owner or manager name"
+                  hint="For verification only. This name stays private."
+                >
+                  <input
+                    name="ownerName"
+                    required
+                    autoComplete="name"
+                    defaultValue={existing?.ownerName || session.user.name}
+                    placeholder="Full name"
+                  />
+                </Field>
+              </div>
+              <div className="full-span social-profile-fields">
+                <div className="social-fields-heading">
+                  <strong>Social profiles</strong>
+                  <span>
+                    Optional links shown on your public business profile.
+                  </span>
+                </div>
+                <div className="social-fields-grid">
+                  <Field label="Instagram">
+                    <div className="input-with-icon">
+                      <Link2 size={iconSize.md} />
+                      <input
+                        name="instagramUrl"
+                        type="url"
+                        autoComplete="url"
+                        defaultValue={existing?.instagramUrl}
+                        placeholder="https://instagram.com/…"
+                      />
+                    </div>
+                  </Field>
+                  <Field label="Facebook">
+                    <div className="input-with-icon">
+                      <Link2 size={iconSize.md} />
+                      <input
+                        name="facebookUrl"
+                        type="url"
+                        autoComplete="url"
+                        defaultValue={existing?.facebookUrl}
+                        placeholder="https://facebook.com/…"
+                      />
+                    </div>
+                  </Field>
+                  <Field label="TikTok">
+                    <div className="input-with-icon">
+                      <Link2 size={iconSize.md} />
+                      <input
+                        name="tiktokUrl"
+                        type="url"
+                        autoComplete="url"
+                        defaultValue={existing?.tiktokUrl}
+                        placeholder="https://tiktok.com/@…"
+                      />
+                    </div>
+                  </Field>
+                </div>
+              </div>
             </div>
-            <div className="full-span social-profile-fields">
-              <div className="social-fields-heading">
-                <strong>Social profiles</strong>
+            <div className="form-footer">
+              <div className="privacy-note">
+                <ShieldCheck size={iconSize.md} />
                 <span>
-                  Optional links shown on your public business profile.
+                  Your manager name stays private. Only your business details
+                  appear publicly.
                 </span>
               </div>
-              <div className="social-fields-grid">
-                <Field label="Instagram">
-                  <div className="input-with-icon">
-                    <Link2 size={iconSize.md} />
-                    <input
-                      name="instagramUrl"
-                      type="url"
-                      autoComplete="url"
-                      defaultValue={existing?.instagramUrl}
-                      placeholder="https://instagram.com/…"
-                    />
-                  </div>
-                </Field>
-                <Field label="Facebook">
-                  <div className="input-with-icon">
-                    <Link2 size={iconSize.md} />
-                    <input
-                      name="facebookUrl"
-                      type="url"
-                      autoComplete="url"
-                      defaultValue={existing?.facebookUrl}
-                      placeholder="https://facebook.com/…"
-                    />
-                  </div>
-                </Field>
-                <Field label="TikTok">
-                  <div className="input-with-icon">
-                    <Link2 size={iconSize.md} />
-                    <input
-                      name="tiktokUrl"
-                      type="url"
-                      autoComplete="url"
-                      defaultValue={existing?.tiktokUrl}
-                      placeholder="https://tiktok.com/@…"
-                    />
-                  </div>
-                </Field>
-              </div>
+              <Button type="submit" disabled={pending} aria-busy={pending}>
+                {pending
+                  ? "Saving…"
+                  : existing
+                    ? "Save Profile"
+                    : "Save Profile & Continue to New Case"}{" "}
+                <ArrowRight size={iconSize.sm} />
+              </Button>
             </div>
-          </div>
-          <div className="form-footer">
-            <div className="privacy-note">
-              <ShieldCheck size={iconSize.md} />
-              <span>
-                Your manager name stays private. Only your business details
-                appear publicly.
-              </span>
-            </div>
-            <Button type="submit" disabled={pending} aria-busy={pending}>
-              {pending ? "Saving…" : "Save Profile & Continue to New Case"}{" "}
-              <ArrowRight size={iconSize.sm} />
-            </Button>
-          </div>
-          <FormError result={failure} />
-        </form>
+            <FormError result={failure} next="setup-profile" />
+          </form>
+        )}
       </div>
     </main>
   )
@@ -1158,7 +1338,7 @@ function NewCase({
               <ArrowRight size={iconSize.sm} />
             </Button>
           </div>
-          <FormError result={failure} />
+          <FormError result={failure} next="new-case" />
         </form>
       </div>
     </main>
@@ -1335,7 +1515,7 @@ function BusinessProfilePage({
   profile: BusinessProfile
   cases: CaseFile[]
 }) {
-  const ownCases = cases.filter((item) => item.businessName === profile.name)
+  const ownCases = cases
   const socialLinks = [
     { label: "Instagram", url: profile.instagramUrl },
     { label: "Facebook", url: profile.facebookUrl },
@@ -1432,10 +1612,9 @@ function BusinessProfilePage({
 
 /** Public, server-rendered case page at /cases/[slug]. */
 export function PublicCasePage({ item }: { item: CaseFile }) {
-  const [profile, setProfile] = useState<BusinessProfile | null>(null)
+  const { session, loaded, setSession } = useOwnerSession()
   const [shareOpen, setShareOpen] = useState(false)
   useEffect(() => {
-    setProfile(readProfile())
     const params = new URLSearchParams(window.location.search)
     if (params.get("share") === "1") {
       setShareOpen(true)
@@ -1443,9 +1622,13 @@ export function PublicCasePage({ item }: { item: CaseFile }) {
       window.history.replaceState(null, "", window.location.pathname)
     }
   }, [])
+  const handleSignOut = async () => {
+    await signOut()
+    setSession(null)
+  }
   return (
     <div className="app">
-      <Header profile={profile} />
+      <Header session={session} loaded={loaded} onSignOut={handleSignOut} />
       <CaseDetail item={item} shareOpen={shareOpen} />
     </div>
   )
@@ -1457,26 +1640,23 @@ export default function App({
   serverCases?: CaseFile[]
 }) {
   const [route, setRoute] = useState(routeFromHash)
-  const [profile, setProfile] = useState<BusinessProfile | null>(readProfile)
-  const [userCases, setUserCases] = useState<CaseFile[]>(readCases)
+  const { session, loaded, refresh, setSession } = useOwnerSession()
+  const profile = session?.profile ?? null
   const [profileNotice, setProfileNotice] = useState(false)
   const shareNext = useRef(false)
   const allCases = useMemo(() => {
     const serverSlugs = new Set(serverCases.map((item) => item.slug))
-    const localOnly = userCases.filter(
-      (item) => !item.slug || !serverSlugs.has(item.slug),
+    // The home page is static, so include the owner's newest cases until the
+    // next revalidation catches up.
+    const ownNewer = (session?.cases ?? []).filter(
+      (item) => !serverSlugs.has(item.slug),
     )
-    return [...localOnly, ...serverCases, ...sampleCases]
-  }, [serverCases, userCases])
+    return [...ownNewer, ...serverCases, ...sampleCases]
+  }, [serverCases, session])
+
   useEffect(() => {
     const onHashChange = () => {
-      const next = routeFromHash()
-      if (next.path === "new-case" && !readProfile()) {
-        setProfileNotice(true)
-        window.location.hash = "#setup-profile"
-        return
-      }
-      setRoute(next)
+      setRoute(routeFromHash())
       window.scrollTo({ top: 0 })
     }
     window.addEventListener("hashchange", onHashChange)
@@ -1485,38 +1665,42 @@ export default function App({
     return () => window.removeEventListener("hashchange", onHashChange)
   }, [])
 
+  // New cases need a signed-in owner with a profile. Wait for the session
+  // check so a signed-in owner isn't bounced while it loads.
+  useEffect(() => {
+    if (!loaded) return
+    const needsProfile =
+      (route.path === "new-case" || route.path === "business-profile") &&
+      !profile
+    if (needsProfile) {
+      setProfileNotice(true)
+      window.location.hash = "#setup-profile"
+    }
+  }, [loaded, profile, route.path])
+
+  const handleSignOut = async () => {
+    await signOut()
+    setSession(null)
+    window.location.hash = "#home"
+  }
+
   const saveProfile = async (
     next: BusinessProfile,
   ): Promise<Failure | null> => {
-    const editKey = readEditKey()
-    const result = await saveBusinessProfile(
-      next,
-      profile?.id && editKey ? { id: profile.id, editKey } : null,
-    )
+    const hadProfile = Boolean(profile)
+    const result = await saveBusinessProfile(next)
     if (!result.ok) return result
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(result.profile))
-    localStorage.setItem(EDIT_KEY, result.editKey)
-    setProfile(result.profile)
+    await refresh()
     setProfileNotice(false)
-    window.location.hash = "#new-case"
+    window.location.hash = hadProfile ? "#business-profile" : "#new-case"
     return null
   }
 
   const publishCase = async (
     input: Record<string, unknown>,
   ): Promise<Failure | null> => {
-    const editKey = readEditKey()
-    if (!profile?.id || !editKey) {
-      // Profiles saved before server storage existed must be saved once more.
-      setProfileNotice(true)
-      window.location.hash = "#setup-profile"
-      return null
-    }
-    const result = await publishCaseFile(input, { id: profile.id, editKey })
+    const result = await publishCaseFile(input)
     if (!result.ok) return result
-    const next = [result.caseFile, ...userCases]
-    localStorage.setItem(CASES_KEY, JSON.stringify(next))
-    setUserCases(next)
     window.location.assign(`/cases/${result.caseFile.slug}?share=1`)
     return null
   }
@@ -1525,8 +1709,10 @@ export default function App({
   if (route.path === "setup-profile") {
     view = (
       <ProfileForm
-        existing={profile}
-        notice={profileNotice}
+        session={session}
+        loaded={loaded}
+        authError={route.params.get("auth_error")}
+        notice={profileNotice && !profile}
         onSave={saveProfile}
       />
     )
@@ -1538,17 +1724,30 @@ export default function App({
       allCases[0]
     view = <CaseDetail item={item} shareOpen={shareNext.current} />
     shareNext.current = false
-  } else if (route.path === "business-profile" && profile) {
-    view = <BusinessProfilePage profile={profile} cases={userCases} />
+  } else if (route.path === "business-profile" && profile && session) {
+    view = <BusinessProfilePage profile={profile} cases={session.cases} />
   } else if (route.path === "about") {
     view = <About />
+  } else if (
+    (route.path === "new-case" || route.path === "business-profile") &&
+    !loaded
+  ) {
+    view = (
+      <main className="form-page">
+        <div className="form-shell">
+          <p className="loading-line" aria-live="polite">
+            Checking your sign-in…
+          </p>
+        </div>
+      </main>
+    )
   } else {
     view = <Home profile={profile} cases={allCases} />
   }
 
   return (
     <div className="app">
-      <Header profile={profile} />
+      <Header session={session} loaded={loaded} onSignOut={handleSignOut} />
       {view}
     </div>
   )

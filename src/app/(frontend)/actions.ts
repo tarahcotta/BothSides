@@ -1,19 +1,100 @@
 "use server"
 
+import { headers } from "next/headers"
+import { logout } from "@payloadcms/next/auth"
+import config from "@payload-config"
 import { ValidationError } from "payload"
 import { BUSINESS_CATEGORIES } from "@/collections/BusinessProfiles"
 import { REVIEW_PLATFORMS } from "@/collections/Cases"
-import { isSafeHttpUrl, newEditKey } from "@/lib/case-utils"
+import { isSafeHttpUrl } from "@/lib/case-utils"
 import type {
   ActionResult,
   BusinessProfile,
   CaseFile,
   FieldErrors,
+  OwnerSession,
 } from "@/lib/case-types"
 import { toCaseFile } from "@/lib/cases"
 import { getPayloadClient } from "@/lib/payload"
+import type {
+  BusinessProfile as BusinessProfileDoc,
+  User,
+} from "@/payload-types"
 
-type ProfileAuth = { id: string | number; editKey: string }
+const SIGN_IN_REQUIRED = {
+  ok: false as const,
+  error: "Your sign-in expired. Sign in with Google again to continue.",
+  code: "signin" as const,
+}
+
+/** The signed-in business owner, or null. Admin sessions don't count. */
+async function currentOwner() {
+  const payload = await getPayloadClient()
+  const { user } = await payload.auth({ headers: await headers() })
+  if (!user || user.collection !== "users") return { payload, user: null }
+  return { payload, user: user as User & { collection: "users" } }
+}
+
+async function findOwnProfile(
+  payload: Awaited<ReturnType<typeof getPayloadClient>>,
+  user: User,
+) {
+  const result = await payload.find({
+    collection: "business-profiles",
+    where: { owner: { equals: user.id } },
+    limit: 1,
+    depth: 0,
+    overrideAccess: false,
+    user,
+  })
+  return result.docs[0] ?? null
+}
+
+function toProfile(doc: BusinessProfileDoc): BusinessProfile {
+  return {
+    id: doc.id,
+    name: doc.name,
+    category: doc.category,
+    city: doc.city,
+    state: doc.state,
+    ownerName: doc.ownerName ?? "",
+    reviewLink: doc.reviewLink ?? "",
+    instagramUrl: doc.instagramUrl ?? "",
+    facebookUrl: doc.facebookUrl ?? "",
+    tiktokUrl: doc.tiktokUrl ?? "",
+  }
+}
+
+/** Who is signed in, their profile, and the cases they've published. */
+export async function getOwnerSession(): Promise<OwnerSession | null> {
+  const { payload, user } = await currentOwner()
+  if (!user) return null
+  const profileDoc = await findOwnProfile(payload, user)
+  const cases = profileDoc
+    ? await payload.find({
+        collection: "cases",
+        where: { business: { equals: profileDoc.id } },
+        sort: "-createdAt",
+        depth: 1,
+        limit: 50,
+        overrideAccess: false,
+        user,
+      })
+    : null
+  return {
+    user: {
+      name: user.name ?? "",
+      email: user.email,
+      avatarUrl: user.avatarUrl ?? undefined,
+    },
+    profile: profileDoc ? toProfile(profileDoc) : null,
+    cases: cases ? cases.docs.map(toCaseFile) : [],
+  }
+}
+
+export async function signOut() {
+  await logout({ config })
+}
 
 function text(input: Record<string, unknown>, key: string, max: number) {
   const value = input[key]
@@ -36,11 +117,9 @@ function optionalUrl(errors: FieldErrors, key: string, value: string) {
 }
 
 /** Turn Payload/unknown errors into something the form can show. */
-function toFailure(error: unknown): {
-  ok: false
-  error: string
-  fieldErrors?: FieldErrors
-} {
+function toFailure(
+  error: unknown,
+): Extract<ActionResult<object>, { ok: false }> {
   if (error instanceof ValidationError) {
     const fieldErrors: FieldErrors = {}
     for (const item of error.data?.errors ?? []) {
@@ -49,12 +128,9 @@ function toFailure(error: unknown): {
     return { ok: false, error: "Some fields need attention.", fieldErrors }
   }
   const status = (error as { status?: number })?.status
-  if (status === 403) {
-    return {
-      ok: false,
-      error:
-        "This browser can't edit that business profile. Set up the profile again on this device.",
-    }
+  if (status === 401 || status === 403) return SIGN_IN_REQUIRED
+  if (status === 409) {
+    return { ok: false, error: (error as Error).message }
   }
   console.error(error)
   return {
@@ -65,8 +141,7 @@ function toFailure(error: unknown): {
 
 export async function saveBusinessProfile(
   input: Record<string, unknown>,
-  auth?: ProfileAuth | null,
-): Promise<ActionResult<{ profile: BusinessProfile; editKey: string }>> {
+): Promise<ActionResult<{ profile: BusinessProfile }>> {
   const errors: FieldErrors = {}
   const data = {
     name: text(input, "name", 120),
@@ -102,33 +177,28 @@ export async function saveBusinessProfile(
     }
   }
 
-  const payload = await getPayloadClient()
+  const { payload, user } = await currentOwner()
+  if (!user) return SIGN_IN_REQUIRED
   try {
     const typedData = data as typeof data & {
       category: (typeof BUSINESS_CATEGORIES)[number]
     }
-    if (auth?.id && auth.editKey) {
-      await payload.update({
-        collection: "business-profiles",
-        id: auth.id as string,
-        data: typedData,
-        overrideAccess: false,
-        context: { profileKey: auth.editKey },
-      })
-      return {
-        ok: true,
-        profile: { ...data, id: auth.id },
-        editKey: auth.editKey,
-      }
-    }
-    const editKey = newEditKey()
-    const doc = await payload.create({
-      collection: "business-profiles",
-      data: typedData,
-      overrideAccess: false,
-      context: { viaApp: true, newEditKey: editKey },
-    })
-    return { ok: true, profile: { ...data, id: doc.id }, editKey }
+    const existing = await findOwnProfile(payload, user)
+    const doc = existing
+      ? await payload.update({
+          collection: "business-profiles",
+          id: existing.id,
+          data: typedData,
+          overrideAccess: false,
+          user,
+        })
+      : await payload.create({
+          collection: "business-profiles",
+          data: typedData,
+          overrideAccess: false,
+          user,
+        })
+    return { ok: true, profile: toProfile(doc) }
   } catch (error) {
     return toFailure(error)
   }
@@ -136,7 +206,6 @@ export async function saveBusinessProfile(
 
 export async function publishCaseFile(
   input: Record<string, unknown>,
-  auth: ProfileAuth,
 ): Promise<ActionResult<{ caseFile: CaseFile }>> {
   const errors: FieldErrors = {}
   const platform = text(input, "platform", 20)
@@ -162,12 +231,6 @@ export async function publishCaseFile(
   requireText(errors, "review", review, "The review")
   requireText(errors, "statement", statement, "Your statement")
   optionalUrl(errors, "reviewUrl", reviewUrl)
-  if (!auth?.id || !auth.editKey) {
-    return {
-      ok: false,
-      error: "Set up your business profile before publishing.",
-    }
-  }
   if (Object.keys(errors).length) {
     return {
       ok: false,
@@ -176,12 +239,20 @@ export async function publishCaseFile(
     }
   }
 
-  const payload = await getPayloadClient()
+  const { payload, user } = await currentOwner()
+  if (!user) return SIGN_IN_REQUIRED
+  const profile = await findOwnProfile(payload, user)
+  if (!profile) {
+    return {
+      ok: false,
+      error: "Set up your business profile before publishing.",
+    }
+  }
   try {
     const doc = await payload.create({
       collection: "cases",
       data: {
-        business: auth.id as string,
+        business: profile.id,
         platform: platform as (typeof REVIEW_PLATFORMS)[number],
         rating,
         reviewer,
@@ -194,8 +265,8 @@ export async function publishCaseFile(
         ),
       },
       overrideAccess: false,
+      user,
       depth: 1,
-      context: { viaApp: true, profileKey: auth.editKey },
     })
     return { ok: true, caseFile: toCaseFile(doc) }
   } catch (error) {
