@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react"
+import { checkStatement, tidyStatement } from "./statementCheck"
 import {
   ArrowDown,
   ArrowLeft,
@@ -22,6 +23,7 @@ import {
   MapPin,
   Menu,
   Plus,
+  ListChecks,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -1053,21 +1055,21 @@ function NewCase({
   const [platform, setPlatform] = useState<ReviewPlatform>("Google")
   const [rating, setRating] = useState(1)
   const [notes, setNotes] = useState("")
-  const [originalNotes, setOriginalNotes] = useState("")
-  const [polished, setPolished] = useState(false)
+  const [checked, setChecked] = useState(false)
+  const [beforeFixes, setBeforeFixes] = useState<string | null>(null)
   const [evidence, setEvidence] = useState<string[]>([])
   const [evidenceInput, setEvidenceInput] = useState("")
 
-  const polish = () => {
-    if (!notes.trim()) return
-    setOriginalNotes(notes)
-    const cleaned = notes
-      .split(/\n|•|-/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .join(" ")
-    setNotes(`Here is what our records show. ${cleaned}`)
-    setPolished(true)
+  const issues = useMemo(
+    () => checkStatement(notes, evidence.length),
+    [notes, evidence.length],
+  )
+  const tidied = useMemo(() => tidyStatement(notes), [notes])
+  const mustFix = issues.filter((issue) => issue.severity === "fix").length
+
+  const applyFixes = () => {
+    setBeforeFixes(notes)
+    setNotes(tidied)
   }
 
   const addEvidence = () => {
@@ -1232,47 +1234,111 @@ function NewCase({
                 Start with rough notes. Write down what the customer agreed to,
                 what your team did, and when it happened.
               </p>
-              <Field label="Your notes">
+              <Field label="Your statement">
                 <textarea
                   required
                   name="statement"
                   autoComplete="off"
                   rows={8}
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+                  onChange={(e) => {
+                    setNotes(e.target.value)
+                    setBeforeFixes(null)
+                  }}
                   placeholder={
                     "Write rough notes here.\n\nWhat did the customer agree to?\nWhat did your team do?\nWhich records back this up?"
                   }
                 />
               </Field>
-              <div className="ai-row">
-                {polished ? (
+              {!checked ? (
+                <div className="ai-row">
                   <button
                     type="button"
                     className="ai-button"
-                    onClick={() => {
-                      setNotes(originalNotes)
-                      setPolished(false)
-                    }}
-                  >
-                    <RotateCcw size={iconSize.sm} /> Restore my notes
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="ai-button"
-                    onClick={polish}
+                    onClick={() => setChecked(true)}
                     disabled={!notes.trim()}
                   >
-                    <Sparkles size={iconSize.sm} /> Clean up my notes
+                    <ListChecks size={iconSize.sm} /> Check my statement
                   </button>
-                )}
-                <span>
-                  {polished
-                    ? "Your statement is ready. Read it closely before you publish."
-                    : "This turns your notes into a neutral statement. It won't add new claims."}
-                </span>
-              </div>
+                  <span>
+                    Flags insults, guesses about motive, private details, and
+                    missing dates. It never rewrites your account.
+                  </span>
+                </div>
+              ) : (
+                <div className="statement-check" aria-live="polite">
+                  <div className="check-summary">
+                    <strong>
+                      {!notes.trim()
+                        ? "Write your statement to check it."
+                        : issues.length === 0
+                          ? "Nothing to flag."
+                          : mustFix
+                            ? `${mustFix} ${mustFix === 1 ? "thing" : "things"} to fix before publishing`
+                            : `${issues.length} ${issues.length === 1 ? "suggestion" : "suggestions"}`}
+                    </strong>
+                    <span>
+                      {issues.length === 0 && notes.trim()
+                        ? "Read it once more as a stranger would, then publish."
+                        : "This updates as you edit."}
+                    </span>
+                  </div>
+                  {issues.length > 0 && (
+                    <ul className="check-list">
+                      {issues.map((issue) => (
+                        <li key={issue.kind} className={`check-${issue.severity}`}>
+                          <span className="check-tag">
+                            {issue.severity === "fix" ? "Fix" : "Consider"}
+                          </span>
+                          <div>
+                            <strong>{issue.title}</strong>
+                            <p>{issue.advice}</p>
+                            {issue.matches.length > 0 && (
+                              <div className="check-matches">
+                                {issue.matches.map((match) => (
+                                  <mark key={match}>{match}</mark>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="check-actions">
+                    {beforeFixes !== null ? (
+                      <button
+                        type="button"
+                        className="ai-button"
+                        onClick={() => {
+                          setNotes(beforeFixes)
+                          setBeforeFixes(null)
+                        }}
+                      >
+                        <RotateCcw size={iconSize.sm} /> Undo fixes
+                      </button>
+                    ) : (
+                      tidied !== notes &&
+                      notes.trim() && (
+                        <button
+                          type="button"
+                          className="ai-button"
+                          onClick={applyFixes}
+                        >
+                          <Sparkles size={iconSize.sm} /> Apply safe fixes
+                        </button>
+                      )
+                    )}
+                    <span>
+                      {beforeFixes !== null
+                        ? "Fixed capitals, punctuation, and line breaks. Your words are unchanged."
+                        : tidied !== notes && notes.trim()
+                          ? "Tones down capitals and exclamation marks and joins bullet points into sentences. Wording stays yours."
+                          : ""}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           </section>
 
@@ -1329,8 +1395,10 @@ function NewCase({
             <div>
               <ShieldCheck size={iconSize.lg} />
               <span>
-                <strong>Ready to publish?</strong> Anyone with the link can read
-                the review, your statement, and the record names.
+                <strong>Ready to publish?</strong>{" "}
+                {mustFix
+                  ? `Your statement has ${mustFix} flagged ${mustFix === 1 ? "problem" : "problems"}. Fix ${mustFix === 1 ? "it" : "them"} first so readers take it seriously.`
+                  : "Anyone with the link can read the review, your statement, and the record names."}
               </span>
             </div>
             <Button type="submit" disabled={pending} aria-busy={pending}>
