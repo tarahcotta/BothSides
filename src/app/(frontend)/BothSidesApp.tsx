@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react"
+import Image from "next/image"
 import {
   AlertCircle,
   ArrowDown,
@@ -18,6 +19,7 @@ import {
   ChevronDown,
   Clipboard,
   ExternalLink,
+  LoaderCircle,
   FileCheck2,
   FileText,
   Link2,
@@ -31,53 +33,84 @@ import {
   Upload,
   X,
 } from "lucide-react"
-import {
-  ACCEPT_ATTR,
+
+import type {
+  ActionResult,
+  BusinessProfile,
+  CaseFile,
+  EvidenceFile,
   EvidenceItem,
-  MAX_FILES_PER_CASE,
+  FieldErrors,
+  OwnerSession,
+  ReviewPlatform,
+} from "@/lib/case-types"
+import {
+  getOwnerSession,
+  publishCaseFile,
+  saveBusinessProfile,
+  signOut,
+} from "./actions"
+import {
+  EVIDENCE_ACCEPT,
+  EVIDENCE_MAX_FILES,
+  EVIDENCE_MAX_RECORDS,
   formatBytes,
-  labelFromFileName,
-  loadEvidenceFile,
-  newEvidenceId,
-  normalizeEvidence,
-  saveEvidenceFiles,
-  sha256,
-  validateEvidenceFile,
   verificationOf,
-} from "./evidence"
+} from "@/lib/evidence-rules"
+import {
+  UploadError,
+  checkEvidenceType,
+  deleteEvidence,
+  labelFromFileName,
+  uploadEvidence,
+} from "./evidence-upload"
 
-type BusinessProfile = {
-  name: string
-  category: string
-  city: string
-  state: string
-  reviewLink: string
-  ownerName: string
-  instagramUrl?: string
-  facebookUrl?: string
-  tiktokUrl?: string
+/** Payload endpoint that starts Google sign-in (see src/lib/google-oauth.ts). */
+const GOOGLE_SIGN_IN = "/api/users/oauth/google"
+const googleSignInHref = (next?: string) =>
+  next ? `${GOOGLE_SIGN_IN}?next=${next}` : GOOGLE_SIGN_IN
+
+const AUTH_ERRORS: Record<string, { title: string; detail: string }> = {
+  not_configured: {
+    title: "Google sign-in isn't switched on yet.",
+    detail: "The site owner needs to add Google sign-in credentials.",
+  },
+  cancelled: {
+    title: "Sign-in was cancelled.",
+    detail: "You can try again whenever you're ready.",
+  },
+  expired: {
+    title: "That sign-in link expired.",
+    detail: "Start again with the Google button below.",
+  },
+  unverified: {
+    title: "Google hasn't verified that email address.",
+    detail: "Verify it with Google, or choose a different account.",
+  },
+  failed: {
+    title: "We couldn't finish signing you in.",
+    detail: "Try again. If it keeps happening, contact us.",
+  },
 }
 
-type ReviewPlatform = "Google" | "Yelp" | "Other"
-
-type CaseFile = {
-  id: string
-  businessName: string
-  category: string
-  location: string
-  platform: ReviewPlatform
-  reviewUrl?: string
-  reviewer: string
-  rating: number
-  review: string
-  statement: string
-  evidence: EvidenceItem[]
-  date: string
-  timeline: string
+/** Loads the signed-in owner once, and lets views refresh it after a save. */
+function useOwnerSession() {
+  const [session, setSession] = useState<OwnerSession | null>(null)
+  const [loaded, setLoaded] = useState(false)
+  const refresh = async () => {
+    try {
+      setSession(await getOwnerSession())
+    } catch {
+      setSession(null)
+    } finally {
+      setLoaded(true)
+    }
+  }
+  useEffect(() => {
+    void refresh()
+  }, [])
+  return { session, loaded, refresh, setSession }
 }
-
-const PROFILE_KEY = "bothsides-profile"
-const CASES_KEY = "bothsides-cases"
 const iconSize = {
   xs: "var(--icon-size-xs)",
   sm: "var(--icon-size-sm)",
@@ -90,7 +123,7 @@ const iconSize = {
 type SampleCase = Omit<CaseFile, "evidence"> & { evidence: string[] }
 
 // Sample cases name their records but have no files, so they show as
-// unverified. That is deliberate: the badge only means what it says.
+// unverified. That's deliberate: the badge only means what it says.
 const rawSampleCases: SampleCase[] = [
   {
     id: "harbor-1042",
@@ -160,28 +193,112 @@ const sampleCases: CaseFile[] = rawSampleCases.map((item) => ({
   })),
 }))
 
-function readProfile(): BusinessProfile | null {
-  if (typeof localStorage === "undefined") return null
-  try {
-    return JSON.parse(localStorage.getItem(PROFILE_KEY) || "null")
-  } catch {
-    return null
-  }
+function caseHref(item: CaseFile) {
+  return item.slug ? `/cases/${item.slug}` : `/#case-detail?id=${item.id}`
 }
 
-function readCases(): CaseFile[] {
-  if (typeof localStorage === "undefined") return []
-  try {
-    const raw = JSON.parse(localStorage.getItem(CASES_KEY) || "[]")
-    if (!Array.isArray(raw)) return []
-    return raw.map((item: CaseFile) => ({
-      ...item,
-      evidence: normalizeEvidence(item.evidence),
-    }))
-  } catch {
-    return []
-  }
+function FormError({
+  result,
+  next,
+}: {
+  result: {
+    error: string
+    fieldErrors?: FieldErrors
+    code?: "signin"
+  } | null
+  next?: string
+}) {
+  if (!result) return null
+  const messages = Object.values(result.fieldErrors ?? {})
+  return (
+    <div className="notice" role="alert">
+      <ShieldCheck size={iconSize.lg} />
+      <div>
+        <strong>{result.error}</strong>
+        {messages.map((message) => (
+          <span key={message}>{message}</span>
+        ))}
+        {result.code === "signin" && (
+          <a className="text-link" href={googleSignInHref(next)}>
+            Sign in with Google
+          </a>
+        )}
+      </div>
+    </div>
+  )
 }
+
+function GoogleMark() {
+  return (
+    <svg
+      className="google-mark"
+      viewBox="0 0 18 18"
+      width="18"
+      height="18"
+      aria-hidden="true"
+    >
+      <path
+        fill="#4285F4"
+        d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"
+      />
+      <path
+        fill="#34A853"
+        d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M3.97 10.72A5.4 5.4 0 0 1 3.68 9c0-.6.1-1.18.29-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.05l3.01-2.33z"
+      />
+      <path
+        fill="#EA4335"
+        d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"
+      />
+    </svg>
+  )
+}
+
+/** Shown in place of the profile form until the owner signs in. */
+function SignInGate({
+  next,
+  authError,
+}: {
+  next: string
+  authError: string | null
+}) {
+  const error = authError
+    ? (AUTH_ERRORS[authError] ?? AUTH_ERRORS.failed)
+    : null
+  return (
+    <section className="signin-card" aria-labelledby="signin-title">
+      <div className="signin-icon">
+        <BadgeCheck size={iconSize.xl} />
+      </div>
+      <h2 id="signin-title">Sign in to set up your business</h2>
+      <p>
+        Your Google account is how BothSides knows a case really comes from you.
+        Only you can edit your profile or publish cases for your business.
+      </p>
+      {error && (
+        <div className="notice" role="alert">
+          <ShieldCheck size={iconSize.lg} />
+          <div>
+            <strong>{error.title}</strong>
+            <span>{error.detail}</span>
+          </div>
+        </div>
+      )}
+      <a className="btn btn-google btn-large" href={googleSignInHref(next)}>
+        <GoogleMark /> Continue with Google
+      </a>
+      <span className="signin-fineprint">
+        We use your name and email to set up your account. Readers only see your
+        business name, location, and the cases you publish.
+      </span>
+    </section>
+  )
+}
+
+type Failure = Extract<ActionResult<object>, { ok: false }>
 
 function routeFromHash() {
   if (typeof window === "undefined") {
@@ -270,7 +387,8 @@ function Stars({
 }
 
 function PlatformBadge({ platform }: { platform: ReviewPlatform }) {
-  const platformInitial = platform === "Google" ? "G" : platform === "Yelp" ? "Y" : "O"
+  const platformInitial =
+    platform === "Google" ? "G" : platform === "Yelp" ? "Y" : "O"
 
   return (
     <span className={`platform platform-${platform.toLowerCase()}`}>
@@ -301,15 +419,24 @@ function LogoMark({ className = "logo-mark" }: { className?: string }) {
   )
 }
 
-function Header({ profile }: { profile: BusinessProfile | null }) {
+function Header({
+  session,
+  loaded,
+  onSignOut,
+}: {
+  session: OwnerSession | null
+  loaded: boolean
+  onSignOut: () => void
+}) {
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
+  const profile = session?.profile ?? null
   return (
     <header className="site-header">
       <div className="nav-wrap">
         <a
           className="logo"
-          href="#home"
+          href="/#home"
           onClick={close}
           aria-label="BothSides home"
         >
@@ -320,14 +447,14 @@ function Header({ profile }: { profile: BusinessProfile | null }) {
           className={`main-nav ${open ? "is-open" : ""}`}
           aria-label="Main navigation"
         >
-          <a href="#home?section=cases" onClick={close}>
+          <a href="/#home?section=cases" onClick={close}>
             Explore Cases
           </a>
-          {profile ? (
+          {!loaded ? null : profile ? (
             <>
               <a
                 className="business-badge"
-                href="#business-profile"
+                href="/#business-profile"
                 onClick={close}
               >
                 <BadgeCheck size={iconSize.sm} />
@@ -335,20 +462,58 @@ function Header({ profile }: { profile: BusinessProfile | null }) {
               </a>
               <a
                 className="btn btn-primary btn-small"
-                href="#new-case"
+                href="/#new-case"
                 onClick={close}
               >
                 <Plus size={iconSize.sm} /> New Case
               </a>
             </>
-          ) : (
+          ) : session ? (
             <a
               className="btn btn-primary btn-small"
-              href="#setup-profile"
+              href="/#setup-profile"
               onClick={close}
             >
-              Set Up Business Profile
+              Finish Business Profile
             </a>
+          ) : (
+            <>
+              <a href={googleSignInHref()} onClick={close}>
+                Sign in
+              </a>
+              <a
+                className="btn btn-primary btn-small"
+                href="/#setup-profile"
+                onClick={close}
+              >
+                Set Up Business Profile
+              </a>
+            </>
+          )}
+          {session && (
+            <button
+              type="button"
+              className="account-chip"
+              onClick={() => {
+                close()
+                onSignOut()
+              }}
+              title={`Signed in as ${session.user.email}`}
+            >
+              {session.user.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={session.user.avatarUrl}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <span className="account-initial" aria-hidden="true">
+                  {(session.user.name || session.user.email)[0]?.toUpperCase()}
+                </span>
+              )}
+              Sign out
+            </button>
           )}
         </nav>
         <button
@@ -370,7 +535,7 @@ const verificationCopy = {
   unverified: { title: "Unverified statement", icon: FileText },
 } as const
 
-function evidenceSummary(evidence: EvidenceItem[]) {
+function evidenceSummary(evidence: { file?: unknown }[]) {
   const { level, total, attached } = verificationOf(evidence)
   if (total === 0) return "No records listed"
   if (level === "verified") {
@@ -380,17 +545,11 @@ function evidenceSummary(evidence: EvidenceItem[]) {
   return `${total} ${total === 1 ? "record" : "records"} named, no files attached`
 }
 
-function EvidenceBadge({
-  evidence,
-  className = "",
-}: {
-  evidence: EvidenceItem[]
-  className?: string
-}) {
+function EvidenceBadge({ evidence }: { evidence: { file?: unknown }[] }) {
   const { level } = verificationOf(evidence)
   const { title, icon: Icon } = verificationCopy[level]
   return (
-    <div className={`verified-label ${level} ${className}`}>
+    <div className={`verified-label ${level}`}>
       <Icon size={iconSize.sm} aria-hidden="true" /> {title}
     </div>
   )
@@ -398,7 +557,7 @@ function EvidenceBadge({
 
 function CaseCard({ item }: { item: CaseFile }) {
   return (
-    <a className="case-card" href={`#case-detail?id=${item.id}`}>
+    <a className="case-card" href={caseHref(item)}>
       <div className="claim-side">
         <div className="card-meta">
           <PlatformBadge platform={item.platform} />
@@ -474,7 +633,7 @@ function Home({
                   </>
                 )}
               </a>
-              <a className="browse-link" href="#home?section=cases">
+              <a className="browse-link" href="/#home?section=cases">
                 Browse Public Cases <ArrowDown size={iconSize.sm} />
               </a>
             </div>
@@ -508,8 +667,8 @@ function Home({
               </div>
             </div>
             <div className="preview-seal">
-              <ShieldCheck size={iconSize.sm} /> The review, the response, and the
-              records.
+              <ShieldCheck size={iconSize.sm} /> The review, the response, and
+              the records.
             </div>
           </div>
         </section>
@@ -551,12 +710,12 @@ function Home({
         </section>
       </main>
       <footer>
-        <a className="logo footer-logo" href="#home">
+        <a className="logo footer-logo" href="/#home">
           <LogoMark />
           BothSides
         </a>
         <p>Fair context, backed by records.</p>
-        <a className="back-link footer-about" href="#about">
+        <a className="back-link footer-about" href="/#about">
           About
         </a>
       </footer>
@@ -568,7 +727,7 @@ function About() {
   return (
     <main className="about-page">
       <div className="about-shell">
-        <a className="back-link" href="#home">
+        <a className="back-link" href="/#home">
           <ArrowLeft size={iconSize.sm} /> Back to home
         </a>
 
@@ -582,10 +741,10 @@ function About() {
               his team.
             </p>
             <div className="about-actions">
-              <a className="btn btn-primary btn-large" href="#setup-profile">
+              <a className="btn btn-primary btn-large" href="/#setup-profile">
                 Set up your business <ArrowRight size={iconSize.sm} />
               </a>
-              <a className="browse-link" href="#home?section=cases">
+              <a className="browse-link" href="/#home?section=cases">
                 Read the cases <ArrowDown size={iconSize.sm} />
               </a>
             </div>
@@ -611,13 +770,13 @@ function About() {
             <span className="section-kicker">WHAT HAPPENED</span>
             <h2>The reviews followed the address, not the owner.</h2>
             <p>
-              When my dad took over the shop, the old reviews came with it.
-              Some described experiences from before he owned the business. He
-              tried to get them removed. They stayed up.
+              When my dad took over the shop, the old reviews came with it. Some
+              described experiences from before he owned the business. He tried
+              to get them removed. They stayed up.
             </p>
             <p>
-              There is also a tow truck company on the land next to his shop.
-              It has a similar name, and people mix the two businesses up.
+              There is also a tow truck company on the land next to his shop. It
+              has a similar name, and people mix the two businesses up.
               Complaints about a tow sometimes land on my dad's auto shop
               instead. A new customer reading the review has no way to know
               that.
@@ -675,10 +834,10 @@ function About() {
             <h2>BothSides is not a way to make bad reviews disappear.</h2>
             <p>
               Some criticism is fair. Business owners should answer for real
-              mistakes. But when a review belongs to the old owner, the
-              business next door, or only tells part of what happened, the
-              owner should have somewhere to show the receipts. I want
-              customers to read both sides and make up their own minds.
+              mistakes. But when a review belongs to the old owner, the business
+              next door, or only tells part of what happened, the owner should
+              have somewhere to show the receipts. I want customers to read both
+              sides and make up their own minds.
             </p>
           </div>
         </section>
@@ -688,23 +847,36 @@ function About() {
 }
 
 function ProfileForm({
-  existing,
+  session,
+  loaded,
+  authError,
   notice,
   onSave,
 }: {
-  existing: BusinessProfile | null
+  session: OwnerSession | null
+  loaded: boolean
+  authError: string | null
   notice: boolean
-  onSave: (profile: BusinessProfile) => void
+  onSave: (profile: BusinessProfile) => Promise<Failure | null>
 }) {
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const existing = session?.profile ?? null
+  const [pending, setPending] = useState(false)
+  const [failure, setFailure] = useState<Failure | null>(null)
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    onSave(Object.fromEntries(data) as unknown as BusinessProfile)
+    setPending(true)
+    setFailure(null)
+    const result = await onSave(
+      Object.fromEntries(data) as unknown as BusinessProfile,
+    )
+    setPending(false)
+    setFailure(result)
   }
   return (
     <main className="form-page">
       <div className="form-shell profile-shell">
-        <a className="back-link" href="#home">
+        <a className="back-link" href="/#home">
           <ArrowLeft size={iconSize.sm} /> Back to home
         </a>
         {notice && (
@@ -719,153 +891,177 @@ function ProfileForm({
           </div>
         )}
         <div className="form-heading">
-          <h1>Set up your business profile</h1>
+          <h1>
+            {existing
+              ? "Edit your business profile"
+              : "Set up your business profile"}
+          </h1>
           <p>
             Your business name, category, and location will appear on every case
             you publish.
           </p>
+          {session && (
+            <p className="signed-in-as">
+              <BadgeCheck size={iconSize.sm} /> Signed in as{" "}
+              <strong>{session.user.email}</strong>
+            </p>
+          )}
         </div>
-        <form onSubmit={handleSubmit} className="profile-form">
-          <div className="form-grid">
-            <Field label="Business name">
-              <input
-                name="name"
-                required
-                autoComplete="organization"
-                defaultValue={existing?.name}
-                placeholder="e.g. Harbor Street Auto"
-              />
-            </Field>
-            <Field label="Business category">
-              <div className="select-wrap">
-                <select
-                  name="category"
-                  required
-                  autoComplete="off"
-                  defaultValue={existing?.category || ""}
-                >
-                  <option value="" disabled>
-                    Select a category
-                  </option>
-                  <option>Restaurant</option>
-                  <option>Auto Services</option>
-                  <option>Home Services</option>
-                  <option>Retail</option>
-                </select>
-                <ChevronDown size={iconSize.sm} />
-              </div>
-            </Field>
-            <Field label="City">
-              <input
-                name="city"
-                required
-                autoComplete="address-level2"
-                defaultValue={existing?.city}
-                placeholder="Portland"
-              />
-            </Field>
-            <Field label="State">
-              <input
-                name="state"
-                required
-                autoComplete="address-level1"
-                defaultValue={existing?.state}
-                placeholder="ME"
-                maxLength={2}
-              />
-            </Field>
-            <div className="full-span">
-              <Field
-                label="Primary review link"
-                hint="Paste the Google Business Profile or Yelp page where customers leave reviews."
-              >
-                <div className="input-with-icon">
-                  <Link2 size={iconSize.md} />
-                  <input
-                    name="reviewLink"
-                    required
-                    type="url"
-                    autoComplete="url"
-                    defaultValue={existing?.reviewLink}
-                    placeholder="https://…"
-                  />
-                </div>
-              </Field>
-            </div>
-            <div className="full-span">
-              <Field
-                label="Owner or manager name"
-                hint="For verification only. This name stays private."
-              >
+        {!loaded ? (
+          <p className="loading-line" aria-live="polite">
+            Checking your sign-in…
+          </p>
+        ) : !session ? (
+          <SignInGate next="setup-profile" authError={authError} />
+        ) : (
+          <form onSubmit={handleSubmit} className="profile-form">
+            <div className="form-grid">
+              <Field label="Business name">
                 <input
-                  name="ownerName"
+                  name="name"
                   required
-                  autoComplete="name"
-                  defaultValue={existing?.ownerName}
-                  placeholder="Full name"
+                  autoComplete="organization"
+                  defaultValue={existing?.name}
+                  placeholder="e.g. Harbor Street Auto"
                 />
               </Field>
+              <Field label="Business category">
+                <div className="select-wrap">
+                  <select
+                    name="category"
+                    required
+                    autoComplete="off"
+                    defaultValue={existing?.category || ""}
+                  >
+                    <option value="" disabled>
+                      Select a category
+                    </option>
+                    <option>Restaurant</option>
+                    <option>Auto Services</option>
+                    <option>Home Services</option>
+                    <option>Retail</option>
+                  </select>
+                  <ChevronDown size={iconSize.sm} />
+                </div>
+              </Field>
+              <Field label="City">
+                <input
+                  name="city"
+                  required
+                  autoComplete="address-level2"
+                  defaultValue={existing?.city}
+                  placeholder="Portland"
+                />
+              </Field>
+              <Field label="State">
+                <input
+                  name="state"
+                  required
+                  autoComplete="address-level1"
+                  defaultValue={existing?.state}
+                  placeholder="ME"
+                  maxLength={2}
+                />
+              </Field>
+              <div className="full-span">
+                <Field
+                  label="Primary review link"
+                  hint="Paste the Google Business Profile or Yelp page where customers leave reviews."
+                >
+                  <div className="input-with-icon">
+                    <Link2 size={iconSize.md} />
+                    <input
+                      name="reviewLink"
+                      required
+                      type="url"
+                      autoComplete="url"
+                      defaultValue={existing?.reviewLink}
+                      placeholder="https://…"
+                    />
+                  </div>
+                </Field>
+              </div>
+              <div className="full-span">
+                <Field
+                  label="Owner or manager name"
+                  hint="For verification only. This name stays private."
+                >
+                  <input
+                    name="ownerName"
+                    required
+                    autoComplete="name"
+                    defaultValue={existing?.ownerName || session.user.name}
+                    placeholder="Full name"
+                  />
+                </Field>
+              </div>
+              <div className="full-span social-profile-fields">
+                <div className="social-fields-heading">
+                  <strong>Social profiles</strong>
+                  <span>
+                    Optional links shown on your public business profile.
+                  </span>
+                </div>
+                <div className="social-fields-grid">
+                  <Field label="Instagram">
+                    <div className="input-with-icon">
+                      <Link2 size={iconSize.md} />
+                      <input
+                        name="instagramUrl"
+                        type="url"
+                        autoComplete="url"
+                        defaultValue={existing?.instagramUrl}
+                        placeholder="https://instagram.com/…"
+                      />
+                    </div>
+                  </Field>
+                  <Field label="Facebook">
+                    <div className="input-with-icon">
+                      <Link2 size={iconSize.md} />
+                      <input
+                        name="facebookUrl"
+                        type="url"
+                        autoComplete="url"
+                        defaultValue={existing?.facebookUrl}
+                        placeholder="https://facebook.com/…"
+                      />
+                    </div>
+                  </Field>
+                  <Field label="TikTok">
+                    <div className="input-with-icon">
+                      <Link2 size={iconSize.md} />
+                      <input
+                        name="tiktokUrl"
+                        type="url"
+                        autoComplete="url"
+                        defaultValue={existing?.tiktokUrl}
+                        placeholder="https://tiktok.com/@…"
+                      />
+                    </div>
+                  </Field>
+                </div>
+              </div>
             </div>
-            <div className="full-span social-profile-fields">
-              <div className="social-fields-heading">
-                <strong>Social profiles</strong>
+            <div className="form-footer">
+              <div className="privacy-note">
+                <ShieldCheck size={iconSize.md} />
                 <span>
-                  Optional links shown on your public business profile.
+                  Your manager name stays private. Only your business details
+                  appear publicly.
                 </span>
               </div>
-              <div className="social-fields-grid">
-                <Field label="Instagram">
-                  <div className="input-with-icon">
-                    <Link2 size={iconSize.md} />
-                    <input
-                      name="instagramUrl"
-                      type="url"
-                      autoComplete="url"
-                      defaultValue={existing?.instagramUrl}
-                      placeholder="https://instagram.com/…"
-                    />
-                  </div>
-                </Field>
-                <Field label="Facebook">
-                  <div className="input-with-icon">
-                    <Link2 size={iconSize.md} />
-                    <input
-                      name="facebookUrl"
-                      type="url"
-                      autoComplete="url"
-                      defaultValue={existing?.facebookUrl}
-                      placeholder="https://facebook.com/…"
-                    />
-                  </div>
-                </Field>
-                <Field label="TikTok">
-                  <div className="input-with-icon">
-                    <Link2 size={iconSize.md} />
-                    <input
-                      name="tiktokUrl"
-                      type="url"
-                      autoComplete="url"
-                      defaultValue={existing?.tiktokUrl}
-                      placeholder="https://tiktok.com/@…"
-                    />
-                  </div>
-                </Field>
-              </div>
+              <Button type="submit" disabled={pending} aria-busy={pending}>
+                {pending
+                  ? "Saving…"
+                  : existing
+                    ? "Save Profile"
+                    : "Save Profile & Continue to New Case"}{" "}
+                <ArrowRight size={iconSize.sm} />
+              </Button>
             </div>
-          </div>
-          <div className="form-footer">
-            <div className="privacy-note">
-              <ShieldCheck size={iconSize.md} />
-              <span>
-                Your manager name stays private. Only your business details
-                appear publicly.
-              </span>
-            </div>
-            <Button type="submit">
-              Save Profile & Continue to New Case <ArrowRight size={iconSize.sm} />
-            </Button>
-          </div>
-        </form>
+            <FormError result={failure} next="setup-profile" />
+          </form>
+        )}
       </div>
     </main>
   )
@@ -889,7 +1085,10 @@ function RatingPicker({
           onClick={() => onChange(star)}
           aria-label={`${star} stars`}
         >
-          <Star size={iconSize.xl} fill={star <= value ? "currentColor" : "none"} />
+          <Star
+            size={iconSize.xl}
+            fill={star <= value ? "currentColor" : "none"}
+          />
         </button>
       ))}
       <span>
@@ -900,10 +1099,16 @@ function RatingPicker({
 }
 
 type DraftEvidence = {
-  id: string
+  key: string
   label: string
-  file?: File
+  /** Set for uploads; name-only records have no status. */
+  status?: "uploading" | "done" | "error"
+  localName?: string
+  localSize?: number
   previewUrl?: string
+  source?: File
+  file?: EvidenceFile
+  error?: string
 }
 
 function NewCase({
@@ -911,8 +1116,10 @@ function NewCase({
   onPublish,
 }: {
   profile: BusinessProfile
-  onPublish: (item: CaseFile) => void
+  onPublish: (input: Record<string, unknown>) => Promise<Failure | null>
 }) {
+  const [pending, setPending] = useState(false)
+  const [failure, setFailure] = useState<Failure | null>(null)
   const [platform, setPlatform] = useState<ReviewPlatform>("Google")
   const [rating, setRating] = useState(1)
   const [notes, setNotes] = useState("")
@@ -921,9 +1128,8 @@ function NewCase({
   const [evidence, setEvidence] = useState<DraftEvidence[]>([])
   const [evidenceInput, setEvidenceInput] = useState("")
   const [fileErrors, setFileErrors] = useState<string[]>([])
+  const [needsSignIn, setNeedsSignIn] = useState(false)
   const [dragging, setDragging] = useState(false)
-  const [publishing, setPublishing] = useState(false)
-  const [publishError, setPublishError] = useState("")
   const previewUrls = useRef(new Set<string>())
 
   useEffect(() => {
@@ -931,57 +1137,84 @@ function NewCase({
     return () => urls.forEach((url) => URL.revokeObjectURL(url))
   }, [])
 
-  const filesAttached = evidence.filter((item) => item.file).length
+  const uploading = evidence.some((item) => item.status === "uploading")
+  const fileCount = evidence.filter((item) => item.status).length
+
+  const patchEvidence = (key: string, patch: Partial<DraftEvidence>) =>
+    setEvidence((current) =>
+      current.map((item) => (item.key === key ? { ...item, ...patch } : item)),
+    )
 
   const addFiles = (list: FileList | File[]) => {
     const errors: string[] = []
     const added: DraftEvidence[] = []
-    let room = MAX_FILES_PER_CASE - filesAttached
+    let fileRoom = EVIDENCE_MAX_FILES - fileCount
+    let recordRoom = EVIDENCE_MAX_RECORDS - evidence.length
     for (const file of Array.from(list)) {
-      const problem = validateEvidenceFile(file)
+      const problem = checkEvidenceType(file)
       if (problem) {
         errors.push(problem)
         continue
       }
-      if (room <= 0) {
+      if (fileRoom <= 0 || recordRoom <= 0) {
         errors.push(
-          `${file.name} wasn't added. A case can have up to ${MAX_FILES_PER_CASE} files.`,
+          `${file.name} wasn't added. A case can have up to ${EVIDENCE_MAX_FILES} files.`,
         )
         continue
       }
-      room -= 1
+      fileRoom -= 1
+      recordRoom -= 1
       let previewUrl: string | undefined
       if (file.type.startsWith("image/")) {
         previewUrl = URL.createObjectURL(file)
         previewUrls.current.add(previewUrl)
       }
       added.push({
-        id: newEvidenceId(),
+        key: `local-${Date.now()}-${Math.random().toString(36).slice(2)}`,
         label: labelFromFileName(file.name),
-        file,
+        localName: file.name,
+        localSize: file.size,
         previewUrl,
+        status: "uploading",
+        source: file,
       })
     }
     setFileErrors(errors)
-    if (added.length) setEvidence((current) => [...current, ...added])
+    if (!added.length) return
+    setEvidence((current) => [...current, ...added])
+    for (const item of added) void startUpload(item)
   }
 
-  const removeEvidence = (id: string) => {
-    setEvidence((current) => {
-      const target = current.find((item) => item.id === id)
-      if (target?.previewUrl) {
-        URL.revokeObjectURL(target.previewUrl)
-        previewUrls.current.delete(target.previewUrl)
-      }
-      return current.filter((item) => item.id !== id)
-    })
+  const startUpload = async (item: DraftEvidence) => {
+    if (!item.source) return
+    patchEvidence(item.key, { status: "uploading", error: undefined })
+    try {
+      const uploaded = await uploadEvidence(item.source)
+      patchEvidence(item.key, { status: "done", file: uploaded })
+    } catch (error) {
+      const message =
+        error instanceof UploadError
+          ? error.message
+          : `${item.localName} didn't upload. Try again.`
+      if (error instanceof UploadError && error.signIn) setNeedsSignIn(true)
+      patchEvidence(item.key, { status: "error", error: message })
+    }
   }
 
-  const renameEvidence = (id: string, label: string) => {
-    setEvidence((current) =>
-      current.map((item) => (item.id === id ? { ...item, label } : item)),
-    )
+  const removeEvidence = (key: string) => {
+    const target = evidence.find((item) => item.key === key)
+    if (target?.previewUrl) {
+      URL.revokeObjectURL(target.previewUrl)
+      previewUrls.current.delete(target.previewUrl)
+    }
+    // Uploaded but unpublished files are private; delete them so a mistaken
+    // upload (say, one showing a customer's card number) doesn't linger.
+    if (target?.file) void deleteEvidence(target.file.id)
+    setEvidence((current) => current.filter((item) => item.key !== key))
   }
+
+  const renameEvidence = (key: string, label: string) =>
+    patchEvidence(key, { label })
 
   const polish = () => {
     if (!notes.trim()) return
@@ -997,75 +1230,46 @@ function NewCase({
 
   const addEvidence = () => {
     const value = evidenceInput.trim()
-    if (value) {
-      setEvidence([...evidence, { id: newEvidenceId(), label: value }])
+    if (value && evidence.length < EVIDENCE_MAX_RECORDS) {
+      setEvidence([...evidence, { key: `named-${Date.now()}`, label: value }])
       setEvidenceInput("")
     }
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (publishing) return
     const data = new FormData(event.currentTarget)
-    setPublishing(true)
-    setPublishError("")
-    let records: EvidenceItem[]
-    try {
-      records = await Promise.all(
-        evidence.map(async ({ id, label, file }) => ({
-          id,
-          label: label.trim() || (file ? labelFromFileName(file.name) : "Record"),
-          file: file
-            ? {
-                name: file.name,
-                type: file.type,
-                size: file.size,
-                sha256: await sha256(file),
-                addedAt: new Date().toISOString(),
-              }
-            : undefined,
-        })),
-      )
-      await saveEvidenceFiles(
-        evidence.flatMap(({ id, file }) => (file ? [{ id, file }] : [])),
-      )
-    } catch {
-      setPublishError(
-        "Your files couldn't be saved, so nothing was published. Check that your browser has storage space, then try again.",
-      )
-      setPublishing(false)
-      return
-    }
-    const id = `${profile.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "")}-${Date.now().toString().slice(-5)}`
-    onPublish({
-      id,
-      businessName: profile.name,
-      category: profile.category,
-      location: `${profile.city}, ${profile.state.toUpperCase()}`,
+    if (uploading) return
+    setPending(true)
+    setFailure(null)
+    const result = await onPublish({
       platform,
-      reviewUrl: String(data.get("reviewUrl")),
-      reviewer: String(data.get("reviewer")),
       rating,
-      review: String(data.get("review")),
+      reviewUrl: String(data.get("reviewUrl") ?? ""),
+      reviewer: String(data.get("reviewer") ?? ""),
+      review: String(data.get("review") ?? ""),
       statement: notes,
-      evidence: records,
-      date: new Date().toLocaleDateString("en-US", {
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      }),
+      // Failed uploads are left out; the form keeps showing them.
+      evidence: evidence
+        .filter((item) => item.status !== "error" && item.status !== "uploading")
+        .map((item) => ({
+          label:
+            item.label.trim() ||
+            (item.localName ? labelFromFileName(item.localName) : "Record"),
+          fileId: item.file?.id,
+        })),
       timeline: `Published ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`,
     })
+    // On success the page navigates away, so only failures land here.
+    setPending(false)
+    setFailure(result)
   }
 
   return (
     <main className="builder-page">
       <div className="builder-shell">
         <div className="builder-top">
-          <a className="back-link" href="#home">
+          <a className="back-link" href="/#home">
             <ArrowLeft size={iconSize.sm} /> Back to home
           </a>
           <div className="publishing-as">
@@ -1073,7 +1277,7 @@ function NewCase({
             <strong>
               <BadgeCheck size={iconSize.sm} /> {profile.name}
             </strong>
-            <a href="#setup-profile">Edit profile</a>
+            <a href="/#setup-profile">Edit profile</a>
           </div>
         </div>
         <div className="builder-heading">
@@ -1264,7 +1468,7 @@ function NewCase({
                 <input
                   type="file"
                   multiple
-                  accept={ACCEPT_ATTR}
+                  accept={EVIDENCE_ACCEPT}
                   className="sr-only"
                   aria-describedby="evidence-file-rules"
                   onChange={(e) => {
@@ -1277,11 +1481,11 @@ function NewCase({
                   Drop files here or <u>choose files</u>
                 </strong>
                 <span id="evidence-file-rules">
-                  PDF, PNG, JPG, or WebP. Up to 10 MB each, {MAX_FILES_PER_CASE}{" "}
-                  files per case.
+                  PDF, PNG, JPG, or WebP. PDFs up to 4 MB; large photos are
+                  resized for you. Up to {EVIDENCE_MAX_FILES} files per case.
                 </span>
               </label>
-              {fileErrors.length > 0 && (
+              {(fileErrors.length > 0 || needsSignIn) && (
                 <ul className="evidence-errors" role="alert">
                   {fileErrors.map((message) => (
                     <li key={message}>
@@ -1289,14 +1493,38 @@ function NewCase({
                       {message}
                     </li>
                   ))}
+                  {needsSignIn && (
+                    <li>
+                      <AlertCircle size={iconSize.sm} aria-hidden="true" />
+                      <span>
+                        Your sign-in expired.{" "}
+                        <a href={googleSignInHref("new-case")}>
+                          Sign in with Google
+                        </a>{" "}
+                        again, then add your files.
+                      </span>
+                    </li>
+                  )}
                 </ul>
               )}
               {evidence.length > 0 && (
                 <ul className="evidence-records" aria-label="Records on this case">
                   {evidence.map((item) => (
-                    <li key={item.id} className={item.file ? "has-file" : "no-file"}>
+                    <li
+                      key={item.key}
+                      className={
+                        item.status === "error"
+                          ? "upload-error"
+                          : item.status
+                            ? "has-file"
+                            : "no-file"
+                      }
+                    >
                       <div className="evidence-thumb" aria-hidden="true">
-                        {item.previewUrl ? (
+                        {item.status === "uploading" ? (
+                          <LoaderCircle size={iconSize.md} className="spin" />
+                        ) : item.previewUrl ? (
+                          // Local preview of the picked file (blob: URL).
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={item.previewUrl} alt="" />
                         ) : (
@@ -1306,23 +1534,44 @@ function NewCase({
                       <div className="evidence-fields">
                         <input
                           value={item.label}
+                          maxLength={200}
                           aria-label={
-                            item.file
-                              ? `Record name for ${item.file.name}`
+                            item.localName
+                              ? `Record name for ${item.localName}`
                               : "Record name"
                           }
-                          onChange={(e) => renameEvidence(item.id, e.target.value)}
+                          onChange={(e) =>
+                            renameEvidence(item.key, e.target.value)
+                          }
                         />
-                        <span>
-                          {item.file ? (
+                        <span aria-live="polite">
+                          {item.status === "uploading" ? (
+                            <>Uploading {item.localName}…</>
+                          ) : item.status === "error" ? (
+                            <>
+                              <AlertCircle size={iconSize.xs} aria-hidden="true" />
+                              {item.error}
+                              {item.source && (
+                                <button
+                                  type="button"
+                                  className="retry-link"
+                                  onClick={() => void startUpload(item)}
+                                >
+                                  Try again
+                                </button>
+                              )}
+                            </>
+                          ) : item.status === "done" ? (
                             <>
                               <FileCheck2 size={iconSize.xs} aria-hidden="true" />
-                              {item.file.name} · {formatBytes(item.file.size)}
+                              {item.localName} ·{" "}
+                              {formatBytes(item.file?.size ?? item.localSize ?? 0)}
                             </>
                           ) : (
                             <>
                               <AlertCircle size={iconSize.xs} aria-hidden="true" />
-                              No file. This record won’t count toward verification.
+                              No file. This record won’t count toward
+                              verification.
                             </>
                           )}
                         </span>
@@ -1330,7 +1579,7 @@ function NewCase({
                       <button
                         type="button"
                         aria-label={`Remove ${item.label || "record"}`}
-                        onClick={() => removeEvidence(item.id)}
+                        onClick={() => removeEvidence(item.key)}
                       >
                         <X size={iconSize.sm} />
                       </button>
@@ -1347,6 +1596,7 @@ function NewCase({
                     name="evidence"
                     aria-label="Record name"
                     autoComplete="off"
+                    maxLength={200}
                     onChange={(e) => setEvidenceInput(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
@@ -1364,21 +1614,17 @@ function NewCase({
               <div className="verification-preview" aria-live="polite">
                 <span>Readers will see</span>
                 <EvidenceBadge
-                  evidence={evidence.map(({ id, label, file }) => ({
-                    id,
-                    label,
-                    file: file
-                      ? { name: file.name, type: file.type, size: file.size, sha256: "", addedAt: "" }
-                      : undefined,
-                  }))}
+                  evidence={evidence
+                    .filter((item) => item.status !== "error")
+                    .map((item) => ({ file: item.status ? true : undefined }))}
                 />
                 <p>
-                  A case is verified when every record listed has a file
+                  A case is verified when every record it lists has a file
                   attached.
                 </p>
               </div>
             </div>
-          </section>
+</section>
           <div className="publish-bar">
             <div>
               <ShieldCheck size={iconSize.lg} />
@@ -1387,17 +1633,20 @@ function NewCase({
                 the review and your statement, and open the files you attached.
               </span>
             </div>
-            <Button type="submit" disabled={publishing} aria-busy={publishing}>
-              {publishing ? "Saving files…" : "Publish case and get link"}{" "}
+            <Button
+              type="submit"
+              disabled={pending || uploading}
+              aria-busy={pending || uploading}
+            >
+              {uploading
+                ? "Waiting for uploads…"
+                : pending
+                  ? "Publishing…"
+                  : "Publish case and get link"}{" "}
               <ArrowRight size={iconSize.sm} />
             </Button>
           </div>
-          {publishError && (
-            <p className="publish-error" role="alert">
-              <AlertCircle size={iconSize.sm} aria-hidden="true" />
-              {publishError}
-            </p>
-          )}
+          <FormError result={failure} next="new-case" />
         </form>
       </div>
     </main>
@@ -1405,29 +1654,7 @@ function NewCase({
 }
 
 function EvidenceRecord({ record }: { record: EvidenceItem }) {
-  const [url, setUrl] = useState<string | null>(null)
-  const [missing, setMissing] = useState(false)
   const file = record.file
-
-  useEffect(() => {
-    if (!file) return
-    let objectUrl: string | null = null
-    let cancelled = false
-    loadEvidenceFile(record.id).then((blob) => {
-      if (cancelled) return
-      if (!blob) {
-        setMissing(true)
-        return
-      }
-      objectUrl = URL.createObjectURL(blob)
-      setUrl(objectUrl)
-    })
-    return () => {
-      cancelled = true
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-    }
-  }, [file, record.id])
-
   if (!file) {
     return (
       <li className="record-row no-file">
@@ -1441,14 +1668,12 @@ function EvidenceRecord({ record }: { record: EvidenceItem }) {
       </li>
     )
   }
-
   const isImage = file.type.startsWith("image/")
   return (
     <li className="record-row has-file">
       <div className="evidence-thumb" aria-hidden="true">
-        {isImage && url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={url} alt="" />
+        {isImage ? (
+          <Image src={file.url} alt="" width={96} height={96} />
         ) : (
           <FileCheck2 size={iconSize.md} />
         )}
@@ -1457,25 +1682,26 @@ function EvidenceRecord({ record }: { record: EvidenceItem }) {
         <strong>{record.label}</strong>
         <span>
           {file.type === "application/pdf" ? "PDF" : "Image"} ·{" "}
-          {formatBytes(file.size)} ·{" "}
-          <abbr title={`SHA-256 fingerprint: ${file.sha256}`}>
-            ID {file.sha256.slice(0, 12)}
-          </abbr>
+          {formatBytes(file.size)}
+          {file.sha256 && (
+            <>
+              {" · "}
+              <abbr title={`SHA-256 fingerprint: ${file.sha256}`}>
+                ID {file.sha256.slice(0, 12)}
+              </abbr>
+            </>
+          )}
         </span>
       </div>
-      {url ? (
-        <a
-          className="record-open"
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-          aria-label={`Open ${record.label} in a new tab`}
-        >
-          Open <ExternalLink size={iconSize.xs} aria-hidden="true" />
-        </a>
-      ) : missing ? (
-        <span className="record-missing">Not stored in this browser</span>
-      ) : null}
+      <a
+        className="record-open"
+        href={file.url}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`Open ${record.label} in a new tab`}
+      >
+        Open <ExternalLink size={iconSize.xs} aria-hidden="true" />
+      </a>
     </li>
   )
 }
@@ -1488,7 +1714,9 @@ function CaseDetail({
   shareOpen: boolean
 }) {
   const [copied, setCopied] = useState("")
-  const link = `bothsides.to/b/${item.id}`
+  const [origin, setOrigin] = useState("")
+  useEffect(() => setOrigin(window.location.origin), [])
+  const link = `${origin}${caseHref(item)}`
   const snippet = `We’ve published the timeline, our response, and the supporting records for this review here: ${link}`
 
   const copy = async (value: string, label: string) => {
@@ -1509,7 +1737,7 @@ function CaseDetail({
   return (
     <main className="detail-page">
       <div className="detail-shell">
-        <a className="back-link" href="#home?section=cases">
+        <a className="back-link" href="/#home?section=cases">
           <ArrowLeft size={iconSize.sm} /> Back to public cases
         </a>
         <div className="case-status">
@@ -1539,7 +1767,10 @@ function CaseDetail({
             </p>
           </div>
           <div className="case-id">
-            CASE ID<strong>{item.id.toUpperCase()}</strong>
+            CASE ID
+            <strong>
+              {(item.slug?.split("-").pop() ?? item.id).toUpperCase()}
+            </strong>
           </div>
         </section>
         <section className="detail-comparison">
@@ -1652,7 +1883,7 @@ function BusinessProfilePage({
   profile: BusinessProfile
   cases: CaseFile[]
 }) {
-  const ownCases = cases.filter((item) => item.businessName === profile.name)
+  const ownCases = cases
   const socialLinks = [
     { label: "Instagram", url: profile.instagramUrl },
     { label: "Facebook", url: profile.facebookUrl },
@@ -1701,10 +1932,10 @@ function BusinessProfilePage({
             )}
           </div>
           <div className="profile-actions">
-            <a className="btn btn-inverse" href="#setup-profile">
+            <a className="btn btn-inverse" href="/#setup-profile">
               Edit profile
             </a>
-            <a className="btn btn-light" href="#new-case">
+            <a className="btn btn-light" href="/#new-case">
               <Plus size={iconSize.sm} /> New case
             </a>
           </div>
@@ -1737,7 +1968,7 @@ function BusinessProfilePage({
               Add the facts and supporting records missing from a review, then
               share the case in your reply.
             </p>
-            <a className="btn btn-primary" href="#new-case">
+            <a className="btn btn-primary" href="/#new-case">
               <Plus size={iconSize.sm} /> Create your first case
             </a>
           </div>
@@ -1747,23 +1978,53 @@ function BusinessProfilePage({
   )
 }
 
-export default function App() {
+/** Public, server-rendered case page at /cases/[slug]. */
+export function PublicCasePage({ item }: { item: CaseFile }) {
+  const { session, loaded, setSession } = useOwnerSession()
+  const [shareOpen, setShareOpen] = useState(false)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get("share") === "1") {
+      setShareOpen(true)
+      // Drop the flag so a copied address bar link stays clean.
+      window.history.replaceState(null, "", window.location.pathname)
+    }
+  }, [])
+  const handleSignOut = async () => {
+    await signOut()
+    setSession(null)
+  }
+  return (
+    <div className="app">
+      <Header session={session} loaded={loaded} onSignOut={handleSignOut} />
+      <CaseDetail item={item} shareOpen={shareOpen} />
+    </div>
+  )
+}
+
+export default function App({
+  serverCases = [],
+}: {
+  serverCases?: CaseFile[]
+}) {
   const [route, setRoute] = useState(routeFromHash)
-  const [profile, setProfile] = useState<BusinessProfile | null>(readProfile)
-  const [userCases, setUserCases] = useState<CaseFile[]>(readCases)
+  const { session, loaded, refresh, setSession } = useOwnerSession()
+  const profile = session?.profile ?? null
   const [profileNotice, setProfileNotice] = useState(false)
   const shareNext = useRef(false)
-  const allCases = useMemo(() => [...userCases, ...sampleCases], [userCases])
+  const allCases = useMemo(() => {
+    const serverSlugs = new Set(serverCases.map((item) => item.slug))
+    // The home page is static, so include the owner's newest cases until the
+    // next revalidation catches up.
+    const ownNewer = (session?.cases ?? []).filter(
+      (item) => !serverSlugs.has(item.slug),
+    )
+    return [...ownNewer, ...serverCases, ...sampleCases]
+  }, [serverCases, session])
 
   useEffect(() => {
     const onHashChange = () => {
-      const next = routeFromHash()
-      if (next.path === "new-case" && !readProfile()) {
-        setProfileNotice(true)
-        window.location.hash = "#setup-profile"
-        return
-      }
-      setRoute(next)
+      setRoute(routeFromHash())
       window.scrollTo({ top: 0 })
     }
     window.addEventListener("hashchange", onHashChange)
@@ -1772,27 +2033,54 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHashChange)
   }, [])
 
-  const saveProfile = (next: BusinessProfile) => {
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(next))
-    setProfile(next)
-    setProfileNotice(false)
-    window.location.hash = "#new-case"
+  // New cases need a signed-in owner with a profile. Wait for the session
+  // check so a signed-in owner isn't bounced while it loads.
+  useEffect(() => {
+    if (!loaded) return
+    const needsProfile =
+      (route.path === "new-case" || route.path === "business-profile") &&
+      !profile
+    if (needsProfile) {
+      setProfileNotice(true)
+      window.location.hash = "#setup-profile"
+    }
+  }, [loaded, profile, route.path])
+
+  const handleSignOut = async () => {
+    await signOut()
+    setSession(null)
+    window.location.hash = "#home"
   }
 
-  const publishCase = (item: CaseFile) => {
-    const next = [item, ...userCases]
-    localStorage.setItem(CASES_KEY, JSON.stringify(next))
-    setUserCases(next)
-    shareNext.current = true
-    window.location.hash = `#case-detail?id=${item.id}`
+  const saveProfile = async (
+    next: BusinessProfile,
+  ): Promise<Failure | null> => {
+    const hadProfile = Boolean(profile)
+    const result = await saveBusinessProfile(next)
+    if (!result.ok) return result
+    await refresh()
+    setProfileNotice(false)
+    window.location.hash = hadProfile ? "#business-profile" : "#new-case"
+    return null
+  }
+
+  const publishCase = async (
+    input: Record<string, unknown>,
+  ): Promise<Failure | null> => {
+    const result = await publishCaseFile(input)
+    if (!result.ok) return result
+    window.location.assign(`/cases/${result.caseFile.slug}?share=1`)
+    return null
   }
 
   let view: ReactNode
   if (route.path === "setup-profile") {
     view = (
       <ProfileForm
-        existing={profile}
-        notice={profileNotice}
+        session={session}
+        loaded={loaded}
+        authError={route.params.get("auth_error")}
+        notice={profileNotice && !profile}
         onSave={saveProfile}
       />
     )
@@ -1804,17 +2092,30 @@ export default function App() {
       allCases[0]
     view = <CaseDetail item={item} shareOpen={shareNext.current} />
     shareNext.current = false
-  } else if (route.path === "business-profile" && profile) {
-    view = <BusinessProfilePage profile={profile} cases={userCases} />
+  } else if (route.path === "business-profile" && profile && session) {
+    view = <BusinessProfilePage profile={profile} cases={session.cases} />
   } else if (route.path === "about") {
     view = <About />
+  } else if (
+    (route.path === "new-case" || route.path === "business-profile") &&
+    !loaded
+  ) {
+    view = (
+      <main className="form-page">
+        <div className="form-shell">
+          <p className="loading-line" aria-live="polite">
+            Checking your sign-in…
+          </p>
+        </div>
+      </main>
+    )
   } else {
     view = <Home profile={profile} cases={allCases} />
   }
 
   return (
     <div className="app">
-      <Header profile={profile} />
+      <Header session={session} loaded={loaded} onSignOut={handleSignOut} />
       {view}
     </div>
   )

@@ -1,0 +1,13 @@
+{
+  "name": "@make-kits/tailwind-ui-components",
+  "version": "0.0.2",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./style.css": "./style.css"
+  },
+  "files": [
+    "style.css",
+    "ATTRIBUTIONS.md"
+  ]
+}
