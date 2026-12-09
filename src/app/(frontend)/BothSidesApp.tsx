@@ -29,38 +29,19 @@ import {
   X,
 } from "lucide-react"
 
-type BusinessProfile = {
-  name: string
-  category: string
-  city: string
-  state: string
-  reviewLink: string
-  ownerName: string
-  instagramUrl?: string
-  facebookUrl?: string
-  tiktokUrl?: string
-}
-
-type ReviewPlatform = "Google" | "Yelp" | "Other"
-
-type CaseFile = {
-  id: string
-  businessName: string
-  category: string
-  location: string
-  platform: ReviewPlatform
-  reviewUrl?: string
-  reviewer: string
-  rating: number
-  review: string
-  statement: string
-  evidence: string[]
-  date: string
-  timeline: string
-}
+import type {
+  ActionResult,
+  BusinessProfile,
+  CaseFile,
+  FieldErrors,
+  ReviewPlatform,
+} from "@/lib/case-types"
+import { publishCaseFile, saveBusinessProfile } from "./actions"
 
 const PROFILE_KEY = "bothsides-profile"
 const CASES_KEY = "bothsides-cases"
+/** Secret returned once when the profile is created; proves this browser owns it. */
+const EDIT_KEY = "bothsides-profile-key"
 const iconSize = {
   xs: "var(--icon-size-xs)",
   sm: "var(--icon-size-sm)",
@@ -149,6 +130,37 @@ function readCases(): CaseFile[] {
   }
 }
 
+function readEditKey(): string | null {
+  if (typeof localStorage === "undefined") return null
+  return localStorage.getItem(EDIT_KEY)
+}
+
+function caseHref(item: CaseFile) {
+  return item.slug ? `/cases/${item.slug}` : `/#case-detail?id=${item.id}`
+}
+
+function FormError({
+  result,
+}: {
+  result: { error: string; fieldErrors?: FieldErrors } | null
+}) {
+  if (!result) return null
+  const messages = Object.values(result.fieldErrors ?? {})
+  return (
+    <div className="notice" role="alert">
+      <ShieldCheck size={iconSize.lg} />
+      <div>
+        <strong>{result.error}</strong>
+        {messages.map((message) => (
+          <span key={message}>{message}</span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+type Failure = Extract<ActionResult<object>, { ok: false }>
+
 function routeFromHash() {
   if (typeof window === "undefined") {
     return { path: "home", params: new URLSearchParams() }
@@ -236,7 +248,8 @@ function Stars({
 }
 
 function PlatformBadge({ platform }: { platform: ReviewPlatform }) {
-  const platformInitial = platform === "Google" ? "G" : platform === "Yelp" ? "Y" : "O"
+  const platformInitial =
+    platform === "Google" ? "G" : platform === "Yelp" ? "Y" : "O"
 
   return (
     <span className={`platform platform-${platform.toLowerCase()}`}>
@@ -275,7 +288,7 @@ function Header({ profile }: { profile: BusinessProfile | null }) {
       <div className="nav-wrap">
         <a
           className="logo"
-          href="#home"
+          href="/#home"
           onClick={close}
           aria-label="BothSides home"
         >
@@ -286,14 +299,14 @@ function Header({ profile }: { profile: BusinessProfile | null }) {
           className={`main-nav ${open ? "is-open" : ""}`}
           aria-label="Main navigation"
         >
-          <a href="#home?section=cases" onClick={close}>
+          <a href="/#home?section=cases" onClick={close}>
             Explore Cases
           </a>
           {profile ? (
             <>
               <a
                 className="business-badge"
-                href="#business-profile"
+                href="/#business-profile"
                 onClick={close}
               >
                 <BadgeCheck size={iconSize.sm} />
@@ -301,7 +314,7 @@ function Header({ profile }: { profile: BusinessProfile | null }) {
               </a>
               <a
                 className="btn btn-primary btn-small"
-                href="#new-case"
+                href="/#new-case"
                 onClick={close}
               >
                 <Plus size={iconSize.sm} /> New Case
@@ -310,7 +323,7 @@ function Header({ profile }: { profile: BusinessProfile | null }) {
           ) : (
             <a
               className="btn btn-primary btn-small"
-              href="#setup-profile"
+              href="/#setup-profile"
               onClick={close}
             >
               Set Up Business Profile
@@ -332,7 +345,7 @@ function Header({ profile }: { profile: BusinessProfile | null }) {
 
 function CaseCard({ item }: { item: CaseFile }) {
   return (
-    <a className="case-card" href={`#case-detail?id=${item.id}`}>
+    <a className="case-card" href={caseHref(item)}>
       <div className="claim-side">
         <div className="card-meta">
           <PlatformBadge platform={item.platform} />
@@ -410,7 +423,7 @@ function Home({
                   </>
                 )}
               </a>
-              <a className="browse-link" href="#home?section=cases">
+              <a className="browse-link" href="/#home?section=cases">
                 Browse Public Cases <ArrowDown size={iconSize.sm} />
               </a>
             </div>
@@ -444,8 +457,8 @@ function Home({
               </div>
             </div>
             <div className="preview-seal">
-              <ShieldCheck size={iconSize.sm} /> The review, the response, and the
-              records.
+              <ShieldCheck size={iconSize.sm} /> The review, the response, and
+              the records.
             </div>
           </div>
         </section>
@@ -487,12 +500,12 @@ function Home({
         </section>
       </main>
       <footer>
-        <a className="logo footer-logo" href="#home">
+        <a className="logo footer-logo" href="/#home">
           <LogoMark />
           BothSides
         </a>
         <p>Fair context, backed by records.</p>
-        <a className="back-link footer-about" href="#about">
+        <a className="back-link footer-about" href="/#about">
           About
         </a>
       </footer>
@@ -504,7 +517,7 @@ function About() {
   return (
     <main className="about-page">
       <div className="about-shell">
-        <a className="back-link" href="#home">
+        <a className="back-link" href="/#home">
           <ArrowLeft size={iconSize.sm} /> Back to home
         </a>
 
@@ -518,10 +531,10 @@ function About() {
               his team.
             </p>
             <div className="about-actions">
-              <a className="btn btn-primary btn-large" href="#setup-profile">
+              <a className="btn btn-primary btn-large" href="/#setup-profile">
                 Set up your business <ArrowRight size={iconSize.sm} />
               </a>
-              <a className="browse-link" href="#home?section=cases">
+              <a className="browse-link" href="/#home?section=cases">
                 Read the cases <ArrowDown size={iconSize.sm} />
               </a>
             </div>
@@ -547,13 +560,13 @@ function About() {
             <span className="section-kicker">WHAT HAPPENED</span>
             <h2>The reviews followed the address, not the owner.</h2>
             <p>
-              When my dad took over the shop, the old reviews came with it.
-              Some described experiences from before he owned the business. He
-              tried to get them removed. They stayed up.
+              When my dad took over the shop, the old reviews came with it. Some
+              described experiences from before he owned the business. He tried
+              to get them removed. They stayed up.
             </p>
             <p>
-              There is also a tow truck company on the land next to his shop.
-              It has a similar name, and people mix the two businesses up.
+              There is also a tow truck company on the land next to his shop. It
+              has a similar name, and people mix the two businesses up.
               Complaints about a tow sometimes land on my dad's auto shop
               instead. A new customer reading the review has no way to know
               that.
@@ -611,10 +624,10 @@ function About() {
             <h2>BothSides is not a way to make bad reviews disappear.</h2>
             <p>
               Some criticism is fair. Business owners should answer for real
-              mistakes. But when a review belongs to the old owner, the
-              business next door, or only tells part of what happened, the
-              owner should have somewhere to show the receipts. I want
-              customers to read both sides and make up their own minds.
+              mistakes. But when a review belongs to the old owner, the business
+              next door, or only tells part of what happened, the owner should
+              have somewhere to show the receipts. I want customers to read both
+              sides and make up their own minds.
             </p>
           </div>
         </section>
@@ -630,17 +643,25 @@ function ProfileForm({
 }: {
   existing: BusinessProfile | null
   notice: boolean
-  onSave: (profile: BusinessProfile) => void
+  onSave: (profile: BusinessProfile) => Promise<Failure | null>
 }) {
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const [pending, setPending] = useState(false)
+  const [failure, setFailure] = useState<Failure | null>(null)
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    onSave(Object.fromEntries(data) as unknown as BusinessProfile)
+    setPending(true)
+    setFailure(null)
+    const result = await onSave(
+      Object.fromEntries(data) as unknown as BusinessProfile,
+    )
+    setPending(false)
+    setFailure(result)
   }
   return (
     <main className="form-page">
       <div className="form-shell profile-shell">
-        <a className="back-link" href="#home">
+        <a className="back-link" href="/#home">
           <ArrowLeft size={iconSize.sm} /> Back to home
         </a>
         {notice && (
@@ -797,10 +818,12 @@ function ProfileForm({
                 appear publicly.
               </span>
             </div>
-            <Button type="submit">
-              Save Profile & Continue to New Case <ArrowRight size={iconSize.sm} />
+            <Button type="submit" disabled={pending} aria-busy={pending}>
+              {pending ? "Saving…" : "Save Profile & Continue to New Case"}{" "}
+              <ArrowRight size={iconSize.sm} />
             </Button>
           </div>
+          <FormError result={failure} />
         </form>
       </div>
     </main>
@@ -825,7 +848,10 @@ function RatingPicker({
           onClick={() => onChange(star)}
           aria-label={`${star} stars`}
         >
-          <Star size={iconSize.xl} fill={star <= value ? "currentColor" : "none"} />
+          <Star
+            size={iconSize.xl}
+            fill={star <= value ? "currentColor" : "none"}
+          />
         </button>
       ))}
       <span>
@@ -840,8 +866,10 @@ function NewCase({
   onPublish,
 }: {
   profile: BusinessProfile
-  onPublish: (item: CaseFile) => void
+  onPublish: (input: Record<string, unknown>) => Promise<Failure | null>
 }) {
+  const [pending, setPending] = useState(false)
+  const [failure, setFailure] = useState<Failure | null>(null)
   const [platform, setPlatform] = useState<ReviewPlatform>("Google")
   const [rating, setRating] = useState(1)
   const [notes, setNotes] = useState("")
@@ -870,39 +898,31 @@ function NewCase({
     }
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    const id = `${profile.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "")}-${Date.now().toString().slice(-5)}`
-    onPublish({
-      id,
-      businessName: profile.name,
-      category: profile.category,
-      location: `${profile.city}, ${profile.state.toUpperCase()}`,
+    setPending(true)
+    setFailure(null)
+    const result = await onPublish({
       platform,
-      reviewUrl: String(data.get("reviewUrl")),
-      reviewer: String(data.get("reviewer")),
       rating,
-      review: String(data.get("review")),
+      reviewUrl: String(data.get("reviewUrl") ?? ""),
+      reviewer: String(data.get("reviewer") ?? ""),
+      review: String(data.get("review") ?? ""),
       statement: notes,
-      evidence: evidence.length ? evidence : ["Owner statement"],
-      date: new Date().toLocaleDateString("en-US", {
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      }),
+      evidence,
       timeline: `Published ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`,
     })
+    // On success the page navigates away, so only failures land here.
+    setPending(false)
+    setFailure(result)
   }
 
   return (
     <main className="builder-page">
       <div className="builder-shell">
         <div className="builder-top">
-          <a className="back-link" href="#home">
+          <a className="back-link" href="/#home">
             <ArrowLeft size={iconSize.sm} /> Back to home
           </a>
           <div className="publishing-as">
@@ -910,7 +930,7 @@ function NewCase({
             <strong>
               <BadgeCheck size={iconSize.sm} /> {profile.name}
             </strong>
-            <a href="#setup-profile">Edit profile</a>
+            <a href="/#setup-profile">Edit profile</a>
           </div>
         </div>
         <div className="builder-heading">
@@ -1133,10 +1153,12 @@ function NewCase({
                 the review, your statement, and the record names.
               </span>
             </div>
-            <Button type="submit">
-              Publish case and get link <ArrowRight size={iconSize.sm} />
+            <Button type="submit" disabled={pending} aria-busy={pending}>
+              {pending ? "Publishing…" : "Publish case and get link"}{" "}
+              <ArrowRight size={iconSize.sm} />
             </Button>
           </div>
+          <FormError result={failure} />
         </form>
       </div>
     </main>
@@ -1151,7 +1173,9 @@ function CaseDetail({
   shareOpen: boolean
 }) {
   const [copied, setCopied] = useState("")
-  const link = `bothsides.to/b/${item.id}`
+  const [origin, setOrigin] = useState("")
+  useEffect(() => setOrigin(window.location.origin), [])
+  const link = `${origin}${caseHref(item)}`
   const snippet = `We’ve published the timeline, our response, and the supporting records for this review here: ${link}`
 
   const copy = async (value: string, label: string) => {
@@ -1172,7 +1196,7 @@ function CaseDetail({
   return (
     <main className="detail-page">
       <div className="detail-shell">
-        <a className="back-link" href="#home?section=cases">
+        <a className="back-link" href="/#home?section=cases">
           <ArrowLeft size={iconSize.sm} /> Back to public cases
         </a>
         <div className="case-status">
@@ -1202,7 +1226,10 @@ function CaseDetail({
             </p>
           </div>
           <div className="case-id">
-            CASE ID<strong>{item.id.toUpperCase()}</strong>
+            CASE ID
+            <strong>
+              {(item.slug?.split("-").pop() ?? item.id).toUpperCase()}
+            </strong>
           </div>
         </section>
         <section className="detail-comparison">
@@ -1357,10 +1384,10 @@ function BusinessProfilePage({
             )}
           </div>
           <div className="profile-actions">
-            <a className="btn btn-inverse" href="#setup-profile">
+            <a className="btn btn-inverse" href="/#setup-profile">
               Edit profile
             </a>
-            <a className="btn btn-light" href="#new-case">
+            <a className="btn btn-light" href="/#new-case">
               <Plus size={iconSize.sm} /> New case
             </a>
           </div>
@@ -1393,7 +1420,7 @@ function BusinessProfilePage({
               Add the facts and supporting records missing from a review, then
               share the case in your reply.
             </p>
-            <a className="btn btn-primary" href="#new-case">
+            <a className="btn btn-primary" href="/#new-case">
               <Plus size={iconSize.sm} /> Create your first case
             </a>
           </div>
@@ -1403,14 +1430,44 @@ function BusinessProfilePage({
   )
 }
 
-export default function App() {
+/** Public, server-rendered case page at /cases/[slug]. */
+export function PublicCasePage({ item }: { item: CaseFile }) {
+  const [profile, setProfile] = useState<BusinessProfile | null>(null)
+  const [shareOpen, setShareOpen] = useState(false)
+  useEffect(() => {
+    setProfile(readProfile())
+    const params = new URLSearchParams(window.location.search)
+    if (params.get("share") === "1") {
+      setShareOpen(true)
+      // Drop the flag so a copied address bar link stays clean.
+      window.history.replaceState(null, "", window.location.pathname)
+    }
+  }, [])
+  return (
+    <div className="app">
+      <Header profile={profile} />
+      <CaseDetail item={item} shareOpen={shareOpen} />
+    </div>
+  )
+}
+
+export default function App({
+  serverCases = [],
+}: {
+  serverCases?: CaseFile[]
+}) {
   const [route, setRoute] = useState(routeFromHash)
   const [profile, setProfile] = useState<BusinessProfile | null>(readProfile)
   const [userCases, setUserCases] = useState<CaseFile[]>(readCases)
   const [profileNotice, setProfileNotice] = useState(false)
   const shareNext = useRef(false)
-  const allCases = useMemo(() => [...userCases, ...sampleCases], [userCases])
-
+  const allCases = useMemo(() => {
+    const serverSlugs = new Set(serverCases.map((item) => item.slug))
+    const localOnly = userCases.filter(
+      (item) => !item.slug || !serverSlugs.has(item.slug),
+    )
+    return [...localOnly, ...serverCases, ...sampleCases]
+  }, [serverCases, userCases])
   useEffect(() => {
     const onHashChange = () => {
       const next = routeFromHash()
@@ -1428,19 +1485,40 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHashChange)
   }, [])
 
-  const saveProfile = (next: BusinessProfile) => {
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(next))
-    setProfile(next)
+  const saveProfile = async (
+    next: BusinessProfile,
+  ): Promise<Failure | null> => {
+    const editKey = readEditKey()
+    const result = await saveBusinessProfile(
+      next,
+      profile?.id && editKey ? { id: profile.id, editKey } : null,
+    )
+    if (!result.ok) return result
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(result.profile))
+    localStorage.setItem(EDIT_KEY, result.editKey)
+    setProfile(result.profile)
     setProfileNotice(false)
     window.location.hash = "#new-case"
+    return null
   }
 
-  const publishCase = (item: CaseFile) => {
-    const next = [item, ...userCases]
+  const publishCase = async (
+    input: Record<string, unknown>,
+  ): Promise<Failure | null> => {
+    const editKey = readEditKey()
+    if (!profile?.id || !editKey) {
+      // Profiles saved before server storage existed must be saved once more.
+      setProfileNotice(true)
+      window.location.hash = "#setup-profile"
+      return null
+    }
+    const result = await publishCaseFile(input, { id: profile.id, editKey })
+    if (!result.ok) return result
+    const next = [result.caseFile, ...userCases]
     localStorage.setItem(CASES_KEY, JSON.stringify(next))
     setUserCases(next)
-    shareNext.current = true
-    window.location.hash = `#case-detail?id=${item.id}`
+    window.location.assign(`/cases/${result.caseFile.slug}?share=1`)
+    return null
   }
 
   let view: ReactNode
