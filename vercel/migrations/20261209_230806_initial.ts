@@ -340,7 +340,8 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_order" integer NOT NULL,
   	"_parent_id" uuid NOT NULL,
   	"id" varchar PRIMARY KEY NOT NULL,
-  	"label" varchar NOT NULL
+  	"label" varchar NOT NULL,
+  	"file_id" uuid
   );
   
   CREATE TABLE "cases" (
@@ -372,6 +373,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_parent_id" uuid NOT NULL,
   	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   	"label" varchar NOT NULL,
+  	"file_id" uuid,
   	"_uuid" varchar
   );
   
@@ -394,6 +396,89 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   );
   
   CREATE TABLE "_cases_v_rels" (
+  	"id" serial PRIMARY KEY NOT NULL,
+  	"order" integer,
+  	"parent_id" uuid NOT NULL,
+  	"path" varchar NOT NULL,
+  	"admins_id" uuid,
+  	"users_id" uuid
+  );
+  
+  CREATE TABLE "evidence_files" (
+  	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  	"owner_id" uuid,
+  	"sha256" varchar,
+  	"attached" boolean DEFAULT false,
+  	"prefix" varchar DEFAULT '',
+  	"_objectkey" varchar,
+  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+  	"url" varchar,
+  	"thumbnail_u_r_l" varchar,
+  	"filename" varchar,
+  	"mime_type" varchar,
+  	"filesize" numeric,
+  	"width" numeric,
+  	"height" numeric,
+  	"_stored" boolean,
+  	"_transforms" jsonb,
+  	"original_filename" varchar,
+  	"original_url" varchar,
+  	"original_mime_type" varchar,
+  	"original_filesize" numeric,
+  	"original_width" numeric,
+  	"original_height" numeric,
+  	"original_prefix" varchar,
+  	"original__objectkey" varchar,
+  	"original__stored" boolean,
+  	"focal_x" numeric,
+  	"focal_y" numeric
+  );
+  
+  CREATE TABLE "evidence_files_rels" (
+  	"id" serial PRIMARY KEY NOT NULL,
+  	"order" integer,
+  	"parent_id" uuid NOT NULL,
+  	"path" varchar NOT NULL,
+  	"admins_id" uuid,
+  	"users_id" uuid
+  );
+  
+  CREATE TABLE "_evidence_files_v" (
+  	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  	"parent_id" uuid,
+  	"version_owner_id" uuid,
+  	"version_sha256" varchar,
+  	"version_attached" boolean DEFAULT false,
+  	"version_prefix" varchar DEFAULT '',
+  	"version__objectkey" varchar,
+  	"version_updated_at" timestamp(3) with time zone,
+  	"version_created_at" timestamp(3) with time zone,
+  	"version_url" varchar,
+  	"version_thumbnail_u_r_l" varchar,
+  	"version_filename" varchar,
+  	"version_mime_type" varchar,
+  	"version_filesize" numeric,
+  	"version_width" numeric,
+  	"version_height" numeric,
+  	"version__stored" boolean,
+  	"version__transforms" jsonb,
+  	"version_original_filename" varchar,
+  	"version_original_url" varchar,
+  	"version_original_mime_type" varchar,
+  	"version_original_filesize" numeric,
+  	"version_original_width" numeric,
+  	"version_original_height" numeric,
+  	"version_original_prefix" varchar,
+  	"version_original__objectkey" varchar,
+  	"version_original__stored" boolean,
+  	"version_focal_x" numeric,
+  	"version_focal_y" numeric,
+  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL
+  );
+  
+  CREATE TABLE "_evidence_files_v_rels" (
   	"id" serial PRIMARY KEY NOT NULL,
   	"order" integer,
   	"parent_id" uuid NOT NULL,
@@ -426,7 +511,8 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"folders_id" uuid,
   	"tags_id" uuid,
   	"business_profiles_id" uuid,
-  	"cases_id" uuid
+  	"cases_id" uuid,
+  	"evidence_files_id" uuid
   );
   
   CREATE TABLE "payload_preferences" (
@@ -523,17 +609,28 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   ALTER TABLE "_business_profiles_v_rels" ADD CONSTRAINT "_business_profiles_v_rels_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."_business_profiles_v"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "_business_profiles_v_rels" ADD CONSTRAINT "_business_profiles_v_rels_admins_fk" FOREIGN KEY ("admins_id") REFERENCES "public"."admins"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "_business_profiles_v_rels" ADD CONSTRAINT "_business_profiles_v_rels_users_fk" FOREIGN KEY ("users_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "cases_evidence" ADD CONSTRAINT "cases_evidence_file_id_evidence_files_id_fk" FOREIGN KEY ("file_id") REFERENCES "public"."evidence_files"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "cases_evidence" ADD CONSTRAINT "cases_evidence_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."cases"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "cases" ADD CONSTRAINT "cases_business_id_business_profiles_id_fk" FOREIGN KEY ("business_id") REFERENCES "public"."business_profiles"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "cases_rels" ADD CONSTRAINT "cases_rels_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."cases"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "cases_rels" ADD CONSTRAINT "cases_rels_admins_fk" FOREIGN KEY ("admins_id") REFERENCES "public"."admins"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "cases_rels" ADD CONSTRAINT "cases_rels_users_fk" FOREIGN KEY ("users_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "_cases_v_version_evidence" ADD CONSTRAINT "_cases_v_version_evidence_file_id_evidence_files_id_fk" FOREIGN KEY ("file_id") REFERENCES "public"."evidence_files"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "_cases_v_version_evidence" ADD CONSTRAINT "_cases_v_version_evidence_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."_cases_v"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "_cases_v" ADD CONSTRAINT "_cases_v_parent_id_cases_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."cases"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "_cases_v" ADD CONSTRAINT "_cases_v_version_business_id_business_profiles_id_fk" FOREIGN KEY ("version_business_id") REFERENCES "public"."business_profiles"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "_cases_v_rels" ADD CONSTRAINT "_cases_v_rels_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."_cases_v"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "_cases_v_rels" ADD CONSTRAINT "_cases_v_rels_admins_fk" FOREIGN KEY ("admins_id") REFERENCES "public"."admins"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "_cases_v_rels" ADD CONSTRAINT "_cases_v_rels_users_fk" FOREIGN KEY ("users_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "evidence_files" ADD CONSTRAINT "evidence_files_owner_id_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "evidence_files_rels" ADD CONSTRAINT "evidence_files_rels_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."evidence_files"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "evidence_files_rels" ADD CONSTRAINT "evidence_files_rels_admins_fk" FOREIGN KEY ("admins_id") REFERENCES "public"."admins"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "evidence_files_rels" ADD CONSTRAINT "evidence_files_rels_users_fk" FOREIGN KEY ("users_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "_evidence_files_v" ADD CONSTRAINT "_evidence_files_v_parent_id_evidence_files_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."evidence_files"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "_evidence_files_v" ADD CONSTRAINT "_evidence_files_v_version_owner_id_users_id_fk" FOREIGN KEY ("version_owner_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "_evidence_files_v_rels" ADD CONSTRAINT "_evidence_files_v_rels_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."_evidence_files_v"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "_evidence_files_v_rels" ADD CONSTRAINT "_evidence_files_v_rels_admins_fk" FOREIGN KEY ("admins_id") REFERENCES "public"."admins"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "_evidence_files_v_rels" ADD CONSTRAINT "_evidence_files_v_rels_users_fk" FOREIGN KEY ("users_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."payload_locked_documents"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_admins_fk" FOREIGN KEY ("admins_id") REFERENCES "public"."admins"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_users_fk" FOREIGN KEY ("users_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
@@ -542,6 +639,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_tags_fk" FOREIGN KEY ("tags_id") REFERENCES "public"."tags"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_business_profiles_fk" FOREIGN KEY ("business_profiles_id") REFERENCES "public"."business_profiles"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_cases_fk" FOREIGN KEY ("cases_id") REFERENCES "public"."cases"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_evidence_files_fk" FOREIGN KEY ("evidence_files_id") REFERENCES "public"."evidence_files"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_preferences_rels" ADD CONSTRAINT "payload_preferences_rels_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."payload_preferences"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_preferences_rels" ADD CONSTRAINT "payload_preferences_rels_admins_fk" FOREIGN KEY ("admins_id") REFERENCES "public"."admins"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_preferences_rels" ADD CONSTRAINT "payload_preferences_rels_users_fk" FOREIGN KEY ("users_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
@@ -667,6 +765,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "_business_profiles_v_rels_users_id_idx" ON "_business_profiles_v_rels" USING btree ("users_id");
   CREATE INDEX "cases_evidence_order_idx" ON "cases_evidence" USING btree ("_order");
   CREATE INDEX "cases_evidence_parent_id_idx" ON "cases_evidence" USING btree ("_parent_id");
+  CREATE INDEX "cases_evidence_file_idx" ON "cases_evidence" USING btree ("file_id");
   CREATE UNIQUE INDEX "cases_slug_idx" ON "cases" USING btree ("slug");
   CREATE INDEX "cases_business_idx" ON "cases" USING btree ("business_id");
   CREATE INDEX "cases_updated_at_idx" ON "cases" USING btree ("updated_at");
@@ -678,6 +777,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "cases_rels_users_id_idx" ON "cases_rels" USING btree ("users_id");
   CREATE INDEX "_cases_v_version_evidence_order_idx" ON "_cases_v_version_evidence" USING btree ("_order");
   CREATE INDEX "_cases_v_version_evidence_parent_id_idx" ON "_cases_v_version_evidence" USING btree ("_parent_id");
+  CREATE INDEX "_cases_v_version_evidence_file_idx" ON "_cases_v_version_evidence" USING btree ("file_id");
   CREATE INDEX "_cases_v_parent_idx" ON "_cases_v" USING btree ("parent_id");
   CREATE INDEX "_cases_v_version_version_slug_idx" ON "_cases_v" USING btree ("version_slug");
   CREATE INDEX "_cases_v_version_version_business_idx" ON "_cases_v" USING btree ("version_business_id");
@@ -690,6 +790,33 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "_cases_v_rels_path_idx" ON "_cases_v_rels" USING btree ("path");
   CREATE INDEX "_cases_v_rels_admins_id_idx" ON "_cases_v_rels" USING btree ("admins_id");
   CREATE INDEX "_cases_v_rels_users_id_idx" ON "_cases_v_rels" USING btree ("users_id");
+  CREATE INDEX "evidence_files_owner_idx" ON "evidence_files" USING btree ("owner_id");
+  CREATE INDEX "evidence_files_sha256_idx" ON "evidence_files" USING btree ("sha256");
+  CREATE INDEX "evidence_files_attached_idx" ON "evidence_files" USING btree ("attached");
+  CREATE INDEX "evidence_files_updated_at_idx" ON "evidence_files" USING btree ("updated_at");
+  CREATE INDEX "evidence_files_created_at_idx" ON "evidence_files" USING btree ("created_at");
+  CREATE UNIQUE INDEX "evidence_files_filename_idx" ON "evidence_files" USING btree ("filename");
+  CREATE INDEX "evidence_files_original_original_filename_idx" ON "evidence_files" USING btree ("original_filename");
+  CREATE INDEX "evidence_files_rels_order_idx" ON "evidence_files_rels" USING btree ("order");
+  CREATE INDEX "evidence_files_rels_parent_idx" ON "evidence_files_rels" USING btree ("parent_id");
+  CREATE INDEX "evidence_files_rels_path_idx" ON "evidence_files_rels" USING btree ("path");
+  CREATE INDEX "evidence_files_rels_admins_id_idx" ON "evidence_files_rels" USING btree ("admins_id");
+  CREATE INDEX "evidence_files_rels_users_id_idx" ON "evidence_files_rels" USING btree ("users_id");
+  CREATE INDEX "_evidence_files_v_parent_idx" ON "_evidence_files_v" USING btree ("parent_id");
+  CREATE INDEX "_evidence_files_v_version_version_owner_idx" ON "_evidence_files_v" USING btree ("version_owner_id");
+  CREATE INDEX "_evidence_files_v_version_version_sha256_idx" ON "_evidence_files_v" USING btree ("version_sha256");
+  CREATE INDEX "_evidence_files_v_version_version_attached_idx" ON "_evidence_files_v" USING btree ("version_attached");
+  CREATE INDEX "_evidence_files_v_version_version_updated_at_idx" ON "_evidence_files_v" USING btree ("version_updated_at");
+  CREATE INDEX "_evidence_files_v_version_version_created_at_idx" ON "_evidence_files_v" USING btree ("version_created_at");
+  CREATE INDEX "_evidence_files_v_version_version_filename_idx" ON "_evidence_files_v" USING btree ("version_filename");
+  CREATE INDEX "_evidence_files_v_version_original_version_original_file_idx" ON "_evidence_files_v" USING btree ("version_original_filename");
+  CREATE INDEX "_evidence_files_v_created_at_idx" ON "_evidence_files_v" USING btree ("created_at");
+  CREATE INDEX "_evidence_files_v_updated_at_idx" ON "_evidence_files_v" USING btree ("updated_at");
+  CREATE INDEX "_evidence_files_v_rels_order_idx" ON "_evidence_files_v_rels" USING btree ("order");
+  CREATE INDEX "_evidence_files_v_rels_parent_idx" ON "_evidence_files_v_rels" USING btree ("parent_id");
+  CREATE INDEX "_evidence_files_v_rels_path_idx" ON "_evidence_files_v_rels" USING btree ("path");
+  CREATE INDEX "_evidence_files_v_rels_admins_id_idx" ON "_evidence_files_v_rels" USING btree ("admins_id");
+  CREATE INDEX "_evidence_files_v_rels_users_id_idx" ON "_evidence_files_v_rels" USING btree ("users_id");
   CREATE UNIQUE INDEX "payload_kv_key_idx" ON "payload_kv" USING btree ("key");
   CREATE INDEX "payload_locked_documents_global_slug_idx" ON "payload_locked_documents" USING btree ("global_slug");
   CREATE INDEX "payload_locked_documents_updated_at_idx" ON "payload_locked_documents" USING btree ("updated_at");
@@ -704,6 +831,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "payload_locked_documents_rels_tags_id_idx" ON "payload_locked_documents_rels" USING btree ("tags_id");
   CREATE INDEX "payload_locked_documents_rels_business_profiles_id_idx" ON "payload_locked_documents_rels" USING btree ("business_profiles_id");
   CREATE INDEX "payload_locked_documents_rels_cases_id_idx" ON "payload_locked_documents_rels" USING btree ("cases_id");
+  CREATE INDEX "payload_locked_documents_rels_evidence_files_id_idx" ON "payload_locked_documents_rels" USING btree ("evidence_files_id");
   CREATE INDEX "payload_preferences_key_idx" ON "payload_preferences" USING btree ("key");
   CREATE INDEX "payload_preferences_updated_at_idx" ON "payload_preferences" USING btree ("updated_at");
   CREATE INDEX "payload_preferences_created_at_idx" ON "payload_preferences" USING btree ("created_at");
@@ -757,6 +885,10 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   DROP TABLE "_cases_v_version_evidence" CASCADE;
   DROP TABLE "_cases_v" CASCADE;
   DROP TABLE "_cases_v_rels" CASCADE;
+  DROP TABLE "evidence_files" CASCADE;
+  DROP TABLE "evidence_files_rels" CASCADE;
+  DROP TABLE "_evidence_files_v" CASCADE;
+  DROP TABLE "_evidence_files_v_rels" CASCADE;
   DROP TABLE "payload_kv" CASCADE;
   DROP TABLE "payload_locked_documents" CASCADE;
   DROP TABLE "payload_locked_documents_rels" CASCADE;
