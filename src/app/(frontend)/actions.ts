@@ -3,7 +3,7 @@
 import { headers } from "next/headers"
 import { logout } from "@payloadcms/next/auth"
 import config from "@payload-config"
-import { ValidationError } from "payload"
+import { APIError, Forbidden, ValidationError } from "payload"
 import { BUSINESS_CATEGORIES } from "@/collections/BusinessProfiles"
 import { REVIEW_PLATFORMS } from "@/collections/Cases"
 import { isSafeHttpUrl } from "@/lib/case-utils"
@@ -15,6 +15,7 @@ import type {
   OwnerSession,
 } from "@/lib/case-types"
 import { toCaseFile } from "@/lib/cases"
+import { EVIDENCE_MAX_FILES, EVIDENCE_MAX_RECORDS } from "@/lib/evidence-rules"
 import { getPayloadClient } from "@/lib/payload"
 import type {
   BusinessProfile as BusinessProfileDoc,
@@ -128,6 +129,15 @@ function toFailure(
     return { ok: false, error: "Some fields need attention.", fieldErrors }
   }
   const status = (error as { status?: number })?.status
+  // Messages our collection hooks throw (e.g. "One of the attached files
+  // isn't yours.") are written for the owner, so show them as they are.
+  if (
+    error instanceof APIError &&
+    !(error instanceof Forbidden) &&
+    (status === 400 || status === 403 || status === 413)
+  ) {
+    return { ok: false, error: error.message }
+  }
   if (status === 401 || status === 403) return SIGN_IN_REQUIRED
   if (status === 409) {
     return { ok: false, error: (error as Error).message }
@@ -216,10 +226,22 @@ export async function publishCaseFile(
   const statement = text(input, "statement", 5000)
   const timeline = text(input, "timeline", 500)
   const evidence = (Array.isArray(input.evidence) ? input.evidence : [])
-    .filter((item): item is string => typeof item === "string")
-    .map((item) => item.trim().slice(0, 200))
-    .filter(Boolean)
-    .slice(0, 20)
+    .flatMap((item): { label: string; file?: string }[] => {
+      if (!item || typeof item !== "object") return []
+      const { label, fileId } = item as { label?: unknown; fileId?: unknown }
+      const cleanLabel = typeof label === "string" ? label.trim().slice(0, 200) : ""
+      const file =
+        typeof fileId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(fileId)
+          ? fileId
+          : undefined
+      return cleanLabel ? [{ label: cleanLabel, file }] : []
+    })
+  if (evidence.length > EVIDENCE_MAX_RECORDS) {
+    errors.evidence = `A case can list up to ${EVIDENCE_MAX_RECORDS} records.`
+  }
+  if (evidence.filter((item) => item.file).length > EVIDENCE_MAX_FILES) {
+    errors.evidence = `A case can have up to ${EVIDENCE_MAX_FILES} files.`
+  }
 
   if (!(REVIEW_PLATFORMS as readonly string[]).includes(platform)) {
     errors.platform = "Choose where the review was posted."
@@ -260,9 +282,8 @@ export async function publishCaseFile(
         reviewUrl: reviewUrl || undefined,
         statement,
         timeline: timeline || undefined,
-        evidence: (evidence.length ? evidence : ["Owner statement"]).map(
-          (label) => ({ label }),
-        ),
+        // Ownership of each file is checked by the Cases collection.
+        evidence,
       },
       overrideAccess: false,
       user,

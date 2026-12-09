@@ -14,6 +14,22 @@ export type BusinessProfile = {
   tiktokUrl?: string
 }
 
+export type EvidenceFile = {
+  /** Server id of the uploaded file (evidence-files collection). */
+  id: string
+  url: string
+  name: string
+  type: string
+  size: number
+  sha256: string
+}
+
+export type EvidenceItem = {
+  id: string
+  label: string
+  file?: EvidenceFile
+}
+
 export type CaseFile = {
   id: string
   /** Public URL slug (/cases/[slug]) for cases saved on the server. */
@@ -27,7 +43,7 @@ export type CaseFile = {
   rating: number
   review: string
   statement: string
-  evidence: string[]
+  evidence: EvidenceItem[]
   date: string
   timeline: string
 }
