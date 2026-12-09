@@ -1,6 +1,7 @@
 import React from "react"
 import type { Metadata } from "next"
 import Script from "next/script"
+import { Analytics } from "@vercel/analytics/next"
 import { BodyCustomCode, renderHeadCustomCode } from "@/lib/make-custom-code"
 import {
   makeSiteSettings,
@@ -84,6 +85,7 @@ gtag('config', ${JSON.stringify(googleAnalyticsId)});
             </Script>
           </>
         )}
+        <Analytics />
         <BodyCustomCode html={customScripts?.bodyEnd} />
       </body>
     </html>
