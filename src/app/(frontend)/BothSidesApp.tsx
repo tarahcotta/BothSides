@@ -30,6 +30,7 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
+  Store,
   Upload,
   X,
 } from "lucide-react"
@@ -55,7 +56,7 @@ import {
   EVIDENCE_MAX_FILES,
   EVIDENCE_MAX_RECORDS,
   formatBytes,
-  verificationOf,
+  evidenceStatusOf,
 } from "@/lib/evidence-rules"
 import {
   UploadError,
@@ -123,7 +124,7 @@ const iconSize = {
 type SampleCase = Omit<CaseFile, "evidence"> & { evidence: string[] }
 
 // Sample cases name their records but have no files, so they show as
-// unverified. That's deliberate: the badge only means what it says.
+// "named, not shown". That's deliberate: the label only says what was shared.
 const rawSampleCases: SampleCase[] = [
   {
     id: "harbor-1042",
@@ -457,7 +458,7 @@ function Header({
                 href="/#business-profile"
                 onClick={close}
               >
-                <BadgeCheck size={iconSize.sm} />
+                <Store size={iconSize.sm} aria-hidden="true" />
                 {profile.name}
               </a>
               <a
@@ -529,25 +530,28 @@ function Header({
   )
 }
 
-const verificationCopy = {
-  verified: { title: "Verified record", icon: BadgeCheck },
-  partial: { title: "Partly documented", icon: FileCheck2 },
-  unverified: { title: "Unverified statement", icon: FileText },
+// These labels describe what the business shared. BothSides doesn't review
+// the files, so never call a case "verified".
+const evidenceCopy = {
+  attached: { title: "Records attached", icon: FileCheck2 },
+  named: { title: "Records named, not shown", icon: FileText },
+  statement: { title: "Owner statement only", icon: FileText },
 } as const
 
 function evidenceSummary(evidence: { file?: unknown }[]) {
-  const { level, total, attached } = verificationOf(evidence)
-  if (total === 0) return "No records listed"
-  if (level === "verified") {
-    return `${attached} ${attached === 1 ? "file" : "files"} attached`
+  const { level, total, attached } = evidenceStatusOf(evidence)
+  const records = (n: number) => `${n} ${n === 1 ? "record" : "records"}`
+  if (level === "statement") return "No records listed"
+  if (level === "named") return `${records(total)} named, no files shared`
+  if (attached === total) {
+    return total === 1 ? "1 record attached" : `All ${total} records attached`
   }
-  if (level === "partial") return `${attached} of ${total} records have files`
-  return `${total} ${total === 1 ? "record" : "records"} named, no files attached`
+  return `${attached} of ${total} records attached`
 }
 
 function EvidenceBadge({ evidence }: { evidence: { file?: unknown }[] }) {
-  const { level } = verificationOf(evidence)
-  const { title, icon: Icon } = verificationCopy[level]
+  const { level } = evidenceStatusOf(evidence)
+  const { title, icon: Icon } = evidenceCopy[level]
   return (
     <div className={`verified-label ${level}`}>
       <Icon size={iconSize.sm} aria-hidden="true" /> {title}
@@ -570,7 +574,7 @@ function CaseCard({ item }: { item: CaseFile }) {
         <EvidenceBadge evidence={item.evidence} />
         <h3>{item.businessName}</h3>
         <p>{item.statement}</p>
-        <div className={`receipt-line ${verificationOf(item.evidence).level}`}>
+        <div className={`receipt-line ${evidenceStatusOf(item.evidence).level}`}>
           <FileCheck2 size={iconSize.sm} aria-hidden="true" />
           {evidenceSummary(item.evidence)}
         </div>
@@ -638,10 +642,10 @@ function Home({
               </a>
             </div>
           </div>
-          <div className="hero-preview" aria-label="Example verified case">
+          <div className="hero-preview" aria-label="Example case file">
             <div className="preview-top">
               <LogoMark className="mini-logo" />
-              <span>VERIFIED CASE FILE</span>
+              <span>PUBLIC CASE FILE</span>
               <span className="case-number">#1042</span>
             </div>
             <div className="preview-business">
@@ -650,7 +654,6 @@ function Home({
                 <strong>Harbor Street Auto</strong>
                 <span>Portland, Maine</span>
               </div>
-              <BadgeCheck className="verified-icon" size={iconSize.lg} />
             </div>
             <div className="preview-columns">
               <div>
@@ -662,7 +665,7 @@ function Home({
                 <span className="micro-label accent">OWNER RECORD</span>
                 <p>Signed authorization and itemized estimate provided.</p>
                 <span className="evidence-stamp">
-                  <Check size={iconSize.xs} /> 3 records
+                  <Check size={iconSize.xs} /> 3 records attached
                 </span>
               </div>
             </div>
@@ -885,7 +888,7 @@ function ProfileForm({
             <div>
               <strong>Set up your business profile to create a case.</strong>
               <span>
-                Readers need to know which verified business is responding.
+                Readers need to know which business is responding.
               </span>
             </div>
           </div>
@@ -984,7 +987,7 @@ function ProfileForm({
               <div className="full-span">
                 <Field
                   label="Owner or manager name"
-                  hint="For verification only. This name stays private."
+                  hint="Kept private. It isn't shown on your cases."
                 >
                   <input
                     name="ownerName"
@@ -1275,7 +1278,7 @@ function NewCase({
           <div className="publishing-as">
             <span>Publishing as</span>
             <strong>
-              <BadgeCheck size={iconSize.sm} /> {profile.name}
+              <Store size={iconSize.sm} aria-hidden="true" /> {profile.name}
             </strong>
             <a href="/#setup-profile">Edit profile</a>
           </div>
@@ -1570,8 +1573,7 @@ function NewCase({
                           ) : (
                             <>
                               <AlertCircle size={iconSize.xs} aria-hidden="true" />
-                              No file. This record won’t count toward
-                              verification.
+                              No file. Readers will see the name only.
                             </>
                           )}
                         </span>
@@ -1611,7 +1613,7 @@ function NewCase({
                   </Button>
                 </div>
               </details>
-              <div className="verification-preview" aria-live="polite">
+              <div className="evidence-preview" aria-live="polite">
                 <span>Readers will see</span>
                 <EvidenceBadge
                   evidence={evidence
@@ -1619,8 +1621,8 @@ function NewCase({
                     .map((item) => ({ file: item.status ? true : undefined }))}
                 />
                 <p>
-                  A case is verified when every record it lists has a file
-                  attached.
+                  This label describes what you shared. BothSides doesn’t
+                  review your files, so readers judge them for themselves.
                 </p>
               </div>
             </div>
@@ -1755,8 +1757,8 @@ function CaseDetail({
               .join("")}
           </div>
           <div>
-            <div className="verified-label">
-              <BadgeCheck size={iconSize.sm} /> Verified business owner
+            <div className="verified-label profile">
+              <Store size={iconSize.sm} aria-hidden="true" /> Business-provided profile
             </div>
             <h1>{item.businessName}</h1>
             <p>
@@ -1810,6 +1812,10 @@ function CaseDetail({
             <div className="record-verification">
               <EvidenceBadge evidence={item.evidence} />
               <span>{evidenceSummary(item.evidence)}</span>
+              <p>
+                BothSides hasn’t checked these records. This label only
+                describes what the business shared.
+              </p>
             </div>
             <div className="timeline">
               <span>TIMELINE</span>
@@ -1867,8 +1873,8 @@ function CaseDetail({
           <ShieldCheck size={iconSize.lg} />
           <p>
             <strong>About this record</strong>BothSides displays records
-            supplied by the business alongside the original review. It does not
-            remove reviews or decide which side is right.
+            supplied by the business alongside the original review. It doesn’t
+            check those records, remove reviews, or decide which side is right.
           </p>
         </div>
       </div>
@@ -1902,8 +1908,8 @@ function BusinessProfilePage({
               .join("")}
           </div>
           <div className="business-title">
-            <div className="verified-label light">
-              <BadgeCheck size={iconSize.sm} /> Verified business profile
+            <div className="verified-label light profile">
+              <Store size={iconSize.sm} aria-hidden="true" /> Business-provided profile
             </div>
             <h1>{profile.name}</h1>
             <p>

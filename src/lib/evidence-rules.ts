@@ -16,21 +16,21 @@ export const EVIDENCE_MAX_BYTES = 4 * 1024 * 1024
 export const EVIDENCE_MAX_RECORDS = 20
 export const EVIDENCE_MAX_FILES = 10
 
-export type VerificationLevel = "verified" | "partial" | "unverified"
-
 /**
- * A case is "verified" only when every record it lists has a file behind it.
+ * Describes what the business shared, not whether it's true: BothSides
+ * doesn't review the files, so nothing here is called "verified".
+ * - attached: at least one record has a file readers can open
+ * - named: records are listed, but none has a file
+ * - statement: no records at all, only the owner's statement
  * Computed from the data on every read, never stored, so it can't drift.
  */
-export function verificationOf(evidence: { file?: unknown }[]) {
+export type EvidenceLevel = "attached" | "named" | "statement"
+
+export function evidenceStatusOf(evidence: { file?: unknown }[]) {
   const total = evidence.length
   const attached = evidence.filter((item) => item.file).length
-  const level: VerificationLevel =
-    total > 0 && attached === total
-      ? "verified"
-      : attached > 0
-        ? "partial"
-        : "unverified"
+  const level: EvidenceLevel =
+    attached > 0 ? "attached" : total > 0 ? "named" : "statement"
   return { level, total, attached }
 }
 
