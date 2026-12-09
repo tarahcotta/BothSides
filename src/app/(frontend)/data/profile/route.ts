@@ -1,10 +1,6 @@
-import {
-  getOwnerHash,
-  getSupabaseDatabase,
-  logSupabaseDatabaseError,
-} from "@/lib/supabase-db"
+import { getOwnerHash, getSupabaseDatabase, logSupabaseDatabaseError } from '@/lib/supabase-db'
 
-export const runtime = "nodejs"
+export const runtime = 'nodejs'
 
 type ProfileInput = {
   name: string
@@ -28,22 +24,20 @@ const limits = {
 } as const
 
 function text(value: unknown, max: number) {
-  if (typeof value !== "string") return null
+  if (typeof value !== 'string') return null
   const clean = value.trim()
   return clean && clean.length <= max ? clean : null
 }
 
 function url(value: unknown, required: boolean) {
-  if ((value === undefined || value === null || value === "") && !required) {
+  if ((value === undefined || value === null || value === '') && !required) {
     return undefined
   }
   const clean = text(value, limits.url)
   if (!clean) return null
   try {
     const parsed = new URL(clean)
-    return parsed.protocol === "http:" || parsed.protocol === "https:"
-      ? clean
-      : null
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? clean : null
   } catch (error) {
     logSupabaseDatabaseError(error)
     return null
@@ -51,7 +45,7 @@ function url(value: unknown, required: boolean) {
 }
 
 function parseProfile(value: unknown): ProfileInput | null {
-  if (!value || typeof value !== "object") return null
+  if (!value || typeof value !== 'object') return null
   const input = value as Record<string, unknown>
   const profile = {
     name: text(input.name, limits.name),
@@ -99,7 +93,7 @@ function toProfile(row: Record<string, unknown>): ProfileInput {
 export async function GET(request: Request) {
   const ownerHash = getOwnerHash(request)
   if (!ownerHash) {
-    return Response.json({ error: "Missing owner session." }, { status: 401 })
+    return Response.json({ error: 'Missing owner session.' }, { status: 401 })
   }
 
   try {
@@ -114,17 +108,14 @@ export async function GET(request: Request) {
     return Response.json({ profile: rows[0] ? toProfile(rows[0]) : null })
   } catch (error) {
     logSupabaseDatabaseError(error)
-    return Response.json(
-      { error: "Could not load the business profile." },
-      { status: 503 },
-    )
+    return Response.json({ error: 'Could not load the business profile.' }, { status: 503 })
   }
 }
 
 export async function PUT(request: Request) {
   const ownerHash = getOwnerHash(request)
   if (!ownerHash) {
-    return Response.json({ error: "Missing owner session." }, { status: 401 })
+    return Response.json({ error: 'Missing owner session.' }, { status: 401 })
   }
 
   let profile: ProfileInput | null = null
@@ -134,10 +125,7 @@ export async function PUT(request: Request) {
     profile = null
   }
   if (!profile) {
-    return Response.json(
-      { error: "Check the profile fields and URLs." },
-      { status: 400 },
-    )
+    return Response.json({ error: 'Check the profile fields and URLs.' }, { status: 400 })
   }
 
   try {
@@ -166,9 +154,6 @@ export async function PUT(request: Request) {
     `
     return Response.json({ profile })
   } catch {
-    return Response.json(
-      { error: "Could not save the business profile." },
-      { status: 503 },
-    )
+    return Response.json({ error: 'Could not save the business profile.' }, { status: 503 })
   }
 }

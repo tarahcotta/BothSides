@@ -1,12 +1,8 @@
-import {
-  getOwnerHash,
-  getSupabaseDatabase,
-  logSupabaseDatabaseError,
-} from "@/lib/supabase-db"
+import { getOwnerHash, getSupabaseDatabase, logSupabaseDatabaseError } from '@/lib/supabase-db'
 
-export const runtime = "nodejs"
+export const runtime = 'nodejs'
 
-type ReviewPlatform = "Google" | "Yelp" | "Other"
+type ReviewPlatform = 'Google' | 'Yelp' | 'Other'
 
 type CaseInput = {
   id: string
@@ -22,20 +18,18 @@ type CaseInput = {
 }
 
 function text(value: unknown, max: number) {
-  if (typeof value !== "string") return null
+  if (typeof value !== 'string') return null
   const clean = value.trim()
   return clean && clean.length <= max ? clean : null
 }
 
 function optionalUrl(value: unknown) {
-  if (value === undefined || value === null || value === "") return undefined
+  if (value === undefined || value === null || value === '') return undefined
   const clean = text(value, 500)
   if (!clean) return null
   try {
     const parsed = new URL(clean)
-    return parsed.protocol === "http:" || parsed.protocol === "https:"
-      ? clean
-      : null
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? clean : null
   } catch (error) {
     logSupabaseDatabaseError(error)
     return null
@@ -43,7 +37,7 @@ function optionalUrl(value: unknown) {
 }
 
 function parseCase(value: unknown): CaseInput | null {
-  if (!value || typeof value !== "object") return null
+  if (!value || typeof value !== 'object') return null
   const input = value as Record<string, unknown>
   const evidence = Array.isArray(input.evidence)
     ? input.evidence
@@ -52,13 +46,11 @@ function parseCase(value: unknown): CaseInput | null {
         .filter((item): item is string => Boolean(item))
     : []
   const platform =
-    input.platform === "Google" ||
-    input.platform === "Yelp" ||
-    input.platform === "Other"
+    input.platform === 'Google' || input.platform === 'Yelp' || input.platform === 'Other'
       ? input.platform
       : null
   const rating =
-    typeof input.rating === "number" &&
+    typeof input.rating === 'number' &&
     Number.isInteger(input.rating) &&
     input.rating >= 1 &&
     input.rating <= 5
@@ -108,9 +100,7 @@ function toCase(row: Record<string, unknown>) {
     rating: Number(row.rating),
     review: String(row.review),
     statement: String(row.statement),
-    evidence: Array.isArray(row.evidence)
-      ? row.evidence.map((item) => String(item))
-      : [],
+    evidence: Array.isArray(row.evidence) ? row.evidence.map((item) => String(item)) : [],
     date: String(row.display_date),
     timeline: String(row.timeline),
   }
@@ -129,17 +119,14 @@ export async function GET() {
     return Response.json({ cases: rows.map(toCase) })
   } catch (error) {
     logSupabaseDatabaseError(error)
-    return Response.json(
-      { error: "Could not load published cases." },
-      { status: 503 },
-    )
+    return Response.json({ error: 'Could not load published cases.' }, { status: 503 })
   }
 }
 
 export async function POST(request: Request) {
   const ownerHash = getOwnerHash(request)
   if (!ownerHash) {
-    return Response.json({ error: "Missing owner session." }, { status: 401 })
+    return Response.json({ error: 'Missing owner session.' }, { status: 401 })
   }
 
   let caseFile: CaseInput | null = null
@@ -149,10 +136,7 @@ export async function POST(request: Request) {
     caseFile = null
   }
   if (!caseFile) {
-    return Response.json(
-      { error: "Check the review and statement fields." },
-      { status: 400 },
-    )
+    return Response.json({ error: 'Check the review and statement fields.' }, { status: 400 })
   }
 
   try {
@@ -166,7 +150,7 @@ export async function POST(request: Request) {
     const profile = profiles[0]
     if (!profile) {
       return Response.json(
-        { error: "Create a business profile before publishing a case." },
+        { error: 'Create a business profile before publishing a case.' },
         { status: 409 },
       )
     }
@@ -195,9 +179,6 @@ export async function POST(request: Request) {
       },
     })
   } catch {
-    return Response.json(
-      { error: "Could not publish this case." },
-      { status: 503 },
-    )
+    return Response.json({ error: 'Could not publish this case.' }, { status: 503 })
   }
 }

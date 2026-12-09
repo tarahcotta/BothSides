@@ -1,7 +1,7 @@
-import "server-only"
+import 'server-only'
 
-import { createHash } from "node:crypto"
-import postgres from "postgres"
+import { createHash } from 'node:crypto'
+import postgres from 'postgres'
 
 type DatabaseClient = ReturnType<typeof postgres>
 
@@ -56,10 +56,9 @@ async function ensureSchema(sql: DatabaseClient) {
 export async function getSupabaseDatabase() {
   const sessionPoolerUrl = process.env.SUPABASE_SESSION_POOLER_URL
   const poolerUrl = process.env.SUPABASE_POOLER_URL
-  const connectionString =
-    sessionPoolerUrl ?? poolerUrl ?? process.env.SUPABASE_DATABASE_URL
+  const connectionString = sessionPoolerUrl ?? poolerUrl ?? process.env.SUPABASE_DATABASE_URL
   if (!connectionString) {
-    throw new Error("A Supabase database URL is not configured")
+    throw new Error('A Supabase database URL is not configured')
   }
 
   if (client && activeConnectionString !== connectionString) {
@@ -70,20 +69,20 @@ export async function getSupabaseDatabase() {
 
   if (!client) {
     const parsedConnection = new URL(connectionString)
-    console.info("Supabase database transport", {
+    console.info('Supabase database transport', {
       source: sessionPoolerUrl
-        ? "session-pooler-variable"
+        ? 'session-pooler-variable'
         : poolerUrl
-          ? "transaction-pooler-variable"
-          : "direct-variable",
-      isPoolerHost: parsedConnection.hostname.endsWith(".pooler.supabase.com"),
-      port: parsedConnection.port || "default",
+          ? 'transaction-pooler-variable'
+          : 'direct-variable',
+      isPoolerHost: parsedConnection.hostname.endsWith('.pooler.supabase.com'),
+      port: parsedConnection.port || 'default',
     })
   }
   client ??= postgres(connectionString, {
     max: 4,
     prepare: false,
-    ssl: "require",
+    ssl: 'require',
   })
   activeConnectionString = connectionString
   schemaReady ??= ensureSchema(client)
@@ -92,24 +91,18 @@ export async function getSupabaseDatabase() {
 }
 
 export function getOwnerHash(request: Request) {
-  const token = request.headers.get("x-bothsides-owner")?.trim()
+  const token = request.headers.get('x-bothsides-owner')?.trim()
   if (!token || token.length < 20 || token.length > 200) return null
-  return createHash("sha256").update(token).digest("hex")
+  return createHash('sha256').update(token).digest('hex')
 }
 
 export function logSupabaseDatabaseError(error: unknown) {
   const details =
-    error && typeof error === "object"
+    error && typeof error === 'object'
       ? {
-          code:
-            "code" in error && typeof error.code === "string"
-              ? error.code
-              : "unknown",
-          name:
-            "name" in error && typeof error.name === "string"
-              ? error.name
-              : "unknown",
+          code: 'code' in error && typeof error.code === 'string' ? error.code : 'unknown',
+          name: 'name' in error && typeof error.name === 'string' ? error.name : 'unknown',
         }
-      : { code: "unknown", name: "unknown" }
-  console.error("Supabase database request failed", details)
+      : { code: 'unknown', name: 'unknown' }
+  console.error('Supabase database request failed', details)
 }

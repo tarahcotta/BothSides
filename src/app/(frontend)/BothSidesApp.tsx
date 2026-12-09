@@ -1,13 +1,6 @@
 'use client'
 
-import {
-  FormEvent,
-  ReactNode,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react"
+import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowLeft,
@@ -27,7 +20,7 @@ import {
   Sparkles,
   Star,
   X,
-} from "lucide-react"
+} from 'lucide-react'
 
 type BusinessProfile = {
   name: string
@@ -41,7 +34,7 @@ type BusinessProfile = {
   tiktokUrl?: string
 }
 
-type ReviewPlatform = "Google" | "Yelp" | "Other"
+type ReviewPlatform = 'Google' | 'Yelp' | 'Other'
 
 type CaseFile = {
   id: string
@@ -59,92 +52,87 @@ type CaseFile = {
   timeline: string
 }
 
-const PROFILE_KEY = "bothsides-profile"
-const CASES_KEY = "bothsides-cases"
-const OWNER_KEY = "bothsides-owner-token"
+const PROFILE_KEY = 'bothsides-profile'
+const CASES_KEY = 'bothsides-cases'
+const OWNER_KEY = 'bothsides-owner-token'
 const iconSize = {
-  xs: "var(--icon-size-xs)",
-  sm: "var(--icon-size-sm)",
-  md: "var(--icon-size-md)",
-  lg: "var(--icon-size-lg)",
-  xl: "var(--icon-size-xl)",
-  xxl: "var(--icon-size-xxl)",
+  xs: 'var(--icon-size-xs)',
+  sm: 'var(--icon-size-sm)',
+  md: 'var(--icon-size-md)',
+  lg: 'var(--icon-size-lg)',
+  xl: 'var(--icon-size-xl)',
+  xxl: 'var(--icon-size-xxl)',
 } as const
 
 const sampleCases: CaseFile[] = [
   {
-    id: "harbor-1042",
-    businessName: "Harbor Street Auto",
-    category: "Auto Services",
-    location: "Portland, ME",
-    platform: "Google",
-    reviewUrl: "https://www.google.com/maps",
-    reviewer: "J. Daniels",
+    id: 'harbor-1042',
+    businessName: 'Harbor Street Auto',
+    category: 'Auto Services',
+    location: 'Portland, ME',
+    platform: 'Google',
+    reviewUrl: 'https://www.google.com/maps',
+    reviewer: 'J. Daniels',
     rating: 1,
     review:
-      "They charged me for a repair I never approved and kept my car for nearly a week. No one would return my calls.",
+      'They charged me for a repair I never approved and kept my car for nearly a week. No one would return my calls.',
     statement:
-      "The vehicle arrived with an intermittent electrical fault. The customer approved a two-hour diagnostic in writing. We paused all work after identifying a failed control module and sent an estimate the same afternoon. No repair charge was added.",
-    evidence: ["Signed diagnostic authorization", "Call log", "Estimate #1042"],
-    date: "May 14, 2025",
+      'The vehicle arrived with an intermittent electrical fault. The customer approved a two-hour diagnostic in writing. We paused all work after identifying a failed control module and sent an estimate the same afternoon. No repair charge was added.',
+    evidence: ['Signed diagnostic authorization', 'Call log', 'Estimate #1042'],
+    date: 'May 14, 2025',
     timeline:
-      "May 8 · Vehicle received   /   May 9 · Estimate sent   /   May 10 · Vehicle collected",
+      'May 8 · Vehicle received   /   May 9 · Estimate sent   /   May 10 · Vehicle collected',
   },
   {
-    id: "marlow-228",
-    businessName: "Marlow & Pine",
-    category: "Restaurant",
-    location: "Austin, TX",
-    platform: "Yelp",
-    reviewUrl: "https://www.yelp.com/",
-    reviewer: "FoodieAlex",
+    id: 'marlow-228',
+    businessName: 'Marlow & Pine',
+    category: 'Restaurant',
+    location: 'Austin, TX',
+    platform: 'Yelp',
+    reviewUrl: 'https://www.yelp.com/',
+    reviewer: 'FoodieAlex',
     rating: 2,
     review:
-      "Our reservation was given away and we waited over an hour. The manager did nothing to make it right.",
+      'Our reservation was given away and we waited over an hour. The manager did nothing to make it right.',
     statement:
-      "The party arrived 38 minutes after the reservation grace period. We seated them at the next available table 22 minutes later and removed two entrées from the bill as a courtesy.",
-    evidence: [
-      "Reservation activity",
-      "Itemized receipt",
-      "Manager incident note",
-    ],
-    date: "April 26, 2025",
-    timeline:
-      "7:00 PM · Reservation   /   7:38 PM · Arrival   /   8:00 PM · Party seated",
+      'The party arrived 38 minutes after the reservation grace period. We seated them at the next available table 22 minutes later and removed two entrées from the bill as a courtesy.',
+    evidence: ['Reservation activity', 'Itemized receipt', 'Manager incident note'],
+    date: 'April 26, 2025',
+    timeline: '7:00 PM · Reservation   /   7:38 PM · Arrival   /   8:00 PM · Party seated',
   },
   {
-    id: "northline-77",
-    businessName: "Northline Electric",
-    category: "Home Services",
-    location: "Boise, ID",
-    platform: "Google",
-    reviewUrl: "https://www.google.com/maps",
-    reviewer: "Morgan R.",
+    id: 'northline-77',
+    businessName: 'Northline Electric',
+    category: 'Home Services',
+    location: 'Boise, ID',
+    platform: 'Google',
+    reviewUrl: 'https://www.google.com/maps',
+    reviewer: 'Morgan R.',
     rating: 1,
     review:
-      "The electrician never showed up, then billed a cancellation fee. Completely unprofessional.",
+      'The electrician never showed up, then billed a cancellation fee. Completely unprofessional.',
     statement:
-      "Our technician arrived inside the confirmed service window and waited for 24 minutes. Three calls and one text went unanswered. The invoice reflects the disclosed dispatch fee, not a cancellation charge.",
-    evidence: ["GPS arrival record", "Call attempts", "Service agreement"],
-    date: "March 8, 2025",
+      'Our technician arrived inside the confirmed service window and waited for 24 minutes. Three calls and one text went unanswered. The invoice reflects the disclosed dispatch fee, not a cancellation charge.',
+    evidence: ['GPS arrival record', 'Call attempts', 'Service agreement'],
+    date: 'March 8, 2025',
     timeline:
-      "10:12 AM · Arrival   /   10:15–10:31 AM · Contact attempts   /   10:36 AM · Departure",
+      '10:12 AM · Arrival   /   10:15–10:31 AM · Contact attempts   /   10:36 AM · Departure',
   },
 ]
 
 function readProfile(): BusinessProfile | null {
-  if (typeof localStorage === "undefined") return null
+  if (typeof localStorage === 'undefined') return null
   try {
-    return JSON.parse(localStorage.getItem(PROFILE_KEY) || "null")
+    return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null')
   } catch {
     return null
   }
 }
 
 function readCases(): CaseFile[] {
-  if (typeof localStorage === "undefined") return []
+  if (typeof localStorage === 'undefined') return []
   try {
-    return JSON.parse(localStorage.getItem(CASES_KEY) || "[]")
+    return JSON.parse(localStorage.getItem(CASES_KEY) || '[]')
   } catch {
     return []
   }
@@ -159,22 +147,22 @@ function getOwnerToken() {
 }
 
 function routeFromHash() {
-  if (typeof window === "undefined") {
-    return { path: "home", params: new URLSearchParams() }
+  if (typeof window === 'undefined') {
+    return { path: 'home', params: new URLSearchParams() }
   }
-  const hash = window.location.hash || "#home"
-  const [path, query = ""] = hash.slice(1).split("?")
-  return { path: path || "home", params: new URLSearchParams(query) }
+  const hash = window.location.hash || '#home'
+  const [path, query = ''] = hash.slice(1).split('?')
+  return { path: path || 'home', params: new URLSearchParams(query) }
 }
 
 function Button({
   children,
-  variant = "primary",
-  className = "",
+  variant = 'primary',
+  className = '',
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   children: ReactNode
-  variant?: "primary" | "secondary" | "ghost"
+  variant?: 'primary' | 'secondary' | 'ghost'
 }) {
   return (
     <button className={`btn btn-${variant} ${className}`} {...props}>
@@ -193,25 +181,14 @@ function StateIcon({
   activeIcon: ReactNode
 }) {
   return (
-    <span
-      className={`state-icon ${active ? "is-active" : ""}`}
-      aria-hidden="true"
-    >
+    <span className={`state-icon ${active ? 'is-active' : ''}`} aria-hidden="true">
       <span className="state-icon-idle">{idle}</span>
       <span className="state-icon-active">{activeIcon}</span>
     </span>
   )
 }
 
-function Field({
-  label,
-  children,
-  hint,
-}: {
-  label: string
-  children: ReactNode
-  hint?: string
-}) {
+function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
     <label className="field">
       <span className="field-label">{label}</span>
@@ -221,22 +198,12 @@ function Field({
   )
 }
 
-function Stars({
-  rating,
-  showNumber = false,
-}: {
-  rating: number
-  showNumber?: boolean
-}) {
+function Stars({ rating, showNumber = false }: { rating: number; showNumber?: boolean }) {
   return (
     <span className="stars" aria-label={`${rating} out of 5 stars`}>
       <span className="star-row">
         {[1, 2, 3, 4, 5].map((star) => (
-          <Star
-            key={star}
-            size={iconSize.xs}
-            fill={star <= rating ? "currentColor" : "none"}
-          />
+          <Star key={star} size={iconSize.xs} fill={star <= rating ? 'currentColor' : 'none'} />
         ))}
       </span>
       {showNumber && <strong>{rating}.0</strong>}
@@ -245,7 +212,7 @@ function Stars({
 }
 
 function PlatformBadge({ platform }: { platform: ReviewPlatform }) {
-  const platformInitial = platform === "Google" ? "G" : platform === "Yelp" ? "Y" : "O"
+  const platformInitial = platform === 'Google' ? 'G' : platform === 'Yelp' ? 'Y' : 'O'
 
   return (
     <span className={`platform platform-${platform.toLowerCase()}`}>
@@ -255,23 +222,12 @@ function PlatformBadge({ platform }: { platform: ReviewPlatform }) {
   )
 }
 
-function LogoMark({ className = "logo-mark" }: { className?: string }) {
+function LogoMark({ className = 'logo-mark' }: { className?: string }) {
   return (
-    <svg
-      className={className}
-      viewBox="0 0 32 32"
-      aria-hidden="true"
-      focusable="false"
-    >
+    <svg className={className} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
       <rect className="logo-tile" width="32" height="32" rx="10" />
-      <path
-        className="logo-side"
-        d="M6 8.5A2.5 2.5 0 0 1 8.5 6H15v9h-4l-5 4V8.5Z"
-      />
-      <path
-        className="logo-side"
-        d="M26 23.5A2.5 2.5 0 0 1 23.5 26H17v-9h4l5-4v10.5Z"
-      />
+      <path className="logo-side" d="M6 8.5A2.5 2.5 0 0 1 8.5 6H15v9h-4l-5 4V8.5Z" />
+      <path className="logo-side" d="M26 23.5A2.5 2.5 0 0 1 23.5 26H17v-9h4l5-4v10.5Z" />
     </svg>
   )
 }
@@ -282,46 +238,26 @@ function Header({ profile }: { profile: BusinessProfile | null }) {
   return (
     <header className="site-header">
       <div className="nav-wrap">
-        <a
-          className="logo"
-          href="#home"
-          onClick={close}
-          aria-label="BothSides home"
-        >
+        <a className="logo" href="#home" onClick={close} aria-label="BothSides home">
           <LogoMark />
           BothSides
         </a>
-        <nav
-          className={`main-nav ${open ? "is-open" : ""}`}
-          aria-label="Main navigation"
-        >
+        <nav className={`main-nav ${open ? 'is-open' : ''}`} aria-label="Main navigation">
           <a href="#home?section=cases" onClick={close}>
             Explore Cases
           </a>
           {profile ? (
             <>
-              <a
-                className="business-badge"
-                href="#business-profile"
-                onClick={close}
-              >
+              <a className="business-badge" href="#business-profile" onClick={close}>
                 <BadgeCheck size={iconSize.sm} />
                 {profile.name}
               </a>
-              <a
-                className="btn btn-primary btn-small"
-                href="#new-case"
-                onClick={close}
-              >
+              <a className="btn btn-primary btn-small" href="#new-case" onClick={close}>
                 <Plus size={iconSize.sm} /> New Case
               </a>
             </>
           ) : (
-            <a
-              className="btn btn-primary btn-small"
-              href="#setup-profile"
-              onClick={close}
-            >
+            <a className="btn btn-primary btn-small" href="#setup-profile" onClick={close}>
               Set Up Business Profile
             </a>
           )}
@@ -329,7 +265,7 @@ function Header({ profile }: { profile: BusinessProfile | null }) {
         <button
           className="mobile-toggle"
           onClick={() => setOpen(!open)}
-          aria-label={open ? "Close navigation" : "Open navigation"}
+          aria-label={open ? 'Close navigation' : 'Open navigation'}
           aria-expanded={open}
         >
           <StateIcon active={open} idle={<Menu />} activeIcon={<X />} />
@@ -368,20 +304,11 @@ function CaseCard({ item }: { item: CaseFile }) {
   )
 }
 
-function Home({
-  profile,
-  cases,
-}: {
-  profile: BusinessProfile | null
-  cases: CaseFile[]
-}) {
+function Home({ profile, cases }: { profile: BusinessProfile | null; cases: CaseFile[] }) {
   useEffect(() => {
-    if (routeFromHash().params.get("section") === "cases") {
+    if (routeFromHash().params.get('section') === 'cases') {
       window.setTimeout(
-        () =>
-          document
-            .getElementById("cases")
-            ?.scrollIntoView({ behavior: "smooth" }),
+        () => document.getElementById('cases')?.scrollIntoView({ behavior: 'smooth' }),
         0,
       )
     }
@@ -401,13 +328,13 @@ function Home({
               <em>side of the story.</em>
             </h1>
             <p>
-              Add the facts and records missing from a review, then share the
-              full context in your Google or Yelp reply.
+              Add the facts and records missing from a review, then share the full context in your
+              Google or Yelp reply.
             </p>
             <div className="hero-actions">
               <a
                 className="btn btn-primary btn-large"
-                href={profile ? "#new-case" : "#setup-profile"}
+                href={profile ? '#new-case' : '#setup-profile'}
               >
                 {profile ? (
                   <>
@@ -453,8 +380,7 @@ function Home({
               </div>
             </div>
             <div className="preview-seal">
-              <ShieldCheck size={iconSize.sm} /> The review, the response, and the
-              records.
+              <ShieldCheck size={iconSize.sm} /> The review, the response, and the records.
             </div>
           </div>
         </section>
@@ -482,10 +408,7 @@ function Home({
             <div>
               <span className="section-kicker">PUBLIC RECORD</span>
               <h2>Recent case files</h2>
-              <p>
-                Read the original review, the owner’s account, and the records
-                that support it.
-              </p>
+              <p>Read the original review, the owner’s account, and the records that support it.</p>
             </div>
           </div>
           <div className="case-list">
@@ -522,9 +445,8 @@ function About() {
             <span className="section-kicker">WHY I BUILT BOTHSIDES</span>
             <h1>This started with my dad's auto shop.</h1>
             <p>
-              My dad recently opened his own shop. Before long, he was spending
-              time defending himself against reviews that were not about him or
-              his team.
+              My dad recently opened his own shop. Before long, he was spending time defending
+              himself against reviews that were not about him or his team.
             </p>
             <div className="about-actions">
               <a className="btn btn-primary btn-large" href="#setup-profile">
@@ -541,12 +463,10 @@ function About() {
               <Sparkles size={iconSize.lg} />
             </div>
             <span>THE SHORT VERSION</span>
-            <blockquote>
-              "People were judging his shop for work his team never did."
-            </blockquote>
+            <blockquote>"People were judging his shop for work his team never did."</blockquote>
             <p>
-              I kept thinking there had to be a better answer than posting
-              another frustrated reply and hoping people believed it.
+              I kept thinking there had to be a better answer than posting another frustrated reply
+              and hoping people believed it.
             </p>
           </aside>
         </section>
@@ -556,23 +476,18 @@ function About() {
             <span className="section-kicker">WHAT HAPPENED</span>
             <h2>The reviews followed the address, not the owner.</h2>
             <p>
-              When my dad took over the shop, the old reviews came with it.
-              Some described experiences from before he owned the business. He
-              tried to get them removed. They stayed up.
+              When my dad took over the shop, the old reviews came with it. Some described
+              experiences from before he owned the business. He tried to get them removed. They
+              stayed up.
             </p>
             <p>
-              There is also a tow truck company on the land next to his shop.
-              It has a similar name, and people mix the two businesses up.
-              Complaints about a tow sometimes land on my dad's auto shop
-              instead. A new customer reading the review has no way to know
-              that.
+              There is also a tow truck company on the land next to his shop. It has a similar name,
+              and people mix the two businesses up. Complaints about a tow sometimes land on my
+              dad's auto shop instead. A new customer reading the review has no way to know that.
             </p>
             <div className="story-callout">
               <MapPin size={iconSize.lg} />
-              <p>
-                A complaint about the tow truck company can end up attached to
-                my dad's shop.
-              </p>
+              <p>A complaint about the tow truck company can end up attached to my dad's shop.</p>
             </div>
           </article>
 
@@ -582,20 +497,14 @@ function About() {
               <FileCheck2 size={iconSize.lg} />
               <div>
                 <strong>Room to explain what happened</strong>
-                <p>
-                  A calm account with the receipts, dates, and details to back
-                  it up.
-                </p>
+                <p>A calm account with the receipts, dates, and details to back it up.</p>
               </div>
             </div>
             <div className="principle">
               <Link2 size={iconSize.lg} />
               <div>
                 <strong>A link that fits in a review reply</strong>
-                <p>
-                  The whole story rarely fits in the small reply box on Google
-                  or Yelp.
-                </p>
+                <p>The whole story rarely fits in the small reply box on Google or Yelp.</p>
               </div>
             </div>
             <div className="principle">
@@ -603,8 +512,8 @@ function About() {
               <div>
                 <strong>A record people can check</strong>
                 <p>
-                  Customers should not have to take anyone's word for it. They
-                  can read both accounts and decide.
+                  Customers should not have to take anyone's word for it. They can read both
+                  accounts and decide.
                 </p>
               </div>
             </div>
@@ -619,11 +528,10 @@ function About() {
             <span className="section-kicker">WHAT I'M TRYING TO BUILD</span>
             <h2>BothSides is not a way to make bad reviews disappear.</h2>
             <p>
-              Some criticism is fair. Business owners should answer for real
-              mistakes. But when a review belongs to the old owner, the
-              business next door, or only tells part of what happened, the
-              owner should have somewhere to show the receipts. I want
-              customers to read both sides and make up their own minds.
+              Some criticism is fair. Business owners should answer for real mistakes. But when a
+              review belongs to the old owner, the business next door, or only tells part of what
+              happened, the owner should have somewhere to show the receipts. I want customers to
+              read both sides and make up their own minds.
             </p>
           </div>
         </section>
@@ -657,18 +565,13 @@ function ProfileForm({
             <ShieldCheck size={iconSize.lg} />
             <div>
               <strong>Set up your business profile to create a case.</strong>
-              <span>
-                Readers need to know which verified business is responding.
-              </span>
+              <span>Readers need to know which verified business is responding.</span>
             </div>
           </div>
         )}
         <div className="form-heading">
           <h1>Set up your business profile</h1>
-          <p>
-            Your business name, category, and location will appear on every case
-            you publish.
-          </p>
+          <p>Your business name, category, and location will appear on every case you publish.</p>
         </div>
         <form onSubmit={handleSubmit} className="profile-form">
           <div className="form-grid">
@@ -687,7 +590,7 @@ function ProfileForm({
                   name="category"
                   required
                   autoComplete="off"
-                  defaultValue={existing?.category || ""}
+                  defaultValue={existing?.category || ''}
                 >
                   <option value="" disabled>
                     Select a category
@@ -754,9 +657,7 @@ function ProfileForm({
             <div className="full-span social-profile-fields">
               <div className="social-fields-heading">
                 <strong>Social profiles</strong>
-                <span>
-                  Optional links shown on your public business profile.
-                </span>
+                <span>Optional links shown on your public business profile.</span>
               </div>
               <div className="social-fields-grid">
                 <Field label="Instagram">
@@ -802,8 +703,7 @@ function ProfileForm({
             <div className="privacy-note">
               <ShieldCheck size={iconSize.md} />
               <span>
-                Your manager name stays private. Only your business details
-                appear publicly.
+                Your manager name stays private. Only your business details appear publicly.
               </span>
             </div>
             <Button type="submit">
@@ -816,13 +716,7 @@ function ProfileForm({
   )
 }
 
-function RatingPicker({
-  value,
-  onChange,
-}: {
-  value: number
-  onChange: (value: number) => void
-}) {
+function RatingPicker({ value, onChange }: { value: number; onChange: (value: number) => void }) {
   return (
     <div className="rating-picker" role="radiogroup" aria-label="Star rating">
       {[1, 2, 3, 4, 5].map((star) => (
@@ -834,11 +728,11 @@ function RatingPicker({
           onClick={() => onChange(star)}
           aria-label={`${star} stars`}
         >
-          <Star size={iconSize.xl} fill={star <= value ? "currentColor" : "none"} />
+          <Star size={iconSize.xl} fill={star <= value ? 'currentColor' : 'none'} />
         </button>
       ))}
       <span>
-        {value} star{value === 1 ? "" : "s"}
+        {value} star{value === 1 ? '' : 's'}
       </span>
     </div>
   )
@@ -851,13 +745,13 @@ function NewCase({
   profile: BusinessProfile
   onPublish: (item: CaseFile) => void
 }) {
-  const [platform, setPlatform] = useState<ReviewPlatform>("Google")
+  const [platform, setPlatform] = useState<ReviewPlatform>('Google')
   const [rating, setRating] = useState(1)
-  const [notes, setNotes] = useState("")
-  const [originalNotes, setOriginalNotes] = useState("")
+  const [notes, setNotes] = useState('')
+  const [originalNotes, setOriginalNotes] = useState('')
   const [polished, setPolished] = useState(false)
   const [evidence, setEvidence] = useState<string[]>([])
-  const [evidenceInput, setEvidenceInput] = useState("")
+  const [evidenceInput, setEvidenceInput] = useState('')
 
   const polish = () => {
     if (!notes.trim()) return
@@ -866,7 +760,7 @@ function NewCase({
       .split(/\n|•|-/)
       .map((line) => line.trim())
       .filter(Boolean)
-      .join(" ")
+      .join(' ')
     setNotes(`Here is what our records show. ${cleaned}`)
     setPolished(true)
   }
@@ -875,7 +769,7 @@ function NewCase({
     const value = evidenceInput.trim()
     if (value) {
       setEvidence([...evidence, value])
-      setEvidenceInput("")
+      setEvidenceInput('')
     }
   }
 
@@ -884,26 +778,26 @@ function NewCase({
     const data = new FormData(event.currentTarget)
     const id = `${profile.name
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "")}-${Date.now().toString().slice(-5)}`
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')}-${Date.now().toString().slice(-5)}`
     onPublish({
       id,
       businessName: profile.name,
       category: profile.category,
       location: `${profile.city}, ${profile.state.toUpperCase()}`,
       platform,
-      reviewUrl: String(data.get("reviewUrl")),
-      reviewer: String(data.get("reviewer")),
+      reviewUrl: String(data.get('reviewUrl')),
+      reviewer: String(data.get('reviewer')),
       rating,
-      review: String(data.get("review")),
+      review: String(data.get('review')),
       statement: notes,
-      evidence: evidence.length ? evidence : ["Owner statement"],
-      date: new Date().toLocaleDateString("en-US", {
-        month: "long",
-        day: "numeric",
-        year: "numeric",
+      evidence: evidence.length ? evidence : ['Owner statement'],
+      date: new Date().toLocaleDateString('en-US', {
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
       }),
-      timeline: `Published ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`,
+      timeline: `Published ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`,
     })
   }
 
@@ -925,10 +819,7 @@ function NewCase({
         <div className="builder-heading">
           <div>
             <h1>Write down what happened. Back it up with records.</h1>
-            <p>
-              Stick to what you can verify. Add dates and name the records you
-              have.
-            </p>
+            <p>Stick to what you can verify. Add dates and name the records you have.</p>
           </div>
         </div>
         <form onSubmit={handleSubmit} className="builder-form">
@@ -940,28 +831,20 @@ function NewCase({
               <p className="platform-question" id="platform-question">
                 Where was this review posted?
               </p>
-              <div
-                className="platform-options"
-                role="group"
-                aria-labelledby="platform-question"
-              >
-                {(["Google", "Yelp", "Other"] as const).map((item) => (
+              <div className="platform-options" role="group" aria-labelledby="platform-question">
+                {(['Google', 'Yelp', 'Other'] as const).map((item) => (
                   <button
                     type="button"
                     aria-pressed={platform === item}
                     aria-describedby="platform-question"
-                    aria-label={item === "Other" ? undefined : item}
-                    className={`platform-chip${item === "Google" ? " google-chip" : item === "Yelp" ? " yelp-chip" : " other-chip"}${platform === item ? " active" : ""}`}
+                    aria-label={item === 'Other' ? undefined : item}
+                    className={`platform-chip${item === 'Google' ? ' google-chip' : item === 'Yelp' ? ' yelp-chip' : ' other-chip'}${platform === item ? ' active' : ''}`}
                     onClick={() => setPlatform(item)}
                     key={item}
                   >
-                    {item === "Google" ? (
+                    {item === 'Google' ? (
                       <>
-                        <svg
-                          viewBox="0 0 24 24"
-                          aria-hidden="true"
-                          focusable="false"
-                        >
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                           <path
                             fill="currentColor"
                             d="M21.35 11.1H12v3.8h5.38c-.5 2.4-2.54 3.8-5.38 3.8a6.2 6.2 0 1 1 0-12.4c1.55 0 2.96.58 4.04 1.53l2.85-2.85A10.08 10.08 0 0 0 12 2a10 10 0 1 0 0 20c5.8 0 9.63-4.07 9.63-9.8 0-.66-.08-1.1-.28-1.1Z"
@@ -969,13 +852,9 @@ function NewCase({
                         </svg>
                         <span>Google</span>
                       </>
-                    ) : item === "Yelp" ? (
+                    ) : item === 'Yelp' ? (
                       <>
-                        <svg
-                          viewBox="0 0 24 24"
-                          aria-hidden="true"
-                          focusable="false"
-                        >
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                           <path
                             fill="currentColor"
                             d="M11.2 2.2c-.1-.7.4-1.2 1.1-1.2h1.4c.7 0 1.2.6 1.1 1.3l-1.4 7c-.1.7-1 .9-1.4.4L8 4c-.4-.6 0-1.4.7-1.5l2.5-.3Zm3.8 8.1 5-2.2c.7-.3 1.4.2 1.5.9l.2 1.3c.1.7-.4 1.3-1.1 1.4l-5.3.7c-.7.1-1.1-.8-.3-2.1Zm0 3.7 4.5 2.8c.6.4.7 1.2.2 1.7l-1 1c-.5.5-1.3.4-1.7-.2l-3-4.2c-.4-.7.2-1.4 1-1.1Zm-2.8 1.2-.7 5.3c-.1.7-.8 1.2-1.5 1l-1.3-.4c-.7-.2-1-.9-.6-1.5l2.6-4.7c.4-.7 1.5-.5 1.5.3Zm-2.9-3-5.2-1.3c-.7-.2-1.1-.9-.8-1.6l.6-1.2c.3-.7 1.1-.9 1.7-.4L9.8 11c.6.5.3 1.5-.5 1.2Z"
@@ -1008,12 +887,7 @@ function NewCase({
                   </Field>
                 </div>
                 <Field label="Reviewer name or username">
-                  <input
-                    name="reviewer"
-                    required
-                    autoComplete="off"
-                    placeholder="J. Daniels"
-                  />
+                  <input name="reviewer" required autoComplete="off" placeholder="J. Daniels" />
                 </Field>
                 <Field label="Star rating">
                   <RatingPicker value={rating} onChange={setRating} />
@@ -1038,8 +912,8 @@ function NewCase({
             <div className="section-content">
               <h2>What happened</h2>
               <p>
-                Start with rough notes. Write down what the customer agreed to,
-                what your team did, and when it happened.
+                Start with rough notes. Write down what the customer agreed to, what your team did,
+                and when it happened.
               </p>
               <Field label="Your notes">
                 <textarea
@@ -1050,7 +924,7 @@ function NewCase({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder={
-                    "Write rough notes here.\n\nWhat did the customer agree to?\nWhat did your team do?\nWhich records back this up?"
+                    'Write rough notes here.\n\nWhat did the customer agree to?\nWhat did your team do?\nWhich records back this up?'
                   }
                 />
               </Field>
@@ -1078,7 +952,7 @@ function NewCase({
                 )}
                 <span>
                   {polished
-                    ? "Your statement is ready. Read it closely before you publish."
+                    ? 'Your statement is ready. Read it closely before you publish.'
                     : "This turns your notes into a neutral statement. It won't add new claims."}
                 </span>
               </div>
@@ -1090,8 +964,8 @@ function NewCase({
             <div className="section-content">
               <h2>Records that back this up</h2>
               <p>
-                List the records that support your statement. Leave out customer
-                names and other private details.
+                List the records that support your statement. Leave out customer names and other
+                private details.
               </p>
               <div className="evidence-entry">
                 <FileText size={iconSize.lg} />
@@ -1102,7 +976,7 @@ function NewCase({
                   autoComplete="off"
                   onChange={(e) => setEvidenceInput(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") {
+                    if (e.key === 'Enter') {
                       e.preventDefault()
                       addEvidence()
                     }
@@ -1122,9 +996,7 @@ function NewCase({
                       <button
                         type="button"
                         aria-label={`Remove ${item}`}
-                        onClick={() =>
-                          setEvidence(evidence.filter((_, i) => i !== index))
-                        }
+                        onClick={() => setEvidence(evidence.filter((_, i) => i !== index))}
                       >
                         <X size={iconSize.xs} />
                       </button>
@@ -1138,8 +1010,8 @@ function NewCase({
             <div>
               <ShieldCheck size={iconSize.lg} />
               <span>
-                <strong>Ready to publish?</strong> Anyone with the link can read
-                the review, your statement, and the record names.
+                <strong>Ready to publish?</strong> Anyone with the link can read the review, your
+                statement, and the record names.
               </span>
             </div>
             <Button type="submit">
@@ -1152,14 +1024,8 @@ function NewCase({
   )
 }
 
-function CaseDetail({
-  item,
-  shareOpen,
-}: {
-  item: CaseFile
-  shareOpen: boolean
-}) {
-  const [copied, setCopied] = useState("")
+function CaseDetail({ item, shareOpen }: { item: CaseFile; shareOpen: boolean }) {
+  const [copied, setCopied] = useState('')
   const link = `bothsides.to/b/${item.id}`
   const snippet = `We’ve published the timeline, our response, and the supporting records for this review here: ${link}`
 
@@ -1167,15 +1033,15 @@ function CaseDetail({
     try {
       await navigator.clipboard.writeText(value)
     } catch {
-      const input = document.createElement("textarea")
+      const input = document.createElement('textarea')
       input.value = value
       document.body.appendChild(input)
       input.select()
-      document.execCommand("copy")
+      document.execCommand('copy')
       input.remove()
     }
     setCopied(label)
-    window.setTimeout(() => setCopied(""), 1800)
+    window.setTimeout(() => setCopied(''), 1800)
   }
 
   return (
@@ -1193,10 +1059,10 @@ function CaseDetail({
         <section className="business-card">
           <div className="business-avatar large">
             {item.businessName
-              .split(" ")
+              .split(' ')
               .map((word) => word[0])
               .slice(0, 2)
-              .join("")}
+              .join('')}
           </div>
           <div>
             <div className="verified-label">
@@ -1225,8 +1091,7 @@ function CaseDetail({
             <div className="reviewer-card">
               <div>{item.reviewer.slice(0, 1)}</div>
               <span>
-                <strong>{item.reviewer}</strong>Public reviewer on{" "}
-                {item.platform}
+                <strong>{item.reviewer}</strong>Public reviewer on {item.platform}
               </span>
             </div>
             {item.reviewUrl && (
@@ -1269,7 +1134,7 @@ function CaseDetail({
             </div>
           </div>
         </section>
-        <section className={`share-tool ${shareOpen ? "highlight" : ""}`}>
+        <section className={`share-tool ${shareOpen ? 'highlight' : ''}`}>
           <div className="share-heading">
             <div className="share-icon">
               <Link2 />
@@ -1277,8 +1142,7 @@ function CaseDetail({
             <div>
               <h2>Share this case in your reply</h2>
               <p>
-                Copy this neutral response into Google or Yelp so readers can
-                see the full record.
+                Copy this neutral response into Google or Yelp so readers can see the full record.
               </p>
             </div>
           </div>
@@ -1287,22 +1151,21 @@ function CaseDetail({
             <p>{snippet}</p>
           </div>
           <div className="share-actions">
-            <Button onClick={() => copy(snippet, "reply")} aria-live="polite">
+            <Button onClick={() => copy(snippet, 'reply')} aria-live="polite">
               <StateIcon
-                active={copied === "reply"}
+                active={copied === 'reply'}
                 idle={<Clipboard size={iconSize.sm} />}
                 activeIcon={<Check size={iconSize.sm} />}
               />
-              {copied === "reply" ? "Reply copied" : "Copy Reply with Link"}
+              {copied === 'reply' ? 'Reply copied' : 'Copy Reply with Link'}
             </Button>
           </div>
         </section>
         <div className="integrity-note">
           <ShieldCheck size={iconSize.lg} />
           <p>
-            <strong>About this record</strong>BothSides displays records
-            supplied by the business alongside the original review. It does not
-            remove reviews or decide which side is right.
+            <strong>About this record</strong>BothSides displays records supplied by the business
+            alongside the original review. It does not remove reviews or decide which side is right.
           </p>
         </div>
       </div>
@@ -1310,18 +1173,12 @@ function CaseDetail({
   )
 }
 
-function BusinessProfilePage({
-  profile,
-  cases,
-}: {
-  profile: BusinessProfile
-  cases: CaseFile[]
-}) {
+function BusinessProfilePage({ profile, cases }: { profile: BusinessProfile; cases: CaseFile[] }) {
   const ownCases = cases.filter((item) => item.businessName === profile.name)
   const socialLinks = [
-    { label: "Instagram", url: profile.instagramUrl },
-    { label: "Facebook", url: profile.facebookUrl },
-    { label: "TikTok", url: profile.tiktokUrl },
+    { label: 'Instagram', url: profile.instagramUrl },
+    { label: 'Facebook', url: profile.facebookUrl },
+    { label: 'TikTok', url: profile.tiktokUrl },
   ].filter((item): item is { label: string; url: string } => Boolean(item.url))
 
   return (
@@ -1330,10 +1187,10 @@ function BusinessProfilePage({
         <div className="business-hero-inner">
           <div className="business-avatar xl">
             {profile.name
-              .split(" ")
+              .split(' ')
               .map((word) => word[0])
               .slice(0, 2)
-              .join("")}
+              .join('')}
           </div>
           <div className="business-title">
             <div className="verified-label light">
@@ -1347,17 +1204,9 @@ function BusinessProfilePage({
               {profile.category}
             </p>
             {socialLinks.length > 0 && (
-              <div
-                className="social-links"
-                aria-label="Business social profiles"
-              >
+              <div className="social-links" aria-label="Business social profiles">
                 {socialLinks.map((social) => (
-                  <a
-                    key={social.label}
-                    href={social.url}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
+                  <a key={social.label} href={social.url} target="_blank" rel="noreferrer">
                     <Link2 size={iconSize.xs} />
                     {social.label}
                   </a>
@@ -1380,10 +1229,7 @@ function BusinessProfilePage({
           <div>
             <span className="section-kicker">PUBLIC RECORD</span>
             <h2>Cases from {profile.name}</h2>
-            <p>
-              Original reviews, owner responses, and the records provided for
-              context.
-            </p>
+            <p>Original reviews, owner responses, and the records provided for context.</p>
           </div>
         </div>
         {ownCases.length ? (
@@ -1399,8 +1245,8 @@ function BusinessProfilePage({
             </div>
             <h3>No cases published yet</h3>
             <p>
-              Add the facts and supporting records missing from a review, then
-              share the case in your reply.
+              Add the facts and supporting records missing from a review, then share the case in
+              your reply.
             </p>
             <a className="btn btn-primary" href="#new-case">
               <Plus size={iconSize.sm} /> Create your first case
@@ -1417,29 +1263,24 @@ export default function App() {
   const [profile, setProfile] = useState<BusinessProfile | null>(null)
   const [userCases, setUserCases] = useState<CaseFile[]>([])
   const [profileNotice, setProfileNotice] = useState(false)
-  const [dataError, setDataError] = useState("")
+  const [dataError, setDataError] = useState('')
   const shareNext = useRef(false)
   const allCases = useMemo(() => [...userCases, ...sampleCases], [userCases])
 
   useEffect(() => {
     const ownerToken = getOwnerToken()
-    const request = async (
-      path: string,
-      init?: RequestInit,
-    ): Promise<Record<string, unknown>> => {
+    const request = async (path: string, init?: RequestInit): Promise<Record<string, unknown>> => {
       const response = await fetch(path, {
         ...init,
         headers: {
-          "Content-Type": "application/json",
-          "x-bothsides-owner": ownerToken,
+          'Content-Type': 'application/json',
+          'x-bothsides-owner': ownerToken,
           ...init?.headers,
         },
       })
       const result = (await response.json()) as Record<string, unknown>
       if (!response.ok) {
-        throw new Error(
-          typeof result.error === "string" ? result.error : "Request failed.",
-        )
+        throw new Error(typeof result.error === 'string' ? result.error : 'Request failed.')
       }
       return result
     }
@@ -1449,29 +1290,26 @@ export default function App() {
       const localCases = readCases()
       try {
         const [profileResult, casesResult] = await Promise.all([
-          request("/data/profile"),
-          request("/data/cases"),
+          request('/data/profile'),
+          request('/data/cases'),
         ])
-        let savedProfile =
-          (profileResult.profile as BusinessProfile | null | undefined) ?? null
+        let savedProfile = (profileResult.profile as BusinessProfile | null | undefined) ?? null
 
         if (!savedProfile && localProfile) {
-          const migrated = await request("/data/profile", {
-            method: "PUT",
+          const migrated = await request('/data/profile', {
+            method: 'PUT',
             body: JSON.stringify(localProfile),
           })
           savedProfile = migrated.profile as BusinessProfile
         }
 
-        let savedCases = Array.isArray(casesResult.cases)
-          ? (casesResult.cases as CaseFile[])
-          : []
+        let savedCases = Array.isArray(casesResult.cases) ? (casesResult.cases as CaseFile[]) : []
         if (savedProfile && localCases.length) {
           const existingIds = new Set(savedCases.map((item) => item.id))
           for (const item of localCases) {
             if (existingIds.has(item.id)) continue
-            const migrated = await request("/data/cases", {
-              method: "POST",
+            const migrated = await request('/data/cases', {
+              method: 'POST',
               body: JSON.stringify(item),
             })
             const migratedCase = migrated.case as CaseFile
@@ -1486,12 +1324,12 @@ export default function App() {
         localStorage.setItem(CASES_KEY, JSON.stringify(savedCases))
         setProfile(savedProfile)
         setUserCases(savedCases)
-        setDataError("")
+        setDataError('')
       } catch {
         setProfile(localProfile)
         setUserCases(localCases)
         setDataError(
-          "Saved data could not be reached. Changes will stay in this browser until the connection returns.",
+          'Saved data could not be reached. Changes will stay in this browser until the connection returns.',
         )
       }
     }
@@ -1500,27 +1338,27 @@ export default function App() {
 
     const onHashChange = () => {
       const next = routeFromHash()
-      if (next.path === "new-case" && !readProfile()) {
+      if (next.path === 'new-case' && !readProfile()) {
         setProfileNotice(true)
-        window.location.hash = "#setup-profile"
+        window.location.hash = '#setup-profile'
         return
       }
       setRoute(next)
       window.scrollTo({ top: 0 })
     }
-    window.addEventListener("hashchange", onHashChange)
-    if (!window.location.hash) window.location.hash = "#home"
+    window.addEventListener('hashchange', onHashChange)
+    if (!window.location.hash) window.location.hash = '#home'
     else onHashChange()
-    return () => window.removeEventListener("hashchange", onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
   const saveProfile = async (next: BusinessProfile) => {
     try {
-      const response = await fetch("/data/profile", {
-        method: "PUT",
+      const response = await fetch('/data/profile', {
+        method: 'PUT',
         headers: {
-          "Content-Type": "application/json",
-          "x-bothsides-owner": getOwnerToken(),
+          'Content-Type': 'application/json',
+          'x-bothsides-owner': getOwnerToken(),
         },
         body: JSON.stringify(next),
       })
@@ -1529,27 +1367,25 @@ export default function App() {
         profile?: BusinessProfile
       }
       if (!response.ok || !result.profile) {
-        throw new Error(result.error || "Could not save the profile.")
+        throw new Error(result.error || 'Could not save the profile.')
       }
       localStorage.setItem(PROFILE_KEY, JSON.stringify(result.profile))
       setProfile(result.profile)
       setProfileNotice(false)
-      setDataError("")
-      window.location.hash = "#new-case"
+      setDataError('')
+      window.location.hash = '#new-case'
     } catch (error) {
-      setDataError(
-        error instanceof Error ? error.message : "Could not save the profile.",
-      )
+      setDataError(error instanceof Error ? error.message : 'Could not save the profile.')
     }
   }
 
   const publishCase = async (item: CaseFile) => {
     try {
-      const response = await fetch("/data/cases", {
-        method: "POST",
+      const response = await fetch('/data/cases', {
+        method: 'POST',
         headers: {
-          "Content-Type": "application/json",
-          "x-bothsides-owner": getOwnerToken(),
+          'Content-Type': 'application/json',
+          'x-bothsides-owner': getOwnerToken(),
         },
         body: JSON.stringify(item),
       })
@@ -1558,44 +1394,32 @@ export default function App() {
         case?: CaseFile
       }
       if (!response.ok || !result.case) {
-        throw new Error(result.error || "Could not publish this case.")
+        throw new Error(result.error || 'Could not publish this case.')
       }
-      const next = [
-        result.case,
-        ...userCases.filter((existing) => existing.id !== result.case?.id),
-      ]
+      const next = [result.case, ...userCases.filter((existing) => existing.id !== result.case?.id)]
       localStorage.setItem(CASES_KEY, JSON.stringify(next))
       setUserCases(next)
-      setDataError("")
+      setDataError('')
       shareNext.current = true
       window.location.hash = `#case-detail?id=${result.case.id}`
     } catch (error) {
-      setDataError(
-        error instanceof Error ? error.message : "Could not publish this case.",
-      )
+      setDataError(error instanceof Error ? error.message : 'Could not publish this case.')
     }
   }
 
   let view: ReactNode
-  if (route.path === "setup-profile") {
-    view = (
-      <ProfileForm
-        existing={profile}
-        notice={profileNotice}
-        onSave={saveProfile}
-      />
-    )
-  } else if (route.path === "new-case" && profile) {
+  if (route.path === 'setup-profile') {
+    view = <ProfileForm existing={profile} notice={profileNotice} onSave={saveProfile} />
+  } else if (route.path === 'new-case' && profile) {
     view = <NewCase profile={profile} onPublish={publishCase} />
-  } else if (route.path === "case-detail") {
+  } else if (route.path === 'case-detail') {
     const item =
-      allCases.find((candidate) => candidate.id === route.params.get("id")) ||
-      allCases[0]
+      allCases.find((candidate) => candidate.id === route.params.get('id')) || allCases[0]
     view = <CaseDetail item={item} shareOpen={shareNext.current} />
     shareNext.current = false
-  } else if (route.path === "business-profile" && profile) {
+  } else if (route.path === 'business-profile' && profile) {
     view = <BusinessProfilePage profile={profile} cases={userCases} />
-  } else if (route.path === "about") {
+  } else if (route.path === 'about') {
     view = <About />
   } else {
     view = <Home profile={profile} cases={allCases} />
