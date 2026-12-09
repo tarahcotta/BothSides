@@ -1,5 +1,8 @@
 import BothSidesApp from "./BothSidesApp"
+import { listRecentCases } from "@/lib/cases"
 
-export default function HomePage() {
-  return <BothSidesApp />
+// Static page; the Cases and BusinessProfiles hooks revalidate "/" on change.
+export default async function HomePage() {
+  const serverCases = await listRecentCases()
+  return <BothSidesApp serverCases={serverCases} />
 }
