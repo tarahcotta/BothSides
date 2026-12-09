@@ -9,6 +9,7 @@ import {
   useState,
 } from "react"
 import {
+  AlertCircle,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
@@ -16,6 +17,7 @@ import {
   Check,
   ChevronDown,
   Clipboard,
+  ExternalLink,
   FileCheck2,
   FileText,
   Link2,
@@ -26,8 +28,23 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
+  Upload,
   X,
 } from "lucide-react"
+import {
+  ACCEPT_ATTR,
+  EvidenceItem,
+  MAX_FILES_PER_CASE,
+  formatBytes,
+  labelFromFileName,
+  loadEvidenceFile,
+  newEvidenceId,
+  normalizeEvidence,
+  saveEvidenceFiles,
+  sha256,
+  validateEvidenceFile,
+  verificationOf,
+} from "./evidence"
 
 type BusinessProfile = {
   name: string
@@ -54,7 +71,7 @@ type CaseFile = {
   rating: number
   review: string
   statement: string
-  evidence: string[]
+  evidence: EvidenceItem[]
   date: string
   timeline: string
 }
@@ -70,7 +87,11 @@ const iconSize = {
   xxl: "var(--icon-size-xxl)",
 } as const
 
-const sampleCases: CaseFile[] = [
+type SampleCase = Omit<CaseFile, "evidence"> & { evidence: string[] }
+
+// Sample cases name their records but have no files, so they show as
+// unverified. That is deliberate: the badge only means what it says.
+const rawSampleCases: SampleCase[] = [
   {
     id: "harbor-1042",
     businessName: "Harbor Street Auto",
@@ -131,6 +152,14 @@ const sampleCases: CaseFile[] = [
   },
 ]
 
+const sampleCases: CaseFile[] = rawSampleCases.map((item) => ({
+  ...item,
+  evidence: item.evidence.map((label, index) => ({
+    id: `${item.id}-${index}`,
+    label,
+  })),
+}))
+
 function readProfile(): BusinessProfile | null {
   if (typeof localStorage === "undefined") return null
   try {
@@ -143,7 +172,12 @@ function readProfile(): BusinessProfile | null {
 function readCases(): CaseFile[] {
   if (typeof localStorage === "undefined") return []
   try {
-    return JSON.parse(localStorage.getItem(CASES_KEY) || "[]")
+    const raw = JSON.parse(localStorage.getItem(CASES_KEY) || "[]")
+    if (!Array.isArray(raw)) return []
+    return raw.map((item: CaseFile) => ({
+      ...item,
+      evidence: normalizeEvidence(item.evidence),
+    }))
   } catch {
     return []
   }
@@ -330,6 +364,38 @@ function Header({ profile }: { profile: BusinessProfile | null }) {
   )
 }
 
+const verificationCopy = {
+  verified: { title: "Verified record", icon: BadgeCheck },
+  partial: { title: "Partly documented", icon: FileCheck2 },
+  unverified: { title: "Unverified statement", icon: FileText },
+} as const
+
+function evidenceSummary(evidence: EvidenceItem[]) {
+  const { level, total, attached } = verificationOf(evidence)
+  if (total === 0) return "No records listed"
+  if (level === "verified") {
+    return `${attached} ${attached === 1 ? "file" : "files"} attached`
+  }
+  if (level === "partial") return `${attached} of ${total} records have files`
+  return `${total} ${total === 1 ? "record" : "records"} named, no files attached`
+}
+
+function EvidenceBadge({
+  evidence,
+  className = "",
+}: {
+  evidence: EvidenceItem[]
+  className?: string
+}) {
+  const { level } = verificationOf(evidence)
+  const { title, icon: Icon } = verificationCopy[level]
+  return (
+    <div className={`verified-label ${level} ${className}`}>
+      <Icon size={iconSize.sm} aria-hidden="true" /> {title}
+    </div>
+  )
+}
+
 function CaseCard({ item }: { item: CaseFile }) {
   return (
     <a className="case-card" href={`#case-detail?id=${item.id}`}>
@@ -342,14 +408,12 @@ function CaseCard({ item }: { item: CaseFile }) {
         <span className="reviewer">— {item.reviewer}</span>
       </div>
       <div className="record-side">
-        <div className="verified-label">
-          <BadgeCheck size={iconSize.sm} /> Verified owner record
-        </div>
+        <EvidenceBadge evidence={item.evidence} />
         <h3>{item.businessName}</h3>
         <p>{item.statement}</p>
-        <div className="receipt-line">
-          <FileCheck2 size={iconSize.sm} />
-          {item.evidence.length} supporting records
+        <div className={`receipt-line ${verificationOf(item.evidence).level}`}>
+          <FileCheck2 size={iconSize.sm} aria-hidden="true" />
+          {evidenceSummary(item.evidence)}
         </div>
         <span className="text-link">
           Read the full record <ArrowRight size={iconSize.sm} />
@@ -835,6 +899,13 @@ function RatingPicker({
   )
 }
 
+type DraftEvidence = {
+  id: string
+  label: string
+  file?: File
+  previewUrl?: string
+}
+
 function NewCase({
   profile,
   onPublish,
@@ -847,8 +918,70 @@ function NewCase({
   const [notes, setNotes] = useState("")
   const [originalNotes, setOriginalNotes] = useState("")
   const [polished, setPolished] = useState(false)
-  const [evidence, setEvidence] = useState<string[]>([])
+  const [evidence, setEvidence] = useState<DraftEvidence[]>([])
   const [evidenceInput, setEvidenceInput] = useState("")
+  const [fileErrors, setFileErrors] = useState<string[]>([])
+  const [dragging, setDragging] = useState(false)
+  const [publishing, setPublishing] = useState(false)
+  const [publishError, setPublishError] = useState("")
+  const previewUrls = useRef(new Set<string>())
+
+  useEffect(() => {
+    const urls = previewUrls.current
+    return () => urls.forEach((url) => URL.revokeObjectURL(url))
+  }, [])
+
+  const filesAttached = evidence.filter((item) => item.file).length
+
+  const addFiles = (list: FileList | File[]) => {
+    const errors: string[] = []
+    const added: DraftEvidence[] = []
+    let room = MAX_FILES_PER_CASE - filesAttached
+    for (const file of Array.from(list)) {
+      const problem = validateEvidenceFile(file)
+      if (problem) {
+        errors.push(problem)
+        continue
+      }
+      if (room <= 0) {
+        errors.push(
+          `${file.name} wasn't added. A case can have up to ${MAX_FILES_PER_CASE} files.`,
+        )
+        continue
+      }
+      room -= 1
+      let previewUrl: string | undefined
+      if (file.type.startsWith("image/")) {
+        previewUrl = URL.createObjectURL(file)
+        previewUrls.current.add(previewUrl)
+      }
+      added.push({
+        id: newEvidenceId(),
+        label: labelFromFileName(file.name),
+        file,
+        previewUrl,
+      })
+    }
+    setFileErrors(errors)
+    if (added.length) setEvidence((current) => [...current, ...added])
+  }
+
+  const removeEvidence = (id: string) => {
+    setEvidence((current) => {
+      const target = current.find((item) => item.id === id)
+      if (target?.previewUrl) {
+        URL.revokeObjectURL(target.previewUrl)
+        previewUrls.current.delete(target.previewUrl)
+      }
+      return current.filter((item) => item.id !== id)
+    })
+  }
+
+  const renameEvidence = (id: string, label: string) => {
+    setEvidence((current) =>
+      current.map((item) => (item.id === id ? { ...item, label } : item)),
+    )
+  }
 
   const polish = () => {
     if (!notes.trim()) return
@@ -865,14 +998,44 @@ function NewCase({
   const addEvidence = () => {
     const value = evidenceInput.trim()
     if (value) {
-      setEvidence([...evidence, value])
+      setEvidence([...evidence, { id: newEvidenceId(), label: value }])
       setEvidenceInput("")
     }
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (publishing) return
     const data = new FormData(event.currentTarget)
+    setPublishing(true)
+    setPublishError("")
+    let records: EvidenceItem[]
+    try {
+      records = await Promise.all(
+        evidence.map(async ({ id, label, file }) => ({
+          id,
+          label: label.trim() || (file ? labelFromFileName(file.name) : "Record"),
+          file: file
+            ? {
+                name: file.name,
+                type: file.type,
+                size: file.size,
+                sha256: await sha256(file),
+                addedAt: new Date().toISOString(),
+              }
+            : undefined,
+        })),
+      )
+      await saveEvidenceFiles(
+        evidence.flatMap(({ id, file }) => (file ? [{ id, file }] : [])),
+      )
+    } catch {
+      setPublishError(
+        "Your files couldn't be saved, so nothing was published. Check that your browser has storage space, then try again.",
+      )
+      setPublishing(false)
+      return
+    }
     const id = `${profile.name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
@@ -888,7 +1051,7 @@ function NewCase({
       rating,
       review: String(data.get("review")),
       statement: notes,
-      evidence: evidence.length ? evidence : ["Owner statement"],
+      evidence: records,
       date: new Date().toLocaleDateString("en-US", {
         month: "long",
         day: "numeric",
@@ -1081,48 +1244,139 @@ function NewCase({
             <div className="section-content">
               <h2>Records that back this up</h2>
               <p>
-                List the records that support your statement. Leave out customer
-                names and other private details.
+                Upload the records that support your statement. Readers can
+                open every file you attach. Black out customer names, card
+                numbers, and other private details before you upload.
               </p>
-              <div className="evidence-entry">
-                <FileText size={iconSize.lg} />
+              <label
+                className={`evidence-dropzone${dragging ? " dragging" : ""}`}
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  setDragging(true)
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  setDragging(false)
+                  addFiles(e.dataTransfer.files)
+                }}
+              >
                 <input
-                  value={evidenceInput}
-                  name="evidence"
-                  aria-label="Record name"
-                  autoComplete="off"
-                  onChange={(e) => setEvidenceInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault()
-                      addEvidence()
-                    }
+                  type="file"
+                  multiple
+                  accept={ACCEPT_ATTR}
+                  className="sr-only"
+                  aria-describedby="evidence-file-rules"
+                  onChange={(e) => {
+                    if (e.target.files) addFiles(e.target.files)
+                    e.target.value = ""
                   }}
-                  placeholder="Example: Invoice 1042 or security camera log"
                 />
-                <Button type="button" variant="secondary" onClick={addEvidence}>
-                  Add record
-                </Button>
-              </div>
+                <Upload size={iconSize.lg} aria-hidden="true" />
+                <strong>
+                  Drop files here or <u>choose files</u>
+                </strong>
+                <span id="evidence-file-rules">
+                  PDF, PNG, JPG, or WebP. Up to 10 MB each, {MAX_FILES_PER_CASE}{" "}
+                  files per case.
+                </span>
+              </label>
+              {fileErrors.length > 0 && (
+                <ul className="evidence-errors" role="alert">
+                  {fileErrors.map((message) => (
+                    <li key={message}>
+                      <AlertCircle size={iconSize.sm} aria-hidden="true" />
+                      {message}
+                    </li>
+                  ))}
+                </ul>
+              )}
               {evidence.length > 0 && (
-                <div className="evidence-list">
-                  {evidence.map((item, index) => (
-                    <span key={`${item}-${index}`}>
-                      <FileCheck2 size={iconSize.xs} />
-                      {item}
+                <ul className="evidence-records" aria-label="Records on this case">
+                  {evidence.map((item) => (
+                    <li key={item.id} className={item.file ? "has-file" : "no-file"}>
+                      <div className="evidence-thumb" aria-hidden="true">
+                        {item.previewUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={item.previewUrl} alt="" />
+                        ) : (
+                          <FileText size={iconSize.md} />
+                        )}
+                      </div>
+                      <div className="evidence-fields">
+                        <input
+                          value={item.label}
+                          aria-label={
+                            item.file
+                              ? `Record name for ${item.file.name}`
+                              : "Record name"
+                          }
+                          onChange={(e) => renameEvidence(item.id, e.target.value)}
+                        />
+                        <span>
+                          {item.file ? (
+                            <>
+                              <FileCheck2 size={iconSize.xs} aria-hidden="true" />
+                              {item.file.name} · {formatBytes(item.file.size)}
+                            </>
+                          ) : (
+                            <>
+                              <AlertCircle size={iconSize.xs} aria-hidden="true" />
+                              No file. This record won’t count toward verification.
+                            </>
+                          )}
+                        </span>
+                      </div>
                       <button
                         type="button"
-                        aria-label={`Remove ${item}`}
-                        onClick={() =>
-                          setEvidence(evidence.filter((_, i) => i !== index))
-                        }
+                        aria-label={`Remove ${item.label || "record"}`}
+                        onClick={() => removeEvidence(item.id)}
                       >
-                        <X size={iconSize.xs} />
+                        <X size={iconSize.sm} />
                       </button>
-                    </span>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
+              <details className="evidence-name-only">
+                <summary>Can’t upload a record? Name it instead</summary>
+                <div className="evidence-entry">
+                  <FileText size={iconSize.lg} aria-hidden="true" />
+                  <input
+                    value={evidenceInput}
+                    name="evidence"
+                    aria-label="Record name"
+                    autoComplete="off"
+                    onChange={(e) => setEvidenceInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault()
+                        addEvidence()
+                      }
+                    }}
+                    placeholder="Example: Security camera log"
+                  />
+                  <Button type="button" variant="secondary" onClick={addEvidence}>
+                    Add record
+                  </Button>
+                </div>
+              </details>
+              <div className="verification-preview" aria-live="polite">
+                <span>Readers will see</span>
+                <EvidenceBadge
+                  evidence={evidence.map(({ id, label, file }) => ({
+                    id,
+                    label,
+                    file: file
+                      ? { name: file.name, type: file.type, size: file.size, sha256: "", addedAt: "" }
+                      : undefined,
+                  }))}
+                />
+                <p>
+                  A case is verified when every record listed has a file
+                  attached.
+                </p>
+              </div>
             </div>
           </section>
           <div className="publish-bar">
@@ -1130,16 +1384,99 @@ function NewCase({
               <ShieldCheck size={iconSize.lg} />
               <span>
                 <strong>Ready to publish?</strong> Anyone with the link can read
-                the review, your statement, and the record names.
+                the review and your statement, and open the files you attached.
               </span>
             </div>
-            <Button type="submit">
-              Publish case and get link <ArrowRight size={iconSize.sm} />
+            <Button type="submit" disabled={publishing} aria-busy={publishing}>
+              {publishing ? "Saving files…" : "Publish case and get link"}{" "}
+              <ArrowRight size={iconSize.sm} />
             </Button>
           </div>
+          {publishError && (
+            <p className="publish-error" role="alert">
+              <AlertCircle size={iconSize.sm} aria-hidden="true" />
+              {publishError}
+            </p>
+          )}
         </form>
       </div>
     </main>
+  )
+}
+
+function EvidenceRecord({ record }: { record: EvidenceItem }) {
+  const [url, setUrl] = useState<string | null>(null)
+  const [missing, setMissing] = useState(false)
+  const file = record.file
+
+  useEffect(() => {
+    if (!file) return
+    let objectUrl: string | null = null
+    let cancelled = false
+    loadEvidenceFile(record.id).then((blob) => {
+      if (cancelled) return
+      if (!blob) {
+        setMissing(true)
+        return
+      }
+      objectUrl = URL.createObjectURL(blob)
+      setUrl(objectUrl)
+    })
+    return () => {
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [file, record.id])
+
+  if (!file) {
+    return (
+      <li className="record-row no-file">
+        <div className="evidence-thumb" aria-hidden="true">
+          <FileText size={iconSize.md} />
+        </div>
+        <div>
+          <strong>{record.label}</strong>
+          <span>Named by the business. No file attached.</span>
+        </div>
+      </li>
+    )
+  }
+
+  const isImage = file.type.startsWith("image/")
+  return (
+    <li className="record-row has-file">
+      <div className="evidence-thumb" aria-hidden="true">
+        {isImage && url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={url} alt="" />
+        ) : (
+          <FileCheck2 size={iconSize.md} />
+        )}
+      </div>
+      <div>
+        <strong>{record.label}</strong>
+        <span>
+          {file.type === "application/pdf" ? "PDF" : "Image"} ·{" "}
+          {formatBytes(file.size)} ·{" "}
+          <abbr title={`SHA-256 fingerprint: ${file.sha256}`}>
+            ID {file.sha256.slice(0, 12)}
+          </abbr>
+        </span>
+      </div>
+      {url ? (
+        <a
+          className="record-open"
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Open ${record.label} in a new tab`}
+        >
+          Open <ExternalLink size={iconSize.xs} aria-hidden="true" />
+        </a>
+      ) : missing ? (
+        <span className="record-missing">Not stored in this browser</span>
+      ) : null}
+    </li>
   )
 }
 
@@ -1235,9 +1572,13 @@ function CaseDetail({
             <div className="record-heading">
               <ShieldCheck size={iconSize.lg} />
               <div>
-                <strong>Verified owner record</strong>
+                <strong>Owner’s record</strong>
                 <span>Published by {item.businessName}</span>
               </div>
+            </div>
+            <div className="record-verification">
+              <EvidenceBadge evidence={item.evidence} />
+              <span>{evidenceSummary(item.evidence)}</span>
             </div>
             <div className="timeline">
               <span>TIMELINE</span>
@@ -1249,14 +1590,17 @@ function CaseDetail({
             </div>
             <div className="attachments">
               <span>SUPPORTING RECORDS</span>
-              <div>
-                {item.evidence.map((file) => (
-                  <span key={file}>
-                    <FileCheck2 size={iconSize.sm} />
-                    {file}
-                  </span>
-                ))}
-              </div>
+              {item.evidence.length === 0 ? (
+                <p className="attachments-empty">
+                  The business didn’t list any records for this case.
+                </p>
+              ) : (
+                <ul>
+                  {item.evidence.map((record) => (
+                    <EvidenceRecord key={record.id} record={record} />
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         </section>
