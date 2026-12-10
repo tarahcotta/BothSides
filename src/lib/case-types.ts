@@ -1,3 +1,4 @@
+import type { EvidenceSource } from "./evidence-rules"
 export type ReviewPlatform = "Google" | "Yelp" | "Other"
 
 export type BusinessProfile = {
@@ -32,6 +33,8 @@ export type EvidenceItem = {
   file?: EvidenceFile
   /** True when moderators took the file down after a report. */
   removed?: boolean
+  /** Who made the record, as the business states it. Unset on older cases. */
+  source?: EvidenceSource
 }
 
 export type CaseFile = {
@@ -47,6 +50,11 @@ export type CaseFile = {
   rating: number
   review: string
   statement: string
+  /**
+   * True once the business published a statement after using the tone fixes
+   * in "Check my statement". The case page says so.
+   */
+  toneEdited?: boolean
   evidence: EvidenceItem[]
   date: string
   /** ISO publish time, so the page can show the date in the reader's zone. */

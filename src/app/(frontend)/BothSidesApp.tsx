@@ -65,8 +65,12 @@ import {
   EVIDENCE_ACCEPT,
   EVIDENCE_MAX_FILES,
   EVIDENCE_MAX_RECORDS,
+  EVIDENCE_SOURCE_LABELS,
+  EVIDENCE_SOURCES,
   formatBytes,
   evidenceStatusOf,
+  isEvidenceSource,
+  type EvidenceSource,
 } from "@/lib/evidence-rules"
 import {
   checkReply,
@@ -1146,6 +1150,8 @@ type DraftEvidence = {
   label: string
   /** What the file shows, in words: its text alternative on the case page. */
   description?: string
+  /** Who made the record. Required before publishing; older records lack it. */
+  provenance?: EvidenceSource
   /** Set for uploads; name-only records have no status. */
   /** "review": picked but not uploaded until the owner checks it. */
   status?: "review" | "uploading" | "done" | "error"
@@ -1169,6 +1175,7 @@ function draftsFrom(evidence: EvidenceItem[]): DraftEvidence[] {
           key: `published-${item.id}`,
           label: item.label,
           description: item.description,
+          provenance: item.source,
           status: "done",
           localName: item.file.name,
           localSize: item.file.size,
@@ -1178,18 +1185,29 @@ function draftsFrom(evidence: EvidenceItem[]): DraftEvidence[] {
           file: item.file,
           published: true,
         }
-      : { key: `published-${item.id}`, label: item.label, published: true },
+      : {
+          key: `published-${item.id}`,
+          label: item.label,
+          provenance: item.source,
+          published: true,
+        },
   )
 }
 
 /** What the server would store, used to tell whether an edit changes anything. */
 const evidenceKey = (
-  items: { label: string; description?: string; fileId?: string }[],
+  items: {
+    label: string
+    description?: string
+    source?: string
+    fileId?: string
+  }[],
 ) =>
   JSON.stringify(
     items.map((item) => [
       item.label.trim(),
       item.description?.trim() || null,
+      item.source ?? null,
       item.fileId ?? null,
     ]),
   )
@@ -1215,6 +1233,9 @@ function NewCase({
   const [notes, setNotes] = useState(existing?.statement ?? "")
   const [checked, setChecked] = useState(false)
   const [beforeFixes, setBeforeFixes] = useState<string | null>(null)
+  // Whether the tone fixes shaped this statement. Stays true after later
+  // typing; only Undo clears it. Published cases disclose it to readers.
+  const [toneFixed, setToneFixed] = useState(false)
   const [evidence, setEvidence] = useState<DraftEvidence[]>(() =>
     existing ? draftsFrom(existing.evidence) : [],
   )
@@ -1380,6 +1401,7 @@ function NewCase({
   const applyFixes = () => {
     setBeforeFixes(notes)
     setNotes(tidied)
+    setToneFixed(true)
   }
 
   const addEvidence = () => {
@@ -1404,6 +1426,7 @@ function NewCase({
           item.label.trim() ||
           (item.localName ? labelFromFileName(item.localName) : "Record"),
         description: item.file ? item.description?.trim() || undefined : undefined,
+        source: item.provenance,
         fileId: item.file?.id,
       }))
 
@@ -1415,6 +1438,7 @@ function NewCase({
         existing.evidence.map((item) => ({
           label: item.label,
           description: item.description,
+          source: item.source,
           fileId: item.file?.id,
         })),
       )
@@ -1437,6 +1461,7 @@ function NewCase({
       const result = await onPublish({
         slug: existing.slug,
         statement: notes,
+        toneEdited: toneFixed,
         evidence: evidencePayload(),
         editReason,
       })
@@ -1453,6 +1478,7 @@ function NewCase({
       reviewer: String(data.get("reviewer") ?? ""),
       review: String(data.get("review") ?? ""),
       statement: notes,
+      toneEdited: toneFixed,
       evidence: evidencePayload(),
       timeline: `Published ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`,
     })
@@ -1713,6 +1739,7 @@ function NewCase({
                         onClick={() => {
                           setNotes(beforeFixes)
                           setBeforeFixes(null)
+                          setToneFixed(false)
                         }}
                       >
                         <RotateCcw size={iconSize.sm} /> Undo fixes
@@ -1731,9 +1758,9 @@ function NewCase({
                     )}
                     <span>
                       {beforeFixes !== null
-                        ? "Fixed capitals, punctuation, and line breaks. Your words are unchanged."
+                        ? "Fixed capitals, punctuation, and line breaks. Your words are unchanged. Your case page will say the statement was edited for tone."
                         : tidied !== notes && notes.trim()
-                          ? "Tones down capitals and exclamation marks and joins bullet points into sentences. Wording stays yours."
+                          ? "Tones down capitals and exclamation marks and joins bullet points into sentences. Wording stays yours. If you use this, your case page will say the statement was edited for tone."
                           : ""}
                     </span>
                   </div>
@@ -1911,6 +1938,38 @@ function NewCase({
                             }
                           />
                         )}
+                        <label className="evidence-source">
+                          <span>Who made this record?</span>
+                          <select
+                            required
+                            value={item.provenance ?? ""}
+                            aria-describedby={`source-hint-${item.key}`}
+                            onChange={(e) =>
+                              patchEvidence(item.key, {
+                                provenance: isEvidenceSource(e.target.value)
+                                  ? e.target.value
+                                  : undefined,
+                              })
+                            }
+                          >
+                            <option value="" disabled>
+                              Choose one
+                            </option>
+                            {EVIDENCE_SOURCES.map((value) => (
+                              <option key={value} value={value}>
+                                {EVIDENCE_SOURCE_LABELS[value].option}
+                              </option>
+                            ))}
+                          </select>
+                          <span
+                            id={`source-hint-${item.key}`}
+                            className="field-hint"
+                          >
+                            {item.provenance
+                              ? `${EVIDENCE_SOURCE_LABELS[item.provenance].hint}. Readers see “${EVIDENCE_SOURCE_LABELS[item.provenance].badge}”${item.provenance === "owner" ? "" : ", marked as your claim"}.`
+                              : "Readers see this next to the record, marked as your claim."}
+                          </span>
+                        </label>
                       </div>
                       <button
                         type="button"
@@ -2047,6 +2106,22 @@ function NewCase({
   )
 }
 
+/** Who made a record, as the business states it. Never a verification. */
+function SourceChip({ source }: { source?: EvidenceSource }) {
+  if (!source) {
+    return <span className="source-chip source-unknown">Source not stated</span>
+  }
+  const { badge } = EVIDENCE_SOURCE_LABELS[source]
+  return (
+    <span className={`source-chip source-${source}`}>
+      {badge}
+      {source !== "owner" && (
+        <span className="source-claim">, says the business</span>
+      )}
+    </span>
+  )
+}
+
 function EvidenceRecord({ record }: { record: EvidenceItem }) {
   const file = record.file
   if (!file && record.removed) {
@@ -2057,6 +2132,7 @@ function EvidenceRecord({ record }: { record: EvidenceItem }) {
         </div>
         <div>
           <strong>{record.label}</strong>
+          <SourceChip source={record.source} />
           <span>File removed by BothSides after a report.</span>
         </div>
       </li>
@@ -2070,6 +2146,7 @@ function EvidenceRecord({ record }: { record: EvidenceItem }) {
         </div>
         <div>
           <strong>{record.label}</strong>
+          <SourceChip source={record.source} />
           <span>Named by the business. No file attached.</span>
         </div>
       </li>
@@ -2092,6 +2169,7 @@ function EvidenceRecord({ record }: { record: EvidenceItem }) {
       </div>
       <div>
         <strong>{record.label}</strong>
+        <SourceChip source={record.source} />
         {record.description ? (
           <p className="record-description" id={descriptionId}>
             <span className="sr-only">What this {kind.toLowerCase()} shows: </span>
@@ -2617,6 +2695,14 @@ function CaseDetail({
             </div>
             <div className="statement">
               <span>OWNER’S STATEMENT</span>
+              {item.toneEdited && (
+                <p className="tone-note">
+                  <strong>Edited for tone.</strong> The business used
+                  BothSides’ tone fixes, which change only capitals,
+                  punctuation, and line breaks. No words were added,
+                  removed, or reworded.
+                </p>
+              )}
               <p>{item.statement}</p>
             </div>
             <div className="attachments">

@@ -20,6 +20,8 @@ import {
   EVIDENCE_DESCRIPTION_MAX,
   EVIDENCE_MAX_FILES,
   EVIDENCE_MAX_RECORDS,
+  isEvidenceSource,
+  type EvidenceSource,
 } from "@/lib/evidence-rules"
 import { getPayloadClient } from "@/lib/payload"
 import { aiDescriptionsEnabled } from "./describe-actions"
@@ -228,11 +230,19 @@ function ownerSide(input: Record<string, unknown>, errors: FieldErrors) {
   const statement = text(input, "statement", 5000)
   const evidence = (Array.isArray(input.evidence) ? input.evidence : [])
     .flatMap(
-      (item): { label: string; description?: string; file?: string }[] => {
+      (
+        item,
+      ): {
+        label: string
+        description?: string
+        source?: EvidenceSource
+        file?: string
+      }[] => {
         if (!item || typeof item !== "object") return []
-        const { label, description, fileId } = item as {
+        const { label, description, source, fileId } = item as {
           label?: unknown
           description?: unknown
+          source?: unknown
           fileId?: unknown
         }
         const cleanLabel =
@@ -246,7 +256,14 @@ function ownerSide(input: Record<string, unknown>, errors: FieldErrors) {
             ? fileId
             : undefined
         return cleanLabel
-          ? [{ label: cleanLabel, description: cleanDescription || undefined, file }]
+          ? [
+              {
+                label: cleanLabel,
+                description: cleanDescription || undefined,
+                source: isEvidenceSource(source) ? source : undefined,
+                file,
+              },
+            ]
           : []
       },
     )
@@ -256,8 +273,15 @@ function ownerSide(input: Record<string, unknown>, errors: FieldErrors) {
   if (evidence.filter((item) => item.file).length > EVIDENCE_MAX_FILES) {
     errors.evidence = `A case can have up to ${EVIDENCE_MAX_FILES} files.`
   }
+  if (evidence.some((item) => !item.source)) {
+    // Provenance is the reader's first question about any record.
+    errors.evidence = "Say who made each record: your business, the customer, or someone else."
+  }
   requireText(errors, "statement", statement, "Your statement")
-  return { statement, evidence }
+  // The client reports whether the tone fixes were used; the Cases
+  // collection never lets the flag go back to false.
+  const toneEdited = input.toneEdited === true
+  return { statement, evidence, toneEdited }
 }
 
 /**
@@ -271,7 +295,7 @@ export async function updateCaseFile(
 ): Promise<ActionResult<{ caseFile: CaseFile }>> {
   const errors: FieldErrors = {}
   const slug = text(input, "slug", 80)
-  const { statement, evidence } = ownerSide(input, errors)
+  const { statement, evidence, toneEdited } = ownerSide(input, errors)
   const editReason = text(input, "editReason", EDIT_REASON_MAX + 50).replace(
     /\s+/g,
     " ",
@@ -311,7 +335,7 @@ export async function updateCaseFile(
     const updated = await payload.update({
       collection: "cases",
       id: doc.id,
-      data: { statement, evidence },
+      data: { statement, evidence, ...(toneEdited ? { toneEdited } : {}) },
       overrideAccess: false,
       user,
       depth: 1,
@@ -334,7 +358,7 @@ export async function publishCaseFile(
   const review = text(input, "review", 5000)
   const reviewUrl = text(input, "reviewUrl", 500)
   const timeline = text(input, "timeline", 500)
-  const { statement, evidence } = ownerSide(input, errors)
+  const { statement, evidence, toneEdited } = ownerSide(input, errors)
 
   if (!(REVIEW_PLATFORMS as readonly string[]).includes(platform)) {
     errors.platform = "Choose where the review was posted."
@@ -373,6 +397,7 @@ export async function publishCaseFile(
         review,
         reviewUrl: reviewUrl || undefined,
         statement,
+        toneEdited,
         timeline: timeline || undefined,
         // Ownership of each file is checked by the Cases collection.
         evidence,

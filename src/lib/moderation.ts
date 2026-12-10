@@ -43,7 +43,7 @@ export const REPORT_REASONS = [
   {
     value: "false",
     label: "It contains false or misleading claims",
-    hint: "Say which claim is wrong and how you know. BothSides doesn’t decide who’s right in a dispute.",
+    hint: "Say which claim is wrong and how you know, for example a record labeled customer-signed that the customer never signed. BothSides doesn’t decide who’s right in a dispute.",
   },
   {
     value: "other",

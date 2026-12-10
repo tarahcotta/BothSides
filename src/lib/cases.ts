@@ -10,6 +10,7 @@ import type {
   EvidenceItem,
   ReviewPlatform,
 } from "./case-types"
+import { isEvidenceSource } from "./evidence-rules"
 import { maskReviewerName } from "./moderation"
 import { findBySlug, getPayloadClient } from "./payload"
 
@@ -51,6 +52,7 @@ function toEvidenceItems(
         id?: string | null
         label?: string | null
         description?: string | null
+        source?: string | null
         file?: string | EvidenceFileDoc | null
       }[]
     | null
@@ -61,6 +63,7 @@ function toEvidenceItems(
     id: item.id ?? `${prefix}-${index}`,
     label: item.label ?? "Record",
     description: item.description?.trim() || undefined,
+    source: isEvidenceSource(item.source) ? item.source : undefined,
     file: toEvidenceFile(item.file),
     removed: isRemovedFile(item.file) || undefined,
   }))
@@ -87,6 +90,7 @@ export function toCaseFile(doc: Case): CaseFile {
     rating: doc.rating,
     review: doc.review,
     statement: doc.statement,
+    toneEdited: doc.toneEdited || undefined,
     evidence: toEvidenceItems(doc.evidence, String(doc.id)),
     date: dateFormat.format(new Date(doc.createdAt)),
     publishedAt: doc.createdAt,

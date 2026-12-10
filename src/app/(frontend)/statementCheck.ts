@@ -160,8 +160,28 @@ export function checkStatement(
   return issues.sort((a, b) => order[a.severity] - order[b.severity])
 }
 
-// Mechanical clean-up only: no words are added and no claims change.
+/** The words of a text, ignoring case and punctuation. */
+const wordsOf = (text: string) =>
+  (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ")
+
+/**
+ * True when two versions say the same thing word for word, so only
+ * capitals, punctuation, and line breaks differ. Tone fixes must pass this:
+ * they may soften how a statement reads, never what it claims.
+ */
+export function sameWords(a: string, b: string): boolean {
+  return wordsOf(a) === wordsOf(b)
+}
+
+// Tone fixes, mechanical only: capitals, exclamation marks, and bullet
+// points. No word is added, removed, or reworded, so no fact can change. If a
+// rule ever would change a word, the statement comes back untouched.
 export function tidyStatement(text: string): string {
+  const tidied = tidyMarks(text)
+  return sameWords(text, tidied) ? tidied : text
+}
+
+function tidyMarks(text: string): string {
   const sentences = text
     .split(/\n+|\s+•\s+/)
     .map((line) => line.replace(/^\s*[•*-]\s*/, "").trim())

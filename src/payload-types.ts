@@ -165,8 +165,8 @@ export interface Config {
     'business-profiles': BusinessProfile;
     cases: Case;
     'evidence-files': EvidenceFile;
-    'case-reports': CaseReport;
     'reviewer-responses': ReviewerResponse;
+    'case-reports': CaseReport;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -183,8 +183,8 @@ export interface Config {
     'business-profiles': BusinessProfilesSelect<false> | BusinessProfilesSelect<true>;
     cases: CasesSelect<false> | CasesSelect<true>;
     'evidence-files': EvidenceFilesSelect<false> | EvidenceFilesSelect<true>;
-    'case-reports': CaseReportsSelect<false> | CaseReportsSelect<true>;
     'reviewer-responses': ReviewerResponsesSelect<false> | ReviewerResponsesSelect<true>;
+    'case-reports': CaseReportsSelect<false> | CaseReportsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -539,10 +539,15 @@ export interface Case {
   review: string;
   reviewUrl?: string | null;
   statement: string;
+  /**
+   * The business used BothSides' tone fixes (capitals and punctuation only). Shown on the case page.
+   */
+  toneEdited?: boolean | null;
   evidence?:
     | {
         label: string;
         description?: string | null;
+        source?: ('owner' | 'customer' | 'third-party') | null;
         file?: (string | null) | EvidenceFile;
         id?: string | null;
       }[]
@@ -570,6 +575,7 @@ export interface Case {
           | {
               label?: string | null;
               description?: string | null;
+              source?: ('owner' | 'customer' | 'third-party') | null;
               file?: (string | null) | EvidenceFile;
               id?: string | null;
             }[]
@@ -656,56 +662,6 @@ export interface EvidenceFile {
   };
   focalX?: number | null;
   focalY?: number | null;
-}
-/**
- * Reports from readers, reviewers and rights holders. Open reports need a decision: pick one, set the status to Resolved, and save. Hiding a case or taking down files happens as soon as you save.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "case-reports".
- */
-export interface CaseReport {
-  id: string;
-  summary?: string | null;
-  status?: ('open' | 'resolved' | 'dismissed') | null;
-  /**
-   * Applied when you save. Choose Restore to undo an earlier hide or takedown.
-   */
-  decision?: ('none' | 'hide-case' | 'remove-files' | 'hide-case-and-remove-files' | 'restore') | null;
-  case?: (string | null) | Case;
-  reason: 'private-info' | 'reviewer-privacy' | 'not-theirs' | 'harassment' | 'false' | 'other';
-  files?: (string | EvidenceFile)[] | null;
-  details: string;
-  reporterRole: 'reviewer' | 'named' | 'business' | 'rights-holder' | 'reader';
-  /**
-   * Only for replying about this report.
-   */
-  reporterEmail?: string | null;
-  goodFaith: boolean;
-  /**
-   * Internal. Not shown to the reporter or the business.
-   */
-  moderatorNote?: string | null;
-  resolvedAt?: string | null;
-  createdBy?:
-    | ({
-        relationTo: 'admins';
-        value: string | Admin;
-      } | null)
-    | ({
-        relationTo: 'users';
-        value: string | User;
-      } | null);
-  updatedBy?:
-    | ({
-        relationTo: 'admins';
-        value: string | Admin;
-      } | null)
-    | ({
-        relationTo: 'users';
-        value: string | User;
-      } | null);
-  updatedAt: string;
-  createdAt: string;
 }
 /**
  * To check a reply: open its case, follow “View the original review”, and look for the claim code in the review text. Publish only if it’s there.
@@ -865,12 +821,12 @@ export interface PayloadLockedDocument {
         value: string | EvidenceFile;
       } | null)
     | ({
-        relationTo: 'case-reports';
-        value: string | CaseReport;
-      } | null)
-    | ({
         relationTo: 'reviewer-responses';
         value: string | ReviewerResponse;
+      } | null)
+    | ({
+        relationTo: 'case-reports';
+        value: string | CaseReport;
       } | null);
   globalSlug?: string | null;
   user:
@@ -1121,11 +1077,13 @@ export interface CasesSelect<T extends boolean = true> {
   review?: T;
   reviewUrl?: T;
   statement?: T;
+  toneEdited?: T;
   evidence?:
     | T
     | {
         label?: T;
         description?: T;
+        source?: T;
         file?: T;
         id?: T;
       };
@@ -1151,6 +1109,7 @@ export interface CasesSelect<T extends boolean = true> {
           | {
               label?: T;
               description?: T;
+              source?: T;
               file?: T;
               id?: T;
             };
@@ -1201,28 +1160,6 @@ export interface EvidenceFilesSelect<T extends boolean = true> {
       };
   focalX?: T;
   focalY?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "case-reports_select".
- */
-export interface CaseReportsSelect<T extends boolean = true> {
-  summary?: T;
-  status?: T;
-  decision?: T;
-  case?: T;
-  reason?: T;
-  files?: T;
-  details?: T;
-  reporterRole?: T;
-  reporterEmail?: T;
-  goodFaith?: T;
-  moderatorNote?: T;
-  resolvedAt?: T;
-  createdBy?: T;
-  updatedBy?: T;
-  updatedAt?: T;
-  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1355,7 +1292,17 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files' | 'reviewer-responses' | 'case-reports';
+    relatedCollection:
+      | 'admins'
+      | 'users'
+      | 'media'
+      | 'folders'
+      | 'tags'
+      | 'business-profiles'
+      | 'cases'
+      | 'evidence-files'
+      | 'reviewer-responses'
+      | 'case-reports';
     where?:
       | {
           [k: string]: unknown;
@@ -1377,7 +1324,20 @@ export interface CollectionQueryWidget {
  */
 export interface ActivityWidget {
   data?: {
-    excludedCollections?: ('admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files' | 'reviewer-responses' | 'case-reports')[] | null;
+    excludedCollections?:
+      | (
+          | 'admins'
+          | 'users'
+          | 'media'
+          | 'folders'
+          | 'tags'
+          | 'business-profiles'
+          | 'cases'
+          | 'evidence-files'
+          | 'reviewer-responses'
+          | 'case-reports'
+        )[]
+      | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }

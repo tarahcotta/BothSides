@@ -36,6 +36,39 @@ export function evidenceStatusOf(evidence: { file?: unknown }[]) {
   return { level, total, attached }
 }
 
+/**
+ * Where a record came from, as the business states it. BothSides can't
+ * confirm a signature, so the case page always says this is the business's
+ * claim, and owner-written records never get a stronger label than that.
+ */
+export const EVIDENCE_SOURCES = ["owner", "customer", "third-party"] as const
+export type EvidenceSource = (typeof EVIDENCE_SOURCES)[number]
+
+export const EVIDENCE_SOURCE_LABELS: Record<
+  EvidenceSource,
+  { option: string; hint: string; badge: string }
+> = {
+  owner: {
+    option: "Written by us",
+    hint: "Notes, logs, or messages your team wrote",
+    badge: "Owner-written",
+  },
+  customer: {
+    option: "Signed or sent by the customer",
+    hint: "A signed estimate or work order, or the customer's own message",
+    badge: "Customer-signed",
+  },
+  "third-party": {
+    option: "From someone else",
+    hint: "A bank, carrier, inspector, or other outside source",
+    badge: "Third-party",
+  },
+}
+
+export const isEvidenceSource = (value: unknown): value is EvidenceSource =>
+  typeof value === "string" &&
+  (EVIDENCE_SOURCES as readonly string[]).includes(value)
+
 export function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
