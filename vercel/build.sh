@@ -20,4 +20,7 @@ else
   echo "vercel/build.sh: DATABASE_URL or PAYLOAD_SECRET missing, skipping migrations."
 fi
 
+# The OCR model for the upload check (also copied by postinstall).
+node scripts/copy-ocr-model.mjs
+
 pnpm exec next build
