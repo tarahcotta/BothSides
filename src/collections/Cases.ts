@@ -12,7 +12,6 @@ import {
   safeRevalidate,
   validateOptionalUrl,
 } from "../lib/case-utils"
-import { EVIDENCE_MAX_RECORDS } from "../lib/evidence-rules"
 import { EDIT_REASON_MAX } from "../lib/case-types"
 import { maskReviewerName } from "../lib/moderation"
 import {
@@ -242,7 +241,6 @@ export const Cases: CollectionConfig = {
       },
     ],
     beforeChange: [
-      ({ data, operation, originalDoc, req }) => {
       ({ data, originalDoc }) => {
         const reviewer = data.reviewer ?? originalDoc?.reviewer
         const showFull =
@@ -260,7 +258,7 @@ export const Cases: CollectionConfig = {
           ...(data.moderationStatus === "visible" ? { hiddenAt: null } : {}),
         }
       },
-      ({ data, operation, originalDoc }) => {
+      ({ data, operation, originalDoc, req }) => {
         if (operation !== "update" || !originalDoc) return data
         // Payload passes only the submitted fields; fill the rest from the
         // stored document before comparing.
