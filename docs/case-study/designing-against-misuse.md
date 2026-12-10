@@ -6,9 +6,12 @@ My three validation conversations were all with owners who were in the right. Th
 
 | Abuse case | Guardrail | Status |
 | --- | --- | --- |
-| Proof written after the fact | Every record carries a provenance label: Owner-written, Customer-signed or Third-party. The owner must choose one before publishing. Customer-signed and Third-party show as "says the business", and nothing on the page says "Verified" | Built. The label is the owner's claim; readers can open the file to check it, and a mislabeled record can be reported. |
+| Proof written after the fact | Every record carries a provenance label, and the owner must choose one before publishing. Owner-written records say so plainly. Anything stronger reads as the business's claim ("Business says: customer-signed · unconfirmed") until the reviewer, once their identity is checked, confirms or disputes it. Records with no file show "not shown". The case summary counts how many records come from outside the business | Built. Provenance answers *who*, not *when*: a real record written days later still passes. Catching that needs the outcome timestamp in the next row. |
 | Showing the intake form and hiding the missed deadlines | A case can't publish without a completion or outcome timestamp, and gaps in the timeline are shown publicly | Designed, not built. |
 | Retaliatory publishing of customer PII | Every file is checked before upload: an automatic text scan finds likely private details, the owner blacks them out, and unchecked files can't publish. Reviewer names show in short form. Anyone can use **Report this case**, and moderators can hide a case or take files down | Built. The takedown response time is still a placeholder in the draft policy. |
 | Tone polish that hides bad conduct | Tone fixes change only capitals, punctuation and line breaks. A check rejects any fix that would add, remove or change a word. The public page notes "Edited for tone", and later edits can't remove that note | Built. |
 
-**Not yet tested:** none of these guardrails has been tested with a bad-faith owner. Next, I'd run an adversarial walkthrough: give participants an at-fault case and ask them to build the most persuasive file they can.
+**Not yet tested:** none of these guardrails has been tested with a bad-faith owner, and I haven't tested whether readers understand the labels. Next, I'd run two studies:
+
+- **Adversarial walkthrough:** give participants an at-fault case and ask them to build the most persuasive file they can.
+- **Label comprehension test:** show readers a case for five seconds, then ask "Who confirmed this record was signed?" Any answer of "BothSides" or "the customer" for an unconfirmed record means the label is failing.

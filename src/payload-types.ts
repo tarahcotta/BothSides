@@ -167,6 +167,7 @@ export interface Config {
     'evidence-files': EvidenceFile;
     'reviewer-responses': ReviewerResponse;
     'case-reports': CaseReport;
+    'record-checks': RecordCheck;
     'email-login-codes': EmailLoginCode;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -186,6 +187,7 @@ export interface Config {
     'evidence-files': EvidenceFilesSelect<false> | EvidenceFilesSelect<true>;
     'reviewer-responses': ReviewerResponsesSelect<false> | ReviewerResponsesSelect<true>;
     'case-reports': CaseReportsSelect<false> | CaseReportsSelect<true>;
+    'record-checks': RecordChecksSelect<false> | RecordChecksSelect<true>;
     'email-login-codes': EmailLoginCodesSelect<false> | EmailLoginCodesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -767,6 +769,40 @@ export interface CaseReport {
   createdAt: string;
 }
 /**
+ * Reviewers' answers to whether they signed a record the business labeled customer-signed. Shown on the case page.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "record-checks".
+ */
+export interface RecordCheck {
+  id: string;
+  case: string | Case;
+  file: string | EvidenceFile;
+  answer: 'confirmed' | 'disputed';
+  reviewerResponse?: (string | null) | ReviewerResponse;
+  checkedAt: string;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "email-login-codes".
  */
@@ -861,6 +897,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'case-reports';
         value: string | CaseReport;
+      } | null)
+    | ({
+        relationTo: 'record-checks';
+        value: string | RecordCheck;
       } | null)
     | ({
         relationTo: 'email-login-codes';
@@ -1249,6 +1289,21 @@ export interface CaseReportsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "record-checks_select".
+ */
+export interface RecordChecksSelect<T extends boolean = true> {
+  case?: T;
+  file?: T;
+  answer?: T;
+  reviewerResponse?: T;
+  checkedAt?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "email-login-codes_select".
  */
 export interface EmailLoginCodesSelect<T extends boolean = true> {
@@ -1355,7 +1410,8 @@ export interface CollectionQueryWidget {
       | 'cases'
       | 'evidence-files'
       | 'reviewer-responses'
-      | 'case-reports';
+      | 'case-reports'
+      | 'record-checks';
     where?:
       | {
           [k: string]: unknown;
@@ -1389,6 +1445,7 @@ export interface ActivityWidget {
           | 'evidence-files'
           | 'reviewer-responses'
           | 'case-reports'
+          | 'record-checks'
         )[]
       | null;
   };

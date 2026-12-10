@@ -6,8 +6,14 @@ import { APIError, Forbidden, ValidationError, getPayload } from "payload"
 import type {
   ActionResult,
   OwnReviewerReply,
+  RecordToCheck,
   ReviewerState,
 } from "@/lib/case-types"
+import { loadRecordChecks, toCaseFile } from "@/lib/cases"
+import {
+  RECORD_CHECK_ANSWERS,
+  type RecordCheckAnswer,
+} from "@/lib/evidence-rules"
 import {
   REVIEWER_RESPONSE_MAX,
   REVIEWER_RESPONSE_MIN,
@@ -230,6 +236,113 @@ export async function withdrawReviewerReply(
       user,
       overrideAccess: false,
     })
+    return { ok: true }
+  } catch (error) {
+    return toFailure(error)
+  }
+}
+
+/**
+ * The verified reviewer of a case: signed in, and their reply was published
+ * after an admin found its claim code in the original review.
+ */
+async function verifiedReviewer(slug: string) {
+  const { payload, user } = await currentUser()
+  if (!user) return { payload, user: null, caseDoc: null, reply: null }
+  const caseDoc = await findCase(payload, slug)
+  if (!caseDoc) return { payload, user, caseDoc: null, reply: null }
+  const own = await findOwnReply(payload, user, String(caseDoc.id))
+  return {
+    payload,
+    user,
+    caseDoc,
+    reply: own?.status === "published" ? own : null,
+  }
+}
+
+/** Records the business labeled customer-signed, with a file to look at. */
+export async function getRecordsToCheck(
+  slug: string,
+): Promise<ActionResult<{ records: RecordToCheck[] }>> {
+  const { user, caseDoc, reply } = await verifiedReviewer(slug)
+  if (!user) return SIGN_IN_REQUIRED
+  if (!caseDoc || !reply) return { ok: true, records: [] }
+  const checks = await loadRecordChecks(String(caseDoc.id))
+  const records = toCaseFile(caseDoc).evidence.flatMap((record) =>
+    record.source === "customer" && record.file
+      ? [
+          {
+            fileId: record.file.id,
+            label: record.label,
+            url: record.file.url,
+            kind: record.file.type === "application/pdf" ? ("PDF" as const) : ("Image" as const),
+            answer: checks.get(record.file.id),
+          },
+        ]
+      : [],
+  )
+  return { ok: true, records }
+}
+
+/** The verified reviewer says whether they signed a record. */
+export async function checkRecord(
+  slug: string,
+  fileId: string,
+  answer: string,
+): Promise<ActionResult<object>> {
+  if (!(RECORD_CHECK_ANSWERS as readonly string[]).includes(answer)) {
+    return { ok: false, error: "Choose yes or no." }
+  }
+  const { payload, user, caseDoc, reply } = await verifiedReviewer(slug)
+  if (!user) return SIGN_IN_REQUIRED
+  if (!caseDoc || !reply) {
+    return {
+      ok: false,
+      error: "Only the reviewer, once BothSides has checked their reply, can answer this.",
+    }
+  }
+  const record = toCaseFile(caseDoc).evidence.find(
+    (item) => item.source === "customer" && item.file?.id === fileId,
+  )
+  if (!record) {
+    return { ok: false, error: "That record isn’t on this case any more." }
+  }
+  try {
+    // Record checks are admin-only over the API; this action is the one
+    // path for reviewers, after the checks above.
+    const existing = await payload.find({
+      collection: "record-checks",
+      where: {
+        and: [
+          { case: { equals: caseDoc.id } },
+          { file: { equals: fileId } },
+        ],
+      },
+      depth: 0,
+      limit: 1,
+      overrideAccess: true,
+    })
+    const data = {
+      case: caseDoc.id,
+      file: fileId,
+      answer: answer as RecordCheckAnswer,
+      reviewerResponse: reply.id,
+      checkedAt: new Date().toISOString(),
+    }
+    if (existing.docs[0]) {
+      await payload.update({
+        collection: "record-checks",
+        id: existing.docs[0].id,
+        data,
+        overrideAccess: true,
+      })
+    } else {
+      await payload.create({
+        collection: "record-checks",
+        data,
+        overrideAccess: true,
+      })
+    }
     return { ok: true }
   } catch (error) {
     return toFailure(error)

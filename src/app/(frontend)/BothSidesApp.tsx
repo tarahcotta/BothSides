@@ -1976,8 +1976,10 @@ function NewCase({
                             className="field-hint"
                           >
                             {item.provenance
-                              ? `${EVIDENCE_SOURCE_LABELS[item.provenance].hint}. Readers see “${EVIDENCE_SOURCE_LABELS[item.provenance].badge}”${item.provenance === "owner" ? "" : ", marked as your claim"}.`
-                              : "Readers see this next to the record, marked as your claim."}
+                              ? item.provenance === "owner"
+                                ? `${EVIDENCE_SOURCE_LABELS.owner.hint}. Readers see “Owner-written”.`
+                                : `${EVIDENCE_SOURCE_LABELS[item.provenance].hint}. Readers see “Business says: ${item.provenance === "customer" ? "customer-signed" : "third-party"}”, marked ${item.status ? "unconfirmed" : "not shown"}${item.provenance === "customer" && item.status ? " until the reviewer confirms it" : ""}.`
+                              : "Readers see this next to the record."}
                           </span>
                         </label>
                       </div>
@@ -2116,20 +2118,57 @@ function NewCase({
   )
 }
 
-/** Who made a record, as the business states it. Never a verification. */
-function SourceChip({ source }: { source?: EvidenceSource }) {
-  if (!source) {
-    return <span className="source-chip source-unknown">Source not stated</span>
+/**
+ * Who made a record. Owner-written is a plain fact about the business's own
+ * work. Anything stronger is the business's claim, so the claim leads and
+ * the status follows: unconfirmed until the verified reviewer answers, and
+ * "not shown" when there's no file for anyone to check.
+ */
+function provenanceOf(record: Pick<EvidenceItem, "source" | "file" | "check">) {
+  const { source, file, check } = record
+  if (!source) return { tone: "unknown", claim: "Source not stated", status: "" }
+  if (source === "owner") return { tone: "owner", claim: "Owner-written", status: "" }
+  const kind = source === "customer" ? "customer-signed" : "third-party"
+  if (!file) return { tone: "unchecked", claim: `Business says: ${kind}`, status: "not shown" }
+  if (source === "customer" && check === "confirmed") {
+    return { tone: "confirmed", claim: "Customer-signed", status: "confirmed by the reviewer" }
   }
-  const { badge } = EVIDENCE_SOURCE_LABELS[source]
+  if (source === "customer" && check === "disputed") {
+    return {
+      tone: "disputed",
+      claim: `Business says: ${kind}`,
+      status: "the reviewer says they didn’t sign it",
+    }
+  }
+  return { tone: "unchecked", claim: `Business says: ${kind}`, status: "unconfirmed" }
+}
+
+function SourceChip({ record }: { record: EvidenceItem }) {
+  const { tone, claim, status } = provenanceOf(record)
   return (
-    <span className={`source-chip source-${source}`}>
-      {badge}
-      {source !== "owner" && (
-        <span className="source-claim">, says the business</span>
-      )}
+    <span className={`source-chip source-${tone}`}>
+      {claim}
+      {status && <span className="source-status"> · {status}</span>}
     </span>
   )
+}
+
+/** Case-level roll-up, so the evidence mix is visible before the list. */
+function provenanceSummary(evidence: EvidenceItem[]) {
+  if (!evidence.length) return ""
+  const outside = evidence.filter(
+    (record) => record.source === "customer" || record.source === "third-party",
+  ).length
+  const confirmed = evidence.filter((record) => record.check === "confirmed").length
+  const disputed = evidence.filter((record) => record.check === "disputed").length
+  const parts = [
+    outside === 0
+      ? "None of the records is from the customer or a third party"
+      : `The business says ${outside} of ${evidence.length} ${evidence.length === 1 ? "record is" : "records are"} from the customer or a third party`,
+  ]
+  if (confirmed) parts.push(`${confirmed} confirmed by the reviewer`)
+  if (disputed) parts.push(`${disputed} disputed by the reviewer`)
+  return `${parts.join(". ")}.`
 }
 
 function EvidenceRecord({ record }: { record: EvidenceItem }) {
@@ -2142,7 +2181,7 @@ function EvidenceRecord({ record }: { record: EvidenceItem }) {
         </div>
         <div>
           <strong>{record.label}</strong>
-          <SourceChip source={record.source} />
+          <SourceChip record={record} />
           <span>File removed by BothSides after a report.</span>
         </div>
       </li>
@@ -2156,7 +2195,7 @@ function EvidenceRecord({ record }: { record: EvidenceItem }) {
         </div>
         <div>
           <strong>{record.label}</strong>
-          <SourceChip source={record.source} />
+          <SourceChip record={record} />
           <span>Named by the business. No file attached.</span>
         </div>
       </li>
@@ -2179,7 +2218,7 @@ function EvidenceRecord({ record }: { record: EvidenceItem }) {
       </div>
       <div>
         <strong>{record.label}</strong>
-        <SourceChip source={record.source} />
+        <SourceChip record={record} />
         {record.description ? (
           <p className="record-description" id={descriptionId}>
             <span className="sr-only">What this {kind.toLowerCase()} shows: </span>
@@ -2694,6 +2733,11 @@ function CaseDetail({
             <div className="record-verification">
               <EvidenceBadge evidence={item.evidence} />
               <span>{evidenceSummary(item.evidence)}</span>
+              {provenanceSummary(item.evidence) && (
+                <span className="provenance-summary">
+                  {provenanceSummary(item.evidence)}
+                </span>
+              )}
               <p>
                 BothSides hasn’t checked these records. This label only
                 describes what the business shared.
