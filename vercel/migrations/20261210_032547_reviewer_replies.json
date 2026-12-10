@@ -4624,6 +4624,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "reason": {
+          "name": "reason",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "platform": {
           "name": "platform",
           "type": "enum_cases_revisions_platform",
@@ -4763,6 +4769,19 @@
           "primaryKey": false,
           "notNull": true
         },
+        "reviewer_display": {
+          "name": "reviewer_display",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "show_full_reviewer_name": {
+          "name": "show_full_reviewer_name",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
         "review": {
           "name": "review",
           "type": "varchar",
@@ -4784,6 +4803,26 @@
         "timeline": {
           "name": "timeline",
           "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "moderation_status": {
+          "name": "moderation_status",
+          "type": "enum_cases_moderation_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'visible'"
+        },
+        "moderation_note": {
+          "name": "moderation_note",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hidden_at": {
+          "name": "hidden_at",
+          "type": "timestamp(3) with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -4829,6 +4868,21 @@
           "columns": [
             {
               "expression": "business_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cases_moderation_status_idx": {
+          "name": "cases_moderation_status_idx",
+          "columns": [
+            {
+              "expression": "moderation_status",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -5343,6 +5397,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "reason": {
+          "name": "reason",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "platform": {
           "name": "platform",
           "type": "enum__cases_v_version_revisions_platform",
@@ -5494,6 +5554,19 @@
           "primaryKey": false,
           "notNull": true
         },
+        "version_reviewer_display": {
+          "name": "version_reviewer_display",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_show_full_reviewer_name": {
+          "name": "version_show_full_reviewer_name",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
         "version_review": {
           "name": "version_review",
           "type": "varchar",
@@ -5515,6 +5588,26 @@
         "version_timeline": {
           "name": "version_timeline",
           "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_moderation_status": {
+          "name": "version_moderation_status",
+          "type": "enum__cases_v_version_moderation_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'visible'"
+        },
+        "version_moderation_note": {
+          "name": "version_moderation_note",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_hidden_at": {
+          "name": "version_hidden_at",
+          "type": "timestamp(3) with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -5587,6 +5680,21 @@
           "columns": [
             {
               "expression": "version_business_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_cases_v_version_version_moderation_status_idx": {
+          "name": "_cases_v_version_version_moderation_status_idx",
+          "columns": [
+            {
+              "expression": "version_moderation_status",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -5887,6 +5995,19 @@
           "notNull": false,
           "default": false
         },
+        "taken_down": {
+          "name": "taken_down",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "takedown_note": {
+          "name": "takedown_note",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "prefix": {
           "name": "prefix",
           "type": "varchar",
@@ -6071,6 +6192,21 @@
           "columns": [
             {
               "expression": "attached",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "evidence_files_taken_down_idx": {
+          "name": "evidence_files_taken_down_idx",
+          "columns": [
+            {
+              "expression": "taken_down",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -6364,6 +6500,19 @@
           "notNull": false,
           "default": false
         },
+        "version_taken_down": {
+          "name": "version_taken_down",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "version_takedown_note": {
+          "name": "version_takedown_note",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "version_prefix": {
           "name": "version_prefix",
           "type": "varchar",
@@ -6575,6 +6724,21 @@
           "columns": [
             {
               "expression": "version_attached",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_evidence_files_v_version_version_taken_down_idx": {
+          "name": "_evidence_files_v_version_version_taken_down_idx",
+          "columns": [
+            {
+              "expression": "version_taken_down",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -7880,6 +8044,844 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.case_reports": {
+      "name": "case_reports",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "summary": {
+          "name": "summary",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "enum_case_reports_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'open'"
+        },
+        "decision": {
+          "name": "decision",
+          "type": "enum_case_reports_decision",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'none'"
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "enum_case_reports_reason",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "details": {
+          "name": "details",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reporter_role": {
+          "name": "reporter_role",
+          "type": "enum_case_reports_reporter_role",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reporter_email": {
+          "name": "reporter_email",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "good_faith": {
+          "name": "good_faith",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "moderator_note": {
+          "name": "moderator_note",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "case_reports_status_idx": {
+          "name": "case_reports_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "case_reports_case_idx": {
+          "name": "case_reports_case_idx",
+          "columns": [
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "case_reports_updated_at_idx": {
+          "name": "case_reports_updated_at_idx",
+          "columns": [
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "case_reports_created_at_idx": {
+          "name": "case_reports_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "case_reports_case_id_cases_id_fk": {
+          "name": "case_reports_case_id_cases_id_fk",
+          "tableFrom": "case_reports",
+          "tableTo": "cases",
+          "columnsFrom": [
+            "case_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.case_reports_rels": {
+      "name": "case_reports_rels",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "order": {
+          "name": "order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "path": {
+          "name": "path",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence_files_id": {
+          "name": "evidence_files_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "admins_id": {
+          "name": "admins_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "users_id": {
+          "name": "users_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "case_reports_rels_order_idx": {
+          "name": "case_reports_rels_order_idx",
+          "columns": [
+            {
+              "expression": "order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "case_reports_rels_parent_idx": {
+          "name": "case_reports_rels_parent_idx",
+          "columns": [
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "case_reports_rels_path_idx": {
+          "name": "case_reports_rels_path_idx",
+          "columns": [
+            {
+              "expression": "path",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "case_reports_rels_evidence_files_id_idx": {
+          "name": "case_reports_rels_evidence_files_id_idx",
+          "columns": [
+            {
+              "expression": "evidence_files_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "case_reports_rels_admins_id_idx": {
+          "name": "case_reports_rels_admins_id_idx",
+          "columns": [
+            {
+              "expression": "admins_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "case_reports_rels_users_id_idx": {
+          "name": "case_reports_rels_users_id_idx",
+          "columns": [
+            {
+              "expression": "users_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "case_reports_rels_parent_fk": {
+          "name": "case_reports_rels_parent_fk",
+          "tableFrom": "case_reports_rels",
+          "tableTo": "case_reports",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "case_reports_rels_evidence_files_fk": {
+          "name": "case_reports_rels_evidence_files_fk",
+          "tableFrom": "case_reports_rels",
+          "tableTo": "evidence_files",
+          "columnsFrom": [
+            "evidence_files_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "case_reports_rels_admins_fk": {
+          "name": "case_reports_rels_admins_fk",
+          "tableFrom": "case_reports_rels",
+          "tableTo": "admins",
+          "columnsFrom": [
+            "admins_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "case_reports_rels_users_fk": {
+          "name": "case_reports_rels_users_fk",
+          "tableFrom": "case_reports_rels",
+          "tableTo": "users",
+          "columnsFrom": [
+            "users_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public._case_reports_v": {
+      "name": "_case_reports_v",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_summary": {
+          "name": "version_summary",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_status": {
+          "name": "version_status",
+          "type": "enum__case_reports_v_version_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'open'"
+        },
+        "version_decision": {
+          "name": "version_decision",
+          "type": "enum__case_reports_v_version_decision",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'none'"
+        },
+        "version_case_id": {
+          "name": "version_case_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_reason": {
+          "name": "version_reason",
+          "type": "enum__case_reports_v_version_reason",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_details": {
+          "name": "version_details",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_reporter_role": {
+          "name": "version_reporter_role",
+          "type": "enum__case_reports_v_version_reporter_role",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_reporter_email": {
+          "name": "version_reporter_email",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_good_faith": {
+          "name": "version_good_faith",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "version_moderator_note": {
+          "name": "version_moderator_note",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_resolved_at": {
+          "name": "version_resolved_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_updated_at": {
+          "name": "version_updated_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_created_at": {
+          "name": "version_created_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "_case_reports_v_parent_idx": {
+          "name": "_case_reports_v_parent_idx",
+          "columns": [
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_case_reports_v_version_version_status_idx": {
+          "name": "_case_reports_v_version_version_status_idx",
+          "columns": [
+            {
+              "expression": "version_status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_case_reports_v_version_version_case_idx": {
+          "name": "_case_reports_v_version_version_case_idx",
+          "columns": [
+            {
+              "expression": "version_case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_case_reports_v_version_version_updated_at_idx": {
+          "name": "_case_reports_v_version_version_updated_at_idx",
+          "columns": [
+            {
+              "expression": "version_updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_case_reports_v_version_version_created_at_idx": {
+          "name": "_case_reports_v_version_version_created_at_idx",
+          "columns": [
+            {
+              "expression": "version_created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_case_reports_v_created_at_idx": {
+          "name": "_case_reports_v_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_case_reports_v_updated_at_idx": {
+          "name": "_case_reports_v_updated_at_idx",
+          "columns": [
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "_case_reports_v_parent_id_case_reports_id_fk": {
+          "name": "_case_reports_v_parent_id_case_reports_id_fk",
+          "tableFrom": "_case_reports_v",
+          "tableTo": "case_reports",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "_case_reports_v_version_case_id_cases_id_fk": {
+          "name": "_case_reports_v_version_case_id_cases_id_fk",
+          "tableFrom": "_case_reports_v",
+          "tableTo": "cases",
+          "columnsFrom": [
+            "version_case_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public._case_reports_v_rels": {
+      "name": "_case_reports_v_rels",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "order": {
+          "name": "order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "path": {
+          "name": "path",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence_files_id": {
+          "name": "evidence_files_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "admins_id": {
+          "name": "admins_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "users_id": {
+          "name": "users_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "_case_reports_v_rels_order_idx": {
+          "name": "_case_reports_v_rels_order_idx",
+          "columns": [
+            {
+              "expression": "order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_case_reports_v_rels_parent_idx": {
+          "name": "_case_reports_v_rels_parent_idx",
+          "columns": [
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_case_reports_v_rels_path_idx": {
+          "name": "_case_reports_v_rels_path_idx",
+          "columns": [
+            {
+              "expression": "path",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_case_reports_v_rels_evidence_files_id_idx": {
+          "name": "_case_reports_v_rels_evidence_files_id_idx",
+          "columns": [
+            {
+              "expression": "evidence_files_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_case_reports_v_rels_admins_id_idx": {
+          "name": "_case_reports_v_rels_admins_id_idx",
+          "columns": [
+            {
+              "expression": "admins_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_case_reports_v_rels_users_id_idx": {
+          "name": "_case_reports_v_rels_users_id_idx",
+          "columns": [
+            {
+              "expression": "users_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "_case_reports_v_rels_parent_fk": {
+          "name": "_case_reports_v_rels_parent_fk",
+          "tableFrom": "_case_reports_v_rels",
+          "tableTo": "_case_reports_v",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "_case_reports_v_rels_evidence_files_fk": {
+          "name": "_case_reports_v_rels_evidence_files_fk",
+          "tableFrom": "_case_reports_v_rels",
+          "tableTo": "evidence_files",
+          "columnsFrom": [
+            "evidence_files_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "_case_reports_v_rels_admins_fk": {
+          "name": "_case_reports_v_rels_admins_fk",
+          "tableFrom": "_case_reports_v_rels",
+          "tableTo": "admins",
+          "columnsFrom": [
+            "admins_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "_case_reports_v_rels_users_fk": {
+          "name": "_case_reports_v_rels_users_fk",
+          "tableFrom": "_case_reports_v_rels",
+          "tableTo": "users",
+          "columnsFrom": [
+            "users_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.payload_kv": {
       "name": "payload_kv",
       "schema": "",
@@ -8095,6 +9097,12 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "case_reports_id": {
+          "name": "case_reports_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -8277,6 +9285,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "payload_locked_documents_rels_case_reports_id_idx": {
+          "name": "payload_locked_documents_rels_case_reports_id_idx",
+          "columns": [
+            {
+              "expression": "case_reports_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -8403,6 +9426,19 @@
           "tableTo": "reviewer_responses",
           "columnsFrom": [
             "reviewer_responses_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payload_locked_documents_rels_case_reports_fk": {
+          "name": "payload_locked_documents_rels_case_reports_fk",
+          "tableFrom": "payload_locked_documents_rels",
+          "tableTo": "case_reports",
+          "columnsFrom": [
+            "case_reports_id"
           ],
           "columnsTo": [
             "id"
@@ -9061,6 +10097,14 @@
         "Other"
       ]
     },
+    "public.enum_cases_moderation_status": {
+      "name": "enum_cases_moderation_status",
+      "schema": "public",
+      "values": [
+        "visible",
+        "hidden"
+      ]
+    },
     "public.enum__cases_v_version_revisions_platform": {
       "name": "enum__cases_v_version_revisions_platform",
       "schema": "public",
@@ -9079,6 +10123,14 @@
         "Other"
       ]
     },
+    "public.enum__cases_v_version_moderation_status": {
+      "name": "enum__cases_v_version_moderation_status",
+      "schema": "public",
+      "values": [
+        "visible",
+        "hidden"
+      ]
+    },
     "public.enum_reviewer_responses_status": {
       "name": "enum_reviewer_responses_status",
       "schema": "public",
@@ -9095,6 +10147,92 @@
         "pending",
         "published",
         "declined"
+      ]
+    },
+    "public.enum_case_reports_status": {
+      "name": "enum_case_reports_status",
+      "schema": "public",
+      "values": [
+        "open",
+        "resolved",
+        "dismissed"
+      ]
+    },
+    "public.enum_case_reports_decision": {
+      "name": "enum_case_reports_decision",
+      "schema": "public",
+      "values": [
+        "none",
+        "hide-case",
+        "remove-files",
+        "hide-case-and-remove-files",
+        "restore"
+      ]
+    },
+    "public.enum_case_reports_reason": {
+      "name": "enum_case_reports_reason",
+      "schema": "public",
+      "values": [
+        "private-info",
+        "reviewer-privacy",
+        "not-theirs",
+        "harassment",
+        "false",
+        "other"
+      ]
+    },
+    "public.enum_case_reports_reporter_role": {
+      "name": "enum_case_reports_reporter_role",
+      "schema": "public",
+      "values": [
+        "reviewer",
+        "named",
+        "business",
+        "rights-holder",
+        "reader"
+      ]
+    },
+    "public.enum__case_reports_v_version_status": {
+      "name": "enum__case_reports_v_version_status",
+      "schema": "public",
+      "values": [
+        "open",
+        "resolved",
+        "dismissed"
+      ]
+    },
+    "public.enum__case_reports_v_version_decision": {
+      "name": "enum__case_reports_v_version_decision",
+      "schema": "public",
+      "values": [
+        "none",
+        "hide-case",
+        "remove-files",
+        "hide-case-and-remove-files",
+        "restore"
+      ]
+    },
+    "public.enum__case_reports_v_version_reason": {
+      "name": "enum__case_reports_v_version_reason",
+      "schema": "public",
+      "values": [
+        "private-info",
+        "reviewer-privacy",
+        "not-theirs",
+        "harassment",
+        "false",
+        "other"
+      ]
+    },
+    "public.enum__case_reports_v_version_reporter_role": {
+      "name": "enum__case_reports_v_version_reporter_role",
+      "schema": "public",
+      "values": [
+        "reviewer",
+        "named",
+        "business",
+        "rights-holder",
+        "reader"
       ]
     },
     "public.enum_payload_llm_instructions_entity_type": {
@@ -9116,6 +10254,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "7457df3b-629b-420c-b497-3bacf5f7e147",
+  "id": "b16e577e-1277-43ea-8dab-5b88dd020bed",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

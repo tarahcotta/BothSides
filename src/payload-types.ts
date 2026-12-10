@@ -687,6 +687,28 @@ export interface ReviewerResponse {
         id?: string | null;
       }[]
     | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Reports from readers, reviewers and rights holders. Open reports need a decision: pick one, set the status to Resolved, and save. Hiding a case or taking down files happens as soon as you save.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1147,6 +1169,13 @@ export interface ReviewerResponsesSelect<T extends boolean = true> {
         response?: T;
         id?: T;
       };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "case-reports_select".
  */
 export interface CaseReportsSelect<T extends boolean = true> {
@@ -1250,17 +1279,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files' | 'case-reports';
-    relatedCollection:
-      | 'admins'
-      | 'users'
-      | 'media'
-      | 'folders'
-      | 'tags'
-      | 'business-profiles'
-      | 'cases'
-      | 'evidence-files'
-      | 'reviewer-responses';
+    relatedCollection: 'admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files' | 'reviewer-responses' | 'case-reports';
     where?:
       | {
           [k: string]: unknown;
@@ -1282,20 +1301,7 @@ export interface CollectionQueryWidget {
  */
 export interface ActivityWidget {
   data?: {
-    excludedCollections?: ('admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files' | 'case-reports')[] | null;
-    excludedCollections?:
-      | (
-          | 'admins'
-          | 'users'
-          | 'media'
-          | 'folders'
-          | 'tags'
-          | 'business-profiles'
-          | 'cases'
-          | 'evidence-files'
-          | 'reviewer-responses'
-        )[]
-      | null;
+    excludedCollections?: ('admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files' | 'reviewer-responses' | 'case-reports')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
