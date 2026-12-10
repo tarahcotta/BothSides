@@ -24,7 +24,8 @@ const NO_PASSWORD_OPERATIONS = new Set([
  */
 export const Users: CollectionConfig = {
   slug: "users",
-  labels: { singular: "Business owner", plural: "Business owners" },
+  // Business owners, and reviewers who reply to a case (no business profile).
+  labels: { singular: "App user", plural: "App users" },
   admin: {
     useAsTitle: "email",
     defaultColumns: ["name", "email", "createdAt"],
