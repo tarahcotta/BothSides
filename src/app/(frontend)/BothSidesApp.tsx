@@ -66,6 +66,11 @@ import {
   evidenceStatusOf,
 } from "@/lib/evidence-rules"
 import {
+  checkReply,
+  platformReplyRules,
+  suggestedReply,
+} from "@/lib/review-reply"
+import {
   UploadError,
   checkEvidenceType,
   deleteEvidence,
@@ -1895,6 +1900,181 @@ function EvidenceRecord({ record }: { record: EvidenceItem }) {
   )
 }
 
+async function copyText(value: string) {
+  try {
+    await navigator.clipboard.writeText(value)
+  } catch {
+    const input = document.createElement("textarea")
+    input.value = value
+    document.body.appendChild(input)
+    input.select()
+    document.execCommand("copy")
+    input.remove()
+  }
+}
+
+/**
+ * Owner-only panel: the public link and a ready-to-paste reply for the review
+ * platform. Shown at the top of the case right after publishing, and whenever
+ * the owner comes back to one of their own cases.
+ */
+function OwnerShareCard({
+  item,
+  justPublished,
+}: {
+  item: CaseFile
+  justPublished: boolean
+}) {
+  const [copied, setCopied] = useState("")
+  const [origin, setOrigin] = useState("")
+  const [reply, setReply] = useState("")
+  const [edited, setEdited] = useState(false)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const link = origin ? `${origin}${caseHref(item)}` : ""
+  const suggested = link ? suggestedReply(item, link) : ""
+  const rules = platformReplyRules[item.platform]
+  const platformName = item.platform === "Other" ? "the review site" : item.platform
+
+  useEffect(() => setOrigin(window.location.origin), [])
+  useEffect(() => {
+    if (!edited) setReply(suggested)
+  }, [suggested, edited])
+  useEffect(() => {
+    // Move focus to the success message so screen readers announce it.
+    if (justPublished) headingRef.current?.focus()
+  }, [justPublished])
+
+  const issues = link ? checkReply(reply, link, item.platform) : []
+  const copy = async (value: string, label: string) => {
+    await copyText(value)
+    setCopied(label)
+    window.setTimeout(() => setCopied(""), 1800)
+  }
+
+  return (
+    <section
+      className={`owner-share ${justPublished ? "is-new" : ""}`}
+      aria-labelledby="owner-share-title"
+    >
+      <div className="owner-share-heading">
+        <div className="share-icon">
+          {justPublished ? <Check /> : <Link2 />}
+        </div>
+        <div>
+          <span className="owner-only">Only you see this</span>
+          <h2 id="owner-share-title" ref={headingRef} tabIndex={-1}>
+            {justPublished ? "Your case is live" : "Share your side"}
+          </h2>
+          <p>
+            Reply to the review on {platformName} with this link so readers can
+            see both sides.
+          </p>
+        </div>
+      </div>
+
+      <div className="share-field">
+        <label htmlFor="case-link">Public link</label>
+        <div className="share-link-row">
+          <input
+            id="case-link"
+            readOnly
+            value={link}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+          <Button
+            variant="secondary"
+            onClick={() => copy(link, "link")}
+            disabled={!link}
+          >
+            <StateIcon
+              active={copied === "link"}
+              idle={<Clipboard size={iconSize.sm} />}
+              activeIcon={<Check size={iconSize.sm} />}
+            />
+            {copied === "link" ? "Copied" : "Copy link"}
+          </Button>
+        </div>
+      </div>
+
+      <div className="share-field">
+        <div className="share-label-row">
+          <label htmlFor="case-reply">Reply for {platformName}</label>
+          {edited && (
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => setEdited(false)}
+            >
+              <RotateCcw size={iconSize.xs} aria-hidden="true" /> Use suggested
+            </button>
+          )}
+        </div>
+        <textarea
+          id="case-reply"
+          rows={7}
+          value={reply}
+          onChange={(event) => {
+            setEdited(true)
+            setReply(event.target.value)
+          }}
+          aria-describedby="case-reply-help"
+        />
+        <div id="case-reply-help" className="share-help">
+          <span>
+            Calm, thanks the reviewer, doesn’t name them or argue. Edit it to
+            sound like you.
+          </span>
+          <span
+            className={reply.length > rules.limit ? "over" : ""}
+          >
+            {reply.length.toLocaleString("en-US")} /{" "}
+            {rules.limit.toLocaleString("en-US")}
+          </span>
+        </div>
+        {issues.length > 0 && (
+          <ul className="share-issues" role="status">
+            {issues.map((issue) => (
+              <li key={issue.id}>
+                <AlertCircle size={iconSize.xs} aria-hidden="true" />
+                {issue.message}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="share-actions">
+        <Button
+          onClick={() => copy(reply, "reply")}
+          disabled={!link || !reply.trim()}
+        >
+          <StateIcon
+            active={copied === "reply"}
+            idle={<Clipboard size={iconSize.sm} />}
+            activeIcon={<Check size={iconSize.sm} />}
+          />
+          {copied === "reply" ? "Reply copied" : "Copy reply"}
+        </Button>
+        {item.reviewUrl && (
+          <a
+            className="btn btn-secondary"
+            href={item.reviewUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open the review on {platformName}{" "}
+            <ExternalLink size={iconSize.sm} aria-hidden="true" />
+          </a>
+        )}
+      </div>
+      <p className="share-where">{rules.where}</p>
+      <span className="sr-only" aria-live="polite">
+        {copied === "link" ? "Link copied" : copied === "reply" ? "Reply copied" : ""}
+      </span>
+    </section>
+  )
+}
+
 type VersionField = "review" | "statement" | "records"
 
 /** Which parts a reader would see differ between two versions. */
@@ -2003,41 +2183,27 @@ function CaseHistory({ item }: { item: CaseFile }) {
 
 function CaseDetail({
   item,
-  shareOpen,
+  ownerView = null,
   canEdit = false,
 }: {
   item: CaseFile
-  shareOpen: boolean
+  /** "published" right after publishing, "owner" when the owner revisits. */
+  ownerView?: "published" | "owner" | null
   /** True when the signed-in owner published this case. */
   canEdit?: boolean
 }) {
-  const [copied, setCopied] = useState("")
-  const [origin, setOrigin] = useState("")
-  useEffect(() => setOrigin(window.location.origin), [])
-  const link = `${origin}${caseHref(item)}`
-  const snippet = `We’ve published the timeline, our response, and the supporting records for this review here: ${link}`
-
-  const copy = async (value: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(value)
-    } catch {
-      const input = document.createElement("textarea")
-      input.value = value
-      document.body.appendChild(input)
-      input.select()
-      document.execCommand("copy")
-      input.remove()
-    }
-    setCopied(label)
-    window.setTimeout(() => setCopied(""), 1800)
-  }
-
   return (
     <main className="detail-page">
       <div className="detail-shell">
         <a className="back-link" href="/#home?section=cases">
           <ArrowLeft size={iconSize.sm} /> Back to public cases
         </a>
+        {ownerView && (
+          <OwnerShareCard
+            item={item}
+            justPublished={ownerView === "published"}
+          />
+        )}
         <div className="case-status">
           <span>
             <span className="live-dot" /> PUBLIC CASE FILE
@@ -2152,34 +2318,6 @@ function CaseDetail({
           </div>
         </section>
         <CaseHistory item={item} />
-        <section className={`share-tool ${shareOpen ? "highlight" : ""}`}>
-          <div className="share-heading">
-            <div className="share-icon">
-              <Link2 />
-            </div>
-            <div>
-              <h2>Share this case in your reply</h2>
-              <p>
-                Copy this neutral response into Google or Yelp so readers can
-                see the full record.
-              </p>
-            </div>
-          </div>
-          <div className="reply-snippet">
-            <span>SUGGESTED PUBLIC REPLY</span>
-            <p>{snippet}</p>
-          </div>
-          <div className="share-actions">
-            <Button onClick={() => copy(snippet, "reply")} aria-live="polite">
-              <StateIcon
-                active={copied === "reply"}
-                idle={<Clipboard size={iconSize.sm} />}
-                activeIcon={<Check size={iconSize.sm} />}
-              />
-              {copied === "reply" ? "Reply copied" : "Copy Reply with Link"}
-            </Button>
-          </div>
-        </section>
         <div className="integrity-note">
           <ShieldCheck size={iconSize.lg} />
           <p>
@@ -2298,15 +2436,20 @@ function BusinessProfilePage({
 /** Public, server-rendered case page at /cases/[slug]. */
 export function PublicCasePage({ item }: { item: CaseFile }) {
   const { session, loaded, setSession } = useOwnerSession()
-  const [shareOpen, setShareOpen] = useState(false)
+  const [justPublished, setJustPublished] = useState(false)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    if (params.get("share") === "1") {
-      setShareOpen(true)
+    if (params.get("published") === "1" || params.get("share") === "1") {
+      setJustPublished(true)
+      window.scrollTo({ top: 0 })
       // Drop the flag so a copied address bar link stays clean.
       window.history.replaceState(null, "", window.location.pathname)
     }
   }, [])
+  const ownsCase = Boolean(
+    item.slug && session?.cases.some((own) => own.slug === item.slug),
+  )
+  const ownerView = justPublished ? "published" : ownsCase ? "owner" : null
   const handleSignOut = async () => {
     await signOut()
     setSession(null)
@@ -2314,13 +2457,7 @@ export function PublicCasePage({ item }: { item: CaseFile }) {
   return (
     <div className="app">
       <Header session={session} loaded={loaded} onSignOut={handleSignOut} />
-      <CaseDetail
-        item={item}
-        shareOpen={shareOpen}
-        canEdit={Boolean(
-          session?.cases.some((own) => own.slug && own.slug === item.slug),
-        )}
-      />
+      <CaseDetail item={item} ownerView={ownerView} canEdit={ownsCase} />
     </div>
   )
 }
@@ -2334,7 +2471,6 @@ export default function App({
   const { session, loaded, refresh, setSession } = useOwnerSession()
   const profile = session?.profile ?? null
   const [profileNotice, setProfileNotice] = useState(false)
-  const shareNext = useRef(false)
   const allCases = useMemo(() => {
     const serverSlugs = new Set(serverCases.map((item) => item.slug))
     // The home page is static, so include the owner's newest cases until the
@@ -2394,7 +2530,7 @@ export default function App({
   ): Promise<Failure | null> => {
     const result = await publishCaseFile(input)
     if (!result.ok) return result
-    window.location.assign(`/cases/${result.caseFile.slug}?share=1`)
+    window.location.assign(`/cases/${result.caseFile.slug}?published=1`)
     return null
   }
 
@@ -2451,8 +2587,7 @@ export default function App({
     const item =
       allCases.find((candidate) => candidate.id === route.params.get("id")) ||
       allCases[0]
-    view = <CaseDetail item={item} shareOpen={shareNext.current} />
-    shareNext.current = false
+    view = <CaseDetail item={item} />
   } else if (route.path === "business-profile" && profile && session) {
     view = <BusinessProfilePage profile={profile} cases={session.cases} />
   } else if (route.path === "about") {
