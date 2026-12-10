@@ -251,11 +251,6 @@ export interface UserAuthOperations {
  */
 export interface Admin {
   id: string;
-  figmaHandle?: string | null;
-  figmaImageUrl?: string | null;
-  userGroups?: string[] | null;
-  makePermission?: ('view' | 'edit') | null;
-  email?: string | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -276,6 +271,35 @@ export interface Admin {
       } | null);
   updatedAt: string;
   createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+        refreshCount?: number | null;
+        refreshedAt?: string | null;
+        label?: string | null;
+        type?: string | null;
+        metadata?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+      }[]
+    | null;
+  password?: string | null;
   collection: 'admins';
 }
 /**
@@ -516,6 +540,7 @@ export interface Case {
   evidence?:
     | {
         label: string;
+        description?: string | null;
         file?: (string | null) | EvidenceFile;
         id?: string | null;
       }[]
@@ -541,6 +566,7 @@ export interface Case {
         evidence?:
           | {
               label?: string | null;
+              description?: string | null;
               file?: (string | null) | EvidenceFile;
               id?: string | null;
             }[]
@@ -583,6 +609,8 @@ export interface EvidenceFile {
    */
   takenDown?: boolean | null;
   takedownNote?: string | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -610,6 +638,19 @@ export interface EvidenceFile {
   filesize?: number | null;
   width?: number | null;
   height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
   focalX?: number | null;
   focalY?: number | null;
 }
@@ -714,6 +755,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'cases';
         value: string | Case;
+      } | null)
+    | ({
+        relationTo: 'evidence-files';
+        value: string | EvidenceFile;
       } | null);
   globalSlug?: string | null;
   user:
@@ -804,15 +849,30 @@ export interface PayloadLlmInstruction {
  * via the `definition` "admins_select".
  */
 export interface AdminsSelect<T extends boolean = true> {
-  figmaHandle?: T;
-  figmaImageUrl?: T;
-  userGroups?: T;
-  makePermission?: T;
-  email?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
+  email?: T;
+  resetPasswordToken?: T;
+  resetPasswordExpiration?: T;
+  salt?: T;
+  hash?: T;
+  resetPasswordRequestedAt?: T;
+  loginAttempts?: T;
+  lockUntil?: T;
+  sessions?:
+    | T
+    | {
+        id?: T;
+        createdAt?: T;
+        expiresAt?: T;
+        refreshCount?: T;
+        refreshedAt?: T;
+        label?: T;
+        type?: T;
+        metadata?: T;
+      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -953,6 +1013,7 @@ export interface CasesSelect<T extends boolean = true> {
     | T
     | {
         label?: T;
+        description?: T;
         file?: T;
         id?: T;
       };
@@ -976,6 +1037,7 @@ export interface CasesSelect<T extends boolean = true> {
           | T
           | {
               label?: T;
+              description?: T;
               file?: T;
               id?: T;
             };
@@ -996,6 +1058,8 @@ export interface EvidenceFilesSelect<T extends boolean = true> {
   attached?: T;
   takenDown?: T;
   takedownNote?: T;
+  prefix?: T;
+  _objectKey?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1007,6 +1071,21 @@ export interface EvidenceFilesSelect<T extends boolean = true> {
   filesize?: T;
   width?: T;
   height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
   focalX?: T;
   focalY?: T;
 }
@@ -1116,6 +1195,8 @@ export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
     relatedCollection: 'admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files' | 'case-reports';
+    relatedCollection:
+      'admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files';
     where?:
       | {
           [k: string]: unknown;
@@ -1138,6 +1219,8 @@ export interface CollectionQueryWidget {
 export interface ActivityWidget {
   data?: {
     excludedCollections?: ('admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files' | 'case-reports')[] | null;
+    excludedCollections?:
+      ('admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
@@ -1147,7 +1230,7 @@ export interface ActivityWidget {
  */
 export interface UploadDropzoneWidget {
   data?: {
-    excludedCollections?: 'media'[] | null;
+    excludedCollections?: ('media' | 'evidence-files')[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }

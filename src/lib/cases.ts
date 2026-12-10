@@ -46,12 +46,21 @@ function toEvidenceFile(
 }
 
 function toEvidenceItems(
-  rows: { id?: string | null; label?: string | null; file?: string | EvidenceFileDoc | null }[] | null | undefined,
+  rows:
+    | {
+        id?: string | null
+        label?: string | null
+        description?: string | null
+        file?: string | EvidenceFileDoc | null
+      }[]
+    | null
+    | undefined,
   prefix: string,
 ): EvidenceItem[] {
   return (rows ?? []).map((item, index) => ({
     id: item.id ?? `${prefix}-${index}`,
     label: item.label ?? "Record",
+    description: item.description?.trim() || undefined,
     file: toEvidenceFile(item.file),
     removed: isRemovedFile(item.file) || undefined,
   }))

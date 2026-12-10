@@ -27,6 +27,8 @@ export type EvidenceFile = {
 export type EvidenceItem = {
   id: string
   label: string
+  /** The owner's words for what the file shows; its text alternative. */
+  description?: string
   file?: EvidenceFile
   /** True when moderators took the file down after a report. */
   removed?: boolean

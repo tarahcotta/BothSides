@@ -13,6 +13,7 @@ BothSides gives small-business owners a fair way to answer a bad Google or Yelp 
   - **Records named, not shown** — records are listed but no files are attached.
   - **Owner statement only** — no records listed.
   - The business profile is labeled **Business-provided profile**.
+- **Privacy check before upload.** Every file opens in a check screen on the owner's device before it uploads. An automatic scan reads the text (a PDF's own text, or OCR with tesseract.js for images and scans) and blacks out likely card numbers, phone numbers, emails, street addresses, birthdays, ID numbers, and names written after labels like "Bill to:". The owner can untick any of them and draw more boxes. Images are re-encoded (dropping hidden location data) and PDFs are flattened to images, so nothing under a box survives. The OCR engine and English model are served from this site (`public/ocr/`, copied from `@tesseract.js-data/eng` on install by `scripts/copy-ocr-model.mjs`), never a CDN, and the file never leaves the device until the owner approves it.
 - **Check my statement.** A rule-based checker flags wording that reads as a rebuttal (accusations, speculation, private details, shouting) and offers a few undoable fixes. It never adds claims.
 - **Ready-to-post review reply.** After publishing, the owner sees a reply for Google or Yelp with the case link, sized to each platform's limits, with copy buttons.
 - **Owner editing with public history.** Owners can edit their side (statement and records) after publishing. The case shows "Updated <date>" and a public **Earlier versions** list. The customer's review, rating, and name can only be changed by an admin.
@@ -71,12 +72,27 @@ Set these in the Vercel project. Never commit their values.
 | --- | --- |
 | `DATABASE_URL` | Neon Postgres connection string (`POSTGRES_URL` also works). |
 | `PAYLOAD_SECRET` | Long random string that signs login tokens. |
-| `BLOB_READ_WRITE_TOKEN` | Token for a Vercel Blob store. Create the store as **Public**: Payload's Vercel Blob adapter only supports public stores, and a private one makes uploads fail. Files are still served through `/api/evidence-files/file/...`, which applies the access rules. |
+| `BLOB_READ_WRITE_TOKEN` | Token for the **Public** Vercel Blob store, used by Payload's own Blob adapter for site media. |
+| `EVIDENCE_BLOB_READ_WRITE_TOKEN` | Token for a second, **Private** Blob store that holds evidence files (`src/lib/private-blob-storage.ts`). Private files have no public URL; they are only served through `/api/evidence-files/file/...`, after Payload's access rules pass. If unset, evidence falls back to the public store. |
 | `GOOGLE_CLIENT_ID` | Google OAuth client for owner sign-in. |
 | `GOOGLE_CLIENT_SECRET` | Secret for that client. |
 | `GOOGLE_REDIRECT_URI` | Optional. Overrides the redirect URI worked out from the request host. |
 
 Without the database variables the public pages still build, but `/admin` and `/api` return errors.
+
+### Setting up the private evidence store
+
+1. In the Vercel project, open **Storage**, choose **Create Storage**, then **Blob**, and set access to **Private**.
+2. When connecting it to the project, set the environment variable prefix to `EVIDENCE_BLOB` and tick **Add a read-write token env var**, so Vercel creates `EVIDENCE_BLOB_READ_WRITE_TOKEN` and leaves the public store's `BLOB_READ_WRITE_TOKEN` alone. Check the name in **Settings → Environment Variables** and rename it if Vercel chose another.
+3. Redeploy. New evidence uploads go to the private store. Older files are still read from the public store until you move them.
+4. Move older files once (dry run first; it lists what it would move):
+   ```bash
+   vercel env pull .env.production.local --environment=production
+   set -a; source .env.production.local; set +a
+   PAYLOAD_STANDALONE=true pnpm exec payload run vercel/move-evidence-to-private.ts
+   PAYLOAD_STANDALONE=true pnpm exec payload run vercel/move-evidence-to-private.ts --apply
+   ```
+   It copies each evidence file to the private store, checks the copy, then deletes the public one. Delete `.env.production.local` afterwards.
 
 ### Google redirect URIs
 

@@ -5,8 +5,15 @@
 // files reachable, so the check happens here, on the owner's device, before
 // the original ever leaves it. Images and PDF pages can be zoomed and
 // blacked out; what uploads is the blacked-out copy.
+//
+// An automatic scan reads the text on the file (PDF text, or OCR for
+// images and scans) and blacks out likely card numbers, phone numbers,
+// emails, addresses, birthdays and labelled names up front. Owners can turn each one off.
+// The scan only helps: it can't see names, faces, signatures or
+// handwriting, so the owner still checks the whole file.
 
 import {
+  KeyboardEvent,
   PointerEvent,
   useCallback,
   useEffect,
@@ -15,14 +22,21 @@ import {
   useState,
 } from "react"
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   EyeOff,
   Hand,
   LoaderCircle,
+  Sparkles,
   Maximize2,
   Minimize2,
   RotateCcw,
   ScanSearch,
   SquareDashedMousePointer,
+  SquarePlus,
+  Trash2,
   Undo2,
   X,
   ZoomIn,
@@ -37,6 +51,18 @@ import {
   redactedImage,
   redactedPdf,
 } from "./redaction"
+import { KIND_LABEL } from "@/lib/sensitive-scan"
+import { PageMatch, ScanProgress, ScanStopped, scanPages } from "./text-scan"
+
+/** A box the scan suggested. On by default: missing one can't be undone. */
+type Suggestion = PageMatch & { id: number; on: boolean }
+
+type ScanState =
+  | { status: "waiting" }
+  | { status: "running"; progress?: ScanProgress }
+  | { status: "done" }
+  | { status: "stopped" }
+  | { status: "failed" }
 
 /**
  * What to look for. Specific nouns, not "sensitive information": people skim
@@ -53,8 +79,25 @@ const LOOK_FOR = [
 
 const ZOOM_STEPS = [1, 1.5, 2, 3, 4]
 const MIN_BOX = 0.006
+/** Keyboard and button steps, as a fraction of the page. */
+const STEP = 0.01
+/** Size of a box added with the keyboard or the Add box button. */
+const NEW_BOX = { w: 0.3, h: 0.06 }
 
 type Mode = "draw" | "move"
+
+/** A black box plus a stable id, so it can be selected, moved and resized. */
+type Box = RedactionBox & { id: string }
+
+type Drag = {
+  id: string
+  kind: "move" | "resize"
+  from: { x: number; y: number }
+  origin: Box
+  pointerId: number
+}
+
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 
 function normalise(
   page: number,
@@ -70,6 +113,29 @@ function normalise(
   }
 }
 
+/** Keeps a box on its page and at least a few pixels big. */
+function fitBox(box: Box): Box {
+  const w = Math.min(1, Math.max(MIN_BOX * 2, box.w))
+  const h = Math.min(1, Math.max(MIN_BOX * 2, box.h))
+  return {
+    ...box,
+    w,
+    h,
+    x: Math.min(1 - w, Math.max(0, box.x)),
+    y: Math.min(1 - h, Math.max(0, box.y)),
+  }
+}
+
+const pct = (value: number) => `${Math.round(value * 100)}%`
+
+/** Where a box is, in words, for screen readers. */
+function describeBox(box: RedactionBox) {
+  return `${pct(box.x)} from left, ${pct(box.y)} from top, ${pct(box.w)} wide, ${pct(box.h)} tall`
+}
+
+let boxCounter = 0
+const newBoxId = () => `box-${Date.now()}-${(boxCounter += 1)}`
+
 function PageSurface({
   page,
   index,
@@ -77,7 +143,14 @@ function PageSurface({
   width,
   mode,
   boxes,
+  suggestions,
+  focused,
+  boxNumber,
+  selected,
   onAdd,
+  onSelect,
+  onDrag,
+  onBoxKey,
 }: {
   page: ReviewPage
   index: number
@@ -85,48 +158,101 @@ function PageSurface({
   width: number
   mode: Mode
   boxes: RedactionBox[]
+  suggestions: Suggestion[]
+  focused: number | null
+  boxes: Box[]
+  /** 1-based number of a box among all boxes, for its accessible name. */
+  boxNumber: (id: string) => number
+  selected: string | null
   onAdd: (box: RedactionBox) => void
+  onSelect: (id: string | null) => void
+  /** A pointer move or resize; `key` groups one drag into one undo step. */
+  onDrag: (box: Box, key: string) => void
+  onBoxKey: (event: KeyboardEvent<HTMLButtonElement>, box: Box) => void
 }) {
   const surface = useRef<HTMLDivElement>(null)
   const [start, setStart] = useState<{ x: number; y: number } | null>(null)
   const [draft, setDraft] = useState<RedactionBox | null>(null)
+  const drag = useRef<Drag | null>(null)
 
-  const point = (event: PointerEvent<HTMLDivElement>) => {
+  const point = (event: PointerEvent<HTMLElement>) => {
     const rect = surface.current!.getBoundingClientRect()
-    const clamp = (value: number) => Math.min(1, Math.max(0, value))
     return {
-      x: clamp((event.clientX - rect.left) / rect.width),
-      y: clamp((event.clientY - rect.top) / rect.height),
+      x: clamp01((event.clientX - rect.left) / rect.width),
+      y: clamp01((event.clientY - rect.top) / rect.height),
     }
   }
   const drawing = mode === "draw"
 
+  const startDrag = (
+    event: PointerEvent<HTMLElement>,
+    box: Box,
+    kind: Drag["kind"],
+  ) => {
+    if (!drawing || event.button > 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    onSelect(box.id)
+    surface.current!.setPointerCapture(event.pointerId)
+    drag.current = {
+      id: box.id,
+      kind,
+      from: point(event),
+      origin: box,
+      pointerId: event.pointerId,
+    }
+  }
+
+  const endPointer = () => {
+    drag.current = null
+    setStart(null)
+    setDraft(null)
+  }
+
   return (
     <div
       ref={surface}
+      data-page={index}
       className={`redactor-surface ${drawing ? "is-drawing" : "is-moving"}`}
       style={{ width, height: (width * page.height) / page.width }}
       onPointerDown={(event) => {
         if (!drawing || event.button > 0) return
         event.preventDefault()
         event.currentTarget.setPointerCapture(event.pointerId)
+        onSelect(null)
         setStart(point(event))
       }}
       onPointerMove={(event) => {
+        const active = drag.current
+        if (active && active.pointerId === event.pointerId) {
+          const now = point(event)
+          const dx = now.x - active.from.x
+          const dy = now.y - active.from.y
+          const { origin } = active
+          onDrag(
+            fitBox(
+              active.kind === "move"
+                ? { ...origin, x: origin.x + dx, y: origin.y + dy }
+                : {
+                    ...origin,
+                    w: Math.min(1 - origin.x, origin.w + dx),
+                    h: Math.min(1 - origin.y, origin.h + dy),
+                  },
+            ),
+            `drag-${active.id}-${active.pointerId}`,
+          )
+          return
+        }
         if (start) setDraft(normalise(index, start, point(event)))
       }}
       onPointerUp={(event) => {
-        if (start) {
+        if (!drag.current && start) {
           const box = normalise(index, start, point(event))
           if (box.w > MIN_BOX && box.h > MIN_BOX) onAdd(box)
         }
-        setStart(null)
-        setDraft(null)
+        endPointer()
       }}
-      onPointerCancel={() => {
-        setStart(null)
-        setDraft(null)
-      }}
+      onPointerCancel={endPointer}
     >
       {/* Local render of the owner's file (blob: URL), never uploaded as is. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -135,18 +261,61 @@ function PageSurface({
         alt={total > 1 ? `Page ${index + 1} of ${total}` : "Preview of the file you picked"}
         draggable={false}
       />
-      {[...boxes, ...(draft ? [draft] : [])].map((box, key) => (
+      {suggestions.map((item) => (
         <span
-          key={key}
-          className={`redaction-box${draft && key === boxes.length ? " drafting" : ""}`}
+          key={`s${item.id}`}
+          id={`scan-suggestion-${item.id}`}
+          className={`suggested-box${item.on ? " is-on" : ""}${focused === item.id ? " is-focused" : ""}`}
           style={{
-            left: `${box.x * 100}%`,
-            top: `${box.y * 100}%`,
-            width: `${box.w * 100}%`,
-            height: `${box.h * 100}%`,
+            left: `${item.box.x * 100}%`,
+            top: `${item.box.y * 100}%`,
+            width: `${item.box.w * 100}%`,
+            height: `${item.box.h * 100}%`,
           }}
         />
       ))}
+      {[...boxes, ...(draft ? [draft] : [])].map((box, key) => (
+      {boxes.map((box) => {
+        const isSelected = box.id === selected
+        return (
+          <button
+            key={box.id}
+            type="button"
+            data-box-id={box.id}
+            className={`redaction-box${isSelected ? " is-selected" : ""}`}
+            style={{
+              left: `${box.x * 100}%`,
+              top: `${box.y * 100}%`,
+              width: `${box.w * 100}%`,
+              height: `${box.h * 100}%`,
+            }}
+            aria-label={`Black box ${boxNumber(box.id)}${total > 1 ? `, page ${index + 1}` : ""}: ${describeBox(box)}`}
+            aria-describedby="redactor-keys"
+            onFocus={() => onSelect(box.id)}
+            onPointerDown={(event) => startDrag(event, box, "move")}
+            onKeyDown={(event) => onBoxKey(event, box)}
+          >
+            {isSelected && drawing && (
+              <span
+                className="redaction-handle"
+                aria-hidden="true"
+                onPointerDown={(event) => startDrag(event, box, "resize")}
+              />
+            )}
+          </button>
+        )
+      })}
+      {draft && (
+        <span
+          className="redaction-box drafting"
+          style={{
+            left: `${draft.x * 100}%`,
+            top: `${draft.y * 100}%`,
+            width: `${draft.w * 100}%`,
+            height: `${draft.h * 100}%`,
+          }}
+        />
+      )}
       {total > 1 && (
         <span className="page-number" aria-hidden="true">
           {index + 1} / {total}
@@ -176,7 +345,17 @@ export function EvidenceReview({
   const isPdf = file.type === "application/pdf"
   const [pages, setPages] = useState<ReviewPage[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [boxes, setBoxes] = useState<RedactionBox[]>([])
+  const [boxes, setBoxes] = useState<Box[]>([])
+  const [selected, setSelected] = useState<string | null>(null)
+  /** Earlier states of `boxes`, for Undo. */
+  const [past, setPast] = useState<Box[][]>([])
+  /** Consecutive changes with the same key (one drag, one run of arrow
+   *  presses on a box) undo as a single step. */
+  const lastChange = useRef<string | null>(null)
+  /** Box to focus after the next render (a new or a deleted box's place). */
+  const focusNext = useRef<string | null>(null)
+  /** Spoken after keyboard changes; the box itself can't announce them. */
+  const [announcement, setAnnouncement] = useState("")
   const [zoomIndex, setZoomIndex] = useState(0)
   const [mode, setMode] = useState<Mode>("draw")
   const [large, setLarge] = useState(false)
@@ -188,6 +367,11 @@ export function EvidenceReview({
   )
   const pendingCentre = useRef<{ x: number; y: number } | null>(null)
   const zoom = ZOOM_STEPS[zoomIndex]
+  const [scan, setScan] = useState<ScanState>({ status: "waiting" })
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+  const [focused, setFocused] = useState<number | null>(null)
+  const stopScan = useRef<(() => void) | null>(null)
+  const pageCount = pages?.length ?? 0
 
   // Turn the file into page images on the device.
   useEffect(() => {
@@ -224,6 +408,32 @@ export function EvidenceReview({
     if (isPdf && window.matchMedia("(pointer: coarse)").matches) setMode("move")
     return () => node?.close()
   }, [isPdf])
+
+  // Scan the pages for likely private details once they're ready.
+  useEffect(() => {
+    if (!pages) return
+    setScan({ status: "running" })
+    const job = scanPages(pages, (progress) => setScan({ status: "running", progress }))
+    stopScan.current = job.stop
+    let cancelled = false
+    job.result
+      .then((found) => {
+        if (cancelled) return
+        setSuggestions(found.map((match, id) => ({ ...match, id, on: true })))
+        setScan({ status: "done" })
+      })
+      .catch((error) => {
+        if (cancelled) return
+        setScan({ status: error instanceof ScanStopped ? "stopped" : "failed" })
+      })
+      .finally(() => {
+        if (stopScan.current === job.stop) stopScan.current = null
+      })
+    return () => {
+      cancelled = true
+      job.stop()
+    }
+  }, [pages])
 
   // Track the preview area so "fit" means fit on this screen.
   useEffect(() => {
@@ -269,15 +479,171 @@ export function EvidenceReview({
     pendingCentre.current = null
   }, [zoomIndex])
 
+  const change = (next: Box[], key: string | null = null) => {
+    if (!key || key !== lastChange.current) setPast((list) => [...list, boxes])
+    lastChange.current = key
+    setBoxes(next)
+  }
+
+  const undo = () => {
+    const previous = past[past.length - 1]
+    if (!previous) return
+    setPast(past.slice(0, -1))
+    lastChange.current = null
+    setBoxes(previous)
+    if (!previous.some((box) => box.id === selected)) setSelected(null)
+    setAnnouncement("Undone.")
+  }
+
+  const clearAll = () => {
+    change([])
+    setSelected(null)
+    setAnnouncement("All black boxes removed.")
+  }
+
+  const addDrawn = (box: RedactionBox) => {
+    const id = newBoxId()
+    change([...boxes, { ...box, id }])
+    setSelected(id)
+  }
+
+  /** Adds a box in the middle of the part of the page that's on screen. */
+  const addBox = () => {
+    const node = viewport.current
+    if (!node || !pages) return
+    const view = node.getBoundingClientRect()
+    let best: { page: number; rect: DOMRect; visible: number } | null = null
+    node.querySelectorAll<HTMLElement>("[data-page]").forEach((surface) => {
+      const rect = surface.getBoundingClientRect()
+      const visible =
+        Math.max(0, Math.min(rect.right, view.right) - Math.max(rect.left, view.left)) *
+        Math.max(0, Math.min(rect.bottom, view.bottom) - Math.max(rect.top, view.top))
+      if (!best || visible > best.visible) {
+        best = { page: Number(surface.dataset.page), rect, visible }
+      }
+    })
+    const target = best as { page: number; rect: DOMRect; visible: number } | null
+    if (!target) return
+    const { rect } = target
+    const centreX =
+      ((Math.max(rect.left, view.left) + Math.min(rect.right, view.right)) / 2 - rect.left) /
+      rect.width
+    const centreY =
+      ((Math.max(rect.top, view.top) + Math.min(rect.bottom, view.bottom)) / 2 - rect.top) /
+      rect.height
+    const box = fitBox({
+      id: newBoxId(),
+      page: target.page,
+      x: centreX - NEW_BOX.w / 2,
+      y: centreY - NEW_BOX.h / 2,
+      ...NEW_BOX,
+    })
+    change([...boxes, box])
+    setSelected(box.id)
+    focusNext.current = box.id
+    setAnnouncement(
+      `Black box ${boxes.length + 1} added${pageCount > 1 ? ` on page ${box.page + 1}` : ""}. ` +
+        "Use arrow keys to move it and Shift with arrow keys to resize it.",
+    )
+  }
+
+  const update = (box: Box, key: string | null, spoken?: string) => {
+    change(
+      boxes.map((item) => (item.id === box.id ? box : item)),
+      key,
+    )
+    if (spoken) setAnnouncement(spoken)
+  }
+
+  const nudge = (id: string, dx: number, dy: number) => {
+    const box = boxes.find((item) => item.id === id)
+    if (!box) return
+    const moved = fitBox({ ...box, x: box.x + dx, y: box.y + dy })
+    update(moved, `keys-${id}`, `Moved. ${pct(moved.x)} from left, ${pct(moved.y)} from top.`)
+  }
+
+  const resize = (id: string, dw: number, dh: number) => {
+    const box = boxes.find((item) => item.id === id)
+    if (!box) return
+    const sized = fitBox({
+      ...box,
+      w: Math.min(1 - box.x, box.w + dw),
+      h: Math.min(1 - box.y, box.h + dh),
+    })
+    update(sized, `keys-${id}`, `${pct(sized.w)} wide, ${pct(sized.h)} tall.`)
+  }
+
+  const remove = (id: string) => {
+    change(boxes.filter((item) => item.id !== id))
+    setSelected(null)
+    focusNext.current = "add"
+    setAnnouncement("Black box removed.")
+  }
+
+  const onBoxKey = (event: KeyboardEvent<HTMLButtonElement>, box: Box) => {
+    const arrows: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    }
+    const arrow = arrows[event.key]
+    if (arrow) {
+      // Don't let the preview scroll as well.
+      event.preventDefault()
+      event.stopPropagation()
+      // Arrows move; Shift + arrows resize from the bottom-right corner, the
+      // same split as PowerPoint and Keynote.
+      if (event.shiftKey) resize(box.id, arrow[0] * STEP, arrow[1] * STEP)
+      else nudge(box.id, arrow[0] * STEP, arrow[1] * STEP)
+      return
+    }
+    if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault()
+      remove(box.id)
+      return
+    }
+    if (event.key === "Escape") {
+      // Let go of the box instead of closing the whole check.
+      event.preventDefault()
+      event.stopPropagation()
+      setSelected(null)
+      focusNext.current = "add"
+      setAnnouncement("Box deselected.")
+    }
+  }
+
+  // Move focus once the box (or the Add box button) is on screen, and keep
+  // a box being moved with the keyboard in view (WCAG 2.4.11).
+  useEffect(() => {
+    const target = focusNext.current
+    if (target) {
+      focusNext.current = null
+      const node =
+        target === "add"
+          ? dialog.current?.querySelector<HTMLElement>("[data-add-box]")
+          : dialog.current?.querySelector<HTMLElement>(`[data-box-id="${target}"]`)
+      node?.focus()
+      return
+    }
+    const active = document.activeElement as HTMLElement | null
+    if (active?.dataset.boxId) {
+      active.scrollIntoView({ block: "nearest", inline: "nearest" })
+    }
+  }, [boxes, selected])
+
+  const selectedBox = boxes.find((box) => box.id === selected) ?? null
+  const boxNumber = (id: string) => boxes.findIndex((box) => box.id === id) + 1
+
   const approve = async () => {
     if (!pages) return
     setBusy(true)
     setProblem(null)
     try {
       const prepared = isPdf
-        ? await redactedPdf(file, pages, boxes)
-        : await redactedImage(file, pages[0], boxes)
-      onApprove(prepared, boxes.length)
+        ? await redactedPdf(file, pages, allBoxes)
+        : await redactedImage(file, pages[0], allBoxes)
+      onApprove(prepared, allBoxes.length)
     } catch (error) {
       setProblem(
         error instanceof RedactionError
@@ -290,6 +656,18 @@ export function EvidenceReview({
   }
 
   const pageCount = pages?.length ?? 0
+  const acceptedBoxes: RedactionBox[] = suggestions
+    .filter((item) => item.on)
+    .map((item) => ({ page: item.page, ...item.box }))
+  const allBoxes = [...acceptedBoxes, ...boxes]
+  const scanning = scan.status === "running" || scan.status === "waiting"
+
+  const showSuggestion = (id: number) => {
+    setFocused(id)
+    document
+      .getElementById(`scan-suggestion-${id}`)
+      ?.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" })
+  }
 
   return (
     <dialog
@@ -378,10 +756,32 @@ export function EvidenceReview({
             </div>
           </div>
 
+          {!scanning && suggestions.length > 0 && (
+            <p className="scan-summary">
+              <Sparkles size={15} aria-hidden="true" />
+              <span>
+                {suggestions.filter((item) => item.on).length} of {suggestions.length}{" "}
+                details blacked out automatically.
+              </span>
+              {/* A button, not a #link: the app routes on the URL hash. */}
+              <button
+                type="button"
+                onClick={() => {
+                  const title = document.getElementById("scan-panel-title")
+                  title?.focus({ preventScroll: true })
+                  title?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }}
+              >
+                Review them
+              </button>
+            </p>
+          )}
+
           <div
             ref={viewport}
             className={`redactor${mode === "move" ? " is-moving" : ""}${isPdf ? " is-document" : ""}`}
             tabIndex={0}
+            role="region"
             aria-label="File preview. Use arrow keys to scroll."
             onPointerDown={(event) => {
               // Mouse and pen drag-to-move; fingers scroll natively.
@@ -424,7 +824,15 @@ export function EvidenceReview({
                     width={pageWidth}
                     mode={mode}
                     boxes={boxes.filter((box) => box.page === index)}
+                    suggestions={suggestions.filter((item) => item.page === index)}
+                    focused={focused}
                     onAdd={(box) => setBoxes((current) => [...current, box])}
+                    boxNumber={boxNumber}
+                    selected={selected}
+                    onAdd={addDrawn}
+                    onSelect={setSelected}
+                    onDrag={(box, key) => update(box, key)}
+                    onBoxKey={onBoxKey}
                   />
                 ))}
               </div>
@@ -435,23 +843,175 @@ export function EvidenceReview({
             <span>
               <EyeOff size={16} aria-hidden="true" />
               {mode === "draw"
-                ? "Drag across anything private to black it out. Zoom in for small print."
+                ? "Drag across anything private to black it out, or use Add box. Zoom in for small print."
                 : "Drag to move around. Switch to Black out to cover details."}
             </span>
             <button
               type="button"
-              disabled={!boxes.length}
-              onClick={() => setBoxes(boxes.slice(0, -1))}
+              data-add-box
+              disabled={!pages || Boolean(loadError)}
+              onClick={addBox}
             >
+              <SquarePlus size={14} aria-hidden="true" /> Add box
+            </button>
+            <button type="button" disabled={!past.length} onClick={undo}>
               <Undo2 size={14} aria-hidden="true" /> Undo
             </button>
-            <button type="button" disabled={!boxes.length} onClick={() => setBoxes([])}>
+            <button type="button" disabled={!boxes.length} onClick={clearAll}>
               <RotateCcw size={14} aria-hidden="true" /> Clear
             </button>
           </div>
+
+          {/* Buttons for everything a drag does (WCAG 2.5.7), for people who
+              can't drag precisely or use a switch or voice control. */}
+          {/* Always shown, so selecting a box doesn't resize the preview
+              under the pointer. */}
+          <div
+            className="box-controls"
+            role="group"
+            aria-label={
+              selectedBox ? `Black box ${boxNumber(selectedBox.id)}` : "Selected box"
+            }
+          >
+            <span>
+              {selectedBox
+                ? `Box ${boxNumber(selectedBox.id)}`
+                : boxes.length
+                  ? "Select a box to adjust it"
+                  : "No boxes yet"}
+            </span>
+            <div role="group" aria-label="Move">
+              {(
+                [
+                  ["Move left", ArrowLeft, -STEP, 0],
+                  ["Move up", ArrowUp, 0, -STEP],
+                  ["Move down", ArrowDown, 0, STEP],
+                  ["Move right", ArrowRight, STEP, 0],
+                ] as const
+              ).map(([label, Icon, dx, dy]) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-label={label}
+                  title={label}
+                  disabled={!selectedBox}
+                  onClick={() => selectedBox && nudge(selectedBox.id, dx, dy)}
+                >
+                  <Icon size={15} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+            <div role="group" aria-label="Size">
+              {(
+                [
+                  ["Narrower", -STEP, 0],
+                  ["Wider", STEP, 0],
+                  ["Shorter", 0, -STEP],
+                  ["Taller", 0, STEP],
+                ] as const
+              ).map(([label, dw, dh]) => (
+                <button
+                  key={label}
+                  type="button"
+                  disabled={!selectedBox}
+                  onClick={() => selectedBox && resize(selectedBox.id, dw, dh)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="box-delete"
+              disabled={!selectedBox}
+              onClick={() => selectedBox && remove(selectedBox.id)}
+            >
+              <Trash2 size={14} aria-hidden="true" /> Delete box
+            </button>
+          </div>
+
+          <p id="redactor-keys" className="redactor-keys">
+            <strong>Keyboard:</strong> Add box, or Tab to a box. Arrow keys
+            move it, Shift + arrow keys resize it, Delete removes it, Esc lets
+            go of it.
+          </p>
+          <p className="sr-only" role="status" aria-live="polite">
+            {announcement}
+          </p>
         </div>
 
         <div className="evidence-review-list">
+          <section className="scan-panel" aria-labelledby="scan-panel-title" aria-live="polite">
+            <h3 id="scan-panel-title" tabIndex={-1}>
+              <Sparkles size={18} aria-hidden="true" /> Automatic check
+            </h3>
+            {scanning ? (
+              <div className="scan-status">
+                <LoaderCircle size={16} className="spin" aria-hidden="true" />
+                <span>
+                  {scan.status === "running" && scan.progress && scan.progress.pages > 1
+                    ? `Reading page ${scan.progress.page} of ${scan.progress.pages} for card numbers, phone numbers, addresses and birthdays…`
+                    : "Reading the file for card numbers, phone numbers, addresses and birthdays…"}
+                </span>
+                <button type="button" onClick={() => stopScan.current?.()}>
+                  Skip
+                </button>
+              </div>
+            ) : scan.status === "failed" || scan.status === "stopped" ? (
+              <p className="scan-note is-warning">
+                {scan.status === "failed"
+                  ? "The automatic check couldn’t run on this device. Check the file yourself using the list below."
+                  : "You skipped the automatic check. Check the file yourself using the list below."}
+              </p>
+            ) : suggestions.length ? (
+              <>
+                <p className="scan-note">
+                  We blacked out {suggestions.length}{" "}
+                  {suggestions.length === 1 ? "thing that looks" : "things that look"} private.
+                  Untick any that should stay visible, like your own business phone.
+                </p>
+                <ul className="scan-list">
+                  {suggestions.map((item) => (
+                    <li key={item.id}>
+                      <label onMouseEnter={() => setFocused(item.id)}>
+                        <input
+                          type="checkbox"
+                          checked={item.on}
+                          onFocus={() => showSuggestion(item.id)}
+                          onBlur={() => setFocused(null)}
+                          onChange={(event) =>
+                            setSuggestions((current) =>
+                              current.map((other) =>
+                                other.id === item.id
+                                  ? { ...other, on: event.target.checked }
+                                  : other,
+                              ),
+                            )
+                          }
+                        />
+                        <span>
+                          <strong>{KIND_LABEL[item.kind]}</strong> {item.preview}
+                          {pageCount > 1 ? ` · page ${item.page + 1}` : ""}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="scan-note">
+                Nothing found that looks like a card number, phone number,
+                email, address, birthday or labelled name.
+              </p>
+            )}
+            {!scanning && (
+              <p className="scan-limits">
+                It only catches names written after a label like “Bill to” or
+                “Customer”. It can’t see faces, signatures or handwriting, and
+                it can misread blurry photos. Still look yourself.
+              </p>
+            )}
+          </section>
           <h3>
             <ScanSearch size={18} aria-hidden="true" /> Look for
           </h3>
@@ -484,15 +1044,17 @@ export function EvidenceReview({
           <button
             type="button"
             className="btn btn-primary"
-            disabled={busy || !pages}
-            aria-busy={busy}
+            disabled={busy || !pages || scanning}
+            aria-busy={busy || scanning}
             onClick={() => void approve()}
           >
             {busy
               ? "Preparing…"
-              : boxes.length
-                ? `Upload with ${boxes.length} ${boxes.length === 1 ? "area" : "areas"} blacked out`
-                : "Nothing private shows. Upload it"}
+              : scanning
+                ? "Checking the file…"
+                : allBoxes.length
+                  ? `Upload with ${allBoxes.length} ${allBoxes.length === 1 ? "area" : "areas"} blacked out`
+                  : "Nothing private shows. Upload it"}
           </button>
         )}
       </div>
