@@ -63,7 +63,6 @@ import {
 } from "./actions"
 import {
   EVIDENCE_ACCEPT,
-  EVIDENCE_DESCRIPTION_MAX,
   EVIDENCE_MAX_FILES,
   EVIDENCE_MAX_RECORDS,
   formatBytes,
@@ -82,6 +81,7 @@ import {
   uploadEvidence,
 } from "./evidence-upload"
 import { EvidenceReview } from "./EvidenceReview"
+import { EvidenceDescriptionField } from "./EvidenceDescriptionField"
 import { ReviewerSide } from "./ReviewerSide"
 import { trackEvent, visitSourceOf } from "@/lib/analytics"
 import { EDIT_REASON_MAX } from "@/lib/case-types"
@@ -1198,11 +1198,14 @@ function NewCase({
   profile,
   onPublish,
   existing,
+  aiDescriptions = false,
 }: {
   profile: BusinessProfile
   onPublish: (input: Record<string, unknown>) => Promise<Failure | null>
   /** Set when editing a published case instead of writing a new one. */
   existing?: CaseFile
+  /** Offer "Suggest a description" on uploaded files. */
+  aiDescriptions?: boolean
 }) {
   const editing = Boolean(existing)
   const [pending, setPending] = useState(false)
@@ -1895,31 +1898,18 @@ function NewCase({
                           )}
                         </span>
                         {item.status && (
-                          <div className="evidence-description">
-                            <label htmlFor={`evidence-desc-${item.key}`}>
-                              Describe what this file shows{" "}
-                              <span>(recommended)</span>
-                            </label>
-                            <textarea
-                              id={`evidence-desc-${item.key}`}
-                              rows={2}
-                              maxLength={EVIDENCE_DESCRIPTION_MAX}
-                              value={item.description ?? ""}
-                              aria-describedby={`evidence-desc-hint-${item.key}`}
-                              placeholder="Example: Invoice #1042 from May 2. Shows $240 paid in full by card."
-                              onChange={(e) =>
-                                patchEvidence(item.key, {
-                                  description: e.target.value,
-                                })
-                              }
-                            />
-                            <p id={`evidence-desc-hint-${item.key}`}>
-                              {item.description?.trim()
-                                ? "Shown next to the file for people who use screen readers or can’t open it. "
-                                : "Without this, people who use screen readers only hear the file’s name. "}
-                              Don’t repeat anything you blacked out.
-                            </p>
-                          </div>
+                          <EvidenceDescriptionField
+                            itemKey={item.key}
+                            value={item.description ?? ""}
+                            onChange={(description) =>
+                              patchEvidence(item.key, { description })
+                            }
+                            fileId={
+                              aiDescriptions && item.status === "done"
+                                ? item.file?.id
+                                : undefined
+                            }
+                          />
                         )}
                       </div>
                       <button
@@ -2961,7 +2951,13 @@ export default function App({
       />
     )
   } else if (route.path === "new-case" && profile) {
-    view = <NewCase profile={profile} onPublish={publishCase} />
+    view = (
+      <NewCase
+        profile={profile}
+        onPublish={publishCase}
+        aiDescriptions={session?.aiDescriptions}
+      />
+    )
   } else if (route.path === "edit-case" && profile && editing) {
     view = (
       <NewCase
@@ -2969,6 +2965,7 @@ export default function App({
         profile={profile}
         existing={editing}
         onPublish={editCase}
+        aiDescriptions={session?.aiDescriptions}
       />
     )
   } else if (route.path === "edit-case" && loaded && profile) {

@@ -14,6 +14,7 @@ BothSides gives small-business owners a fair way to answer a bad Google or Yelp 
   - **Owner statement only** — no records listed.
   - The business profile is labeled **Business-provided profile**.
 - **Privacy check before upload.** Every file opens in a check screen on the owner's device before it uploads. An automatic scan reads the text (a PDF's own text, or OCR with tesseract.js for images and scans) and blacks out likely card numbers, phone numbers, emails, street addresses, birthdays, ID numbers, and names written after labels like "Bill to:". The owner can untick any of them and draw more boxes. Images are re-encoded (dropping hidden location data) and PDFs are flattened to images, so nothing under a box survives. The OCR engine and English model are served from this site (`public/ocr/`, copied from `@tesseract.js-data/eng` on install by `scripts/copy-ocr-model.mjs`), never a CDN, and the file never leaves the device until the owner approves it.
+- **Suggest a description (AI).** Next to "Describe what this file shows", owners can ask for an AI draft of the file's text alternative. It runs only when they press the button, only on their own uploaded file, and sends the stored copy, which is the blacked-out one. The request goes through the Vercel AI Gateway with zero data retention and no training. The draft appears beside the field, never in it, until the owner picks **Use this**, and the field says "AI draft, not edited yet" until they change it. Drafts that repeat card numbers, phones, emails, addresses or labelled names are thrown away. Code: `src/app/(frontend)/describe-actions.ts`, `src/lib/describe-file.ts`.
 - **Check my statement.** A rule-based checker flags wording that reads as a rebuttal (accusations, speculation, private details, shouting) and offers a few undoable fixes. It never adds claims.
 - **Ready-to-post review reply.** After publishing, the owner sees a reply for Google or Yelp with the case link, sized to each platform's limits, with copy buttons.
 - **Owner editing with public history.** Owners can edit their side (statement and records) after publishing. The case shows "Updated <date>" and a public **Earlier versions** list. The customer's review, rating, and name can only be changed by an admin.
@@ -78,6 +79,9 @@ Set these in the Vercel project. Never commit their values.
 | `GOOGLE_CLIENT_ID` | Google OAuth client for owner sign-in. |
 | `GOOGLE_CLIENT_SECRET` | Secret for that client. |
 | `GOOGLE_REDIRECT_URI` | Optional. Overrides the redirect URI worked out from the request host. |
+| `AI_GATEWAY_API_KEY` | Optional on Vercel, where the AI Gateway signs in with the deployment's OIDC token. Needed anywhere else for **Suggest a description**. |
+| `AI_DESCRIPTION_MODEL` | Optional. AI Gateway model for file descriptions (default `anthropic/claude-sonnet-5.5`). It must read images and PDFs and have zero-data-retention providers. |
+| `AI_DESCRIPTIONS` | Optional. Set to `off` to hide **Suggest a description**. |
 
 Without the database variables the public pages still build, but `/admin` and `/api` return errors.
 
@@ -94,6 +98,10 @@ Without the database variables the public pages still build, but `/admin` and `/
    PAYLOAD_STANDALONE=true pnpm exec payload run vercel/move-evidence-to-private.ts --apply
    ```
    It copies each evidence file to the private store, checks the copy, then deletes the public one. Delete `.env.production.local` afterwards.
+
+### Turning on AI descriptions
+
+The AI Gateway bills the Vercel team. In the Vercel dashboard, open **AI Gateway** for the team that owns the project and add a payment method or credits; without them the gateway refuses requests and the button says suggestions are paused. Set a monthly budget there too (**AI Gateway → Budgets**). Each suggestion is one image or short PDF, roughly half a cent with the default model. No key is needed on Vercel. Requests are tagged `feature:evidence-description` in the gateway's logs.
 
 ### Google redirect URIs
 

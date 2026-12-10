@@ -106,6 +106,8 @@ export type OwnerSession = {
   user: { name: string; email: string; avatarUrl?: string }
   profile: BusinessProfile | null
   cases: CaseFile[]
+  /** "Suggest a description" (AI drafts of file descriptions) can run here. */
+  aiDescriptions: boolean
 }
 
 /** The reviewer's published reply to a case, as readers see it. */

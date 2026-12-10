@@ -22,6 +22,10 @@ type FunnelEvents = {
   "Case reply copied": { platform: ReviewPlatform; edited: boolean }
   /** A reader (not the owner) opened a case page. */
   "Case visited": { source: VisitSource; platform: ReviewPlatform }
+  /** The owner asked for an AI draft of a file description. */
+  "Description suggested": { result: "ready" | "failed" }
+  /** The owner put an AI draft into the description field. */
+  "Description suggestion used": { replaced: boolean }
 }
 
 export function trackEvent<Name extends keyof FunnelEvents>(
