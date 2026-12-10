@@ -6,7 +6,7 @@ BothSides gives small-business owners a fair way to answer a bad Google or Yelp 
 
 ## What it does
 
-- **Google sign-in for owners.** Owners sign in with Google and set up one business profile. Visitors don't need an account to read cases.
+- **Passwordless sign-in.** Owners and reviewers sign in with Google or with a 6-digit code sent to their email (no password). The same code creates an account for someone new. One email is one account, whichever way they sign in. Visitors don't need an account to read cases.
 - **Server-saved cases with public pages.** Each published case lives at `/cases/<slug>`, so the link can be shared anywhere.
 - **Evidence uploads with honest labels.** Owners can attach receipts, photos, and messages (4 MB per file; large photos are resized in the browser). Each case gets a badge that describes what was shared, never a claim that it was checked:
   - **Records attached** — at least one file is uploaded.
@@ -79,6 +79,8 @@ Set these in the Vercel project. Never commit their values.
 | `GOOGLE_CLIENT_ID` | Google OAuth client for owner sign-in. |
 | `GOOGLE_CLIENT_SECRET` | Secret for that client. |
 | `GOOGLE_REDIRECT_URI` | Optional. Overrides the redirect URI worked out from the request host. |
+| `RESEND_API_KEY` | Sends sign-in code emails. Added by the Resend integration from the Vercel Marketplace. Without it, production refuses email sign-in ("isn't switched on yet") and other environments write the code to the server log instead of sending it. |
+| `EMAIL_FROM` | Sender for those emails, e.g. `BothSides <sign-in@bothsides.business>`. Its domain must be verified in Resend. |
 | `AI_GATEWAY_API_KEY` | Optional on Vercel, where the AI Gateway signs in with the deployment's OIDC token. Needed anywhere else for **Suggest a description**. |
 | `AI_DESCRIPTION_MODEL` | Optional. AI Gateway model for file descriptions (default `anthropic/claude-sonnet-5.5`). It must read images and PDFs and have zero-data-retention providers. |
 | `AI_DESCRIPTIONS` | Optional. Set to `off` to hide **Suggest a description**. |

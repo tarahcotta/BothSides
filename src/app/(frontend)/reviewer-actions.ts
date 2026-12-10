@@ -16,7 +16,7 @@ import type { ReviewerResponse, User } from "@/payload-types"
 
 const SIGN_IN_REQUIRED = {
   ok: false as const,
-  error: "Your sign-in expired. Sign in with Google again to continue.",
+  error: "Your sign-in expired. Sign in again to continue.",
   code: "signin" as const,
 }
 

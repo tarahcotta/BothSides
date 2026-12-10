@@ -1,12 +1,13 @@
-import { randomBytes } from "crypto"
 import * as oidc from "openid-client"
 import type { Endpoint, PayloadRequest } from "payload"
-import { createAuthToken } from "payload"
+import { generateCookie, parseCookies } from "payload/shared"
 import {
-  generateCookie,
-  generatePayloadCookie,
-  parseCookies,
-} from "payload/shared"
+  findOrCreateUserByEmail,
+  isAllowedNext,
+  landingRoute,
+  locationFor,
+  sessionCookieFor,
+} from "./auth-session"
 
 /**
  * Google sign-in for business owners (and reviewers replying to a case), as
@@ -27,11 +28,6 @@ const COOKIE_PATH = "/api/users/oauth"
 const STATE_COOKIE = "bothsides-oauth-state"
 const VERIFIER_COOKIE = "bothsides-oauth-verifier"
 const NEXT_COOKIE = "bothsides-oauth-next"
-const NEXT_ROUTES = new Set(["setup-profile", "new-case", "business-profile"])
-/** Reviewers signing in to reply to a case come back to its reply page. */
-const RESPOND_NEXT = /^respond:([a-z0-9-]{1,80})$/
-const isAllowedNext = (value: string) =>
-  NEXT_ROUTES.has(value) || RESPOND_NEXT.test(value)
 const GOOGLE_ISSUER = new URL("https://accounts.google.com")
 
 type AuthError =
@@ -124,11 +120,10 @@ function appRedirect(
   const next = error
     ? (req.searchParams?.get("next") ?? parseCookies(req.headers).get(NEXT_COOKIE) ?? "")
     : route
-  const respond = RESPOND_NEXT.exec(next)
-  const location = respond
-    ? `/cases/${respond[1]}/respond${query}`
-    : `/#${route}${query}`
-  return redirect(location, [...clearTempCookies(req), ...cookies])
+  return redirect(locationFor(next, query), [
+    ...clearTempCookies(req),
+    ...cookies,
+  ])
 }
 
 export const googleStartEndpoint: Endpoint = {
@@ -232,45 +227,12 @@ export const googleCallbackEndpoint: Endpoint = {
         req,
         claims as Required<GoogleClaims>,
       )
-      // Raw read so the user's existing sessions (other devices) are kept.
-      const user = await req.payload.db.findOne({
-        collection: "users",
-        where: { id: { equals: userId } },
+      const authCookie = await sessionCookieFor(req, userId, "Google sign-in")
+      const route = await landingRoute(
         req,
-      })
-      if (!user) throw new Error("User missing after sign-in")
-      const collectionConfig = req.payload.collections.users.config
-      const { token } = await createAuthToken({
-        collectionConfig,
-        email: String(user.email),
-        req,
-        type: "login",
-        label: "Google sign-in",
-        user: { ...user, collection: "users" } as Parameters<
-          typeof createAuthToken
-        >[0]["user"],
-      })
-      const authCookie = generatePayloadCookie({
-        collectionAuthConfig: collectionConfig.auth,
-        cookiePrefix: req.payload.config.cookiePrefix,
-        token,
-      }) as string
-
-      const profiles = await req.payload.count({
-        collection: "business-profiles",
-        where: { owner: { equals: userId } },
-        overrideAccess: true,
-        req,
-      })
-      const requested = cookies.get(NEXT_COOKIE) ?? ""
-      // Reviewers don't need a business profile to reply.
-      const route = RESPOND_NEXT.test(requested)
-        ? requested
-        : !profiles.totalDocs
-          ? "setup-profile"
-          : NEXT_ROUTES.has(requested)
-            ? requested
-            : "business-profile"
+        userId,
+        cookies.get(NEXT_COOKIE) ?? "",
+      )
       return appRedirect(req, route, undefined, [authCookie])
     } catch (error) {
       req.payload.logger.error({
@@ -302,42 +264,21 @@ async function findOrCreateUser(
     overrideAccess: true,
     req,
   })
-  // Fall back to email so an owner an admin added by hand can still sign in.
-  const existing =
-    bySub.docs[0] ??
-    (
-      await req.payload.find({
-        collection: "users",
-        where: { email: { equals: email } },
-        limit: 1,
-        depth: 0,
-        overrideAccess: true,
-        req,
-      })
-    ).docs[0]
-
-  if (existing) {
-    await req.payload.update({
-      collection: "users",
-      id: existing.id,
-      data: { ...profileData, email, googleSub: claims.sub },
-      overrideAccess: true,
-      req,
-    })
-    return existing.id
-  }
-
-  const created = await req.payload.create({
-    collection: "users",
-    data: {
+  // Otherwise match by email, so an owner who signed up with an emailed
+  // code (or was added by an admin) keeps one account.
+  const userId =
+    bySub.docs[0]?.id ??
+    (await findOrCreateUserByEmail(req, email, {
       ...profileData,
-      email,
       googleSub: claims.sub,
-      // Never shown or used: Payload sessions need a local password to exist.
-      password: randomBytes(32).toString("base64url"),
-    },
+    }))
+
+  await req.payload.update({
+    collection: "users",
+    id: userId,
+    data: { ...profileData, email, googleSub: claims.sub },
     overrideAccess: true,
     req,
   })
-  return created.id
+  return userId
 }

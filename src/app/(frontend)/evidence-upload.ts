@@ -89,7 +89,7 @@ export async function uploadEvidence(original: File): Promise<EvidenceFile> {
   }
   const body = await response.json().catch(() => null)
   if (response.status === 401 || response.status === 403) {
-    throw new UploadError("Your sign-in expired. Sign in with Google again to upload files.", true)
+    throw new UploadError("Your sign-in expired. Sign in again to upload files.", true)
   }
   if (!response.ok || !body?.doc?.id) {
     throw new UploadError(firstError(body, `${original.name} didn't upload. Try again.`))

@@ -5,6 +5,10 @@ import {
   googleCallbackEndpoint,
   googleStartEndpoint,
 } from "../lib/google-oauth"
+import {
+  emailCodeRequestEndpoint,
+  emailCodeVerifyEndpoint,
+} from "../lib/email-code"
 
 const NO_PASSWORD_OPERATIONS = new Set([
   "login",
@@ -13,9 +17,10 @@ const NO_PASSWORD_OPERATIONS = new Set([
 ])
 
 /**
- * Business owners. They sign in only with Google: the OAuth endpoints below
- * find or create the user and start a normal Payload session, so `req.user`
- * works everywhere (server actions, access control, REST).
+ * Business owners and reviewers. They sign in with Google or with a one-time
+ * code sent by email (src/lib/email-code.ts). Both find or create the user by
+ * email and start a normal Payload session, so `req.user` works everywhere
+ * (server actions, access control, REST).
  *
  * Payload's JWT sessions need the local strategy enabled, so each user gets a
  * random password nobody knows, and password login/reset is blocked.
@@ -50,19 +55,24 @@ export const Users: CollectionConfig = {
     delete: isPayloadAdmin,
     unlock: isPayloadAdmin,
   },
-  endpoints: [googleStartEndpoint, googleCallbackEndpoint],
+  endpoints: [
+    googleStartEndpoint,
+    googleCallbackEndpoint,
+    emailCodeRequestEndpoint,
+    emailCodeVerifyEndpoint,
+  ],
   hooks: {
     beforeOperation: [
       ({ operation, args }) => {
         if (NO_PASSWORD_OPERATIONS.has(operation)) {
-          throw new APIError("Business owners sign in with Google.", 403)
+          throw new APIError("Sign in with Google or an emailed code.", 403)
         }
         return args
       },
     ],
   },
   fields: [
-    // Email is added by `auth`. It comes from Google and is verified there.
+    // Email is added by `auth`. It is proven by Google or by an emailed code.
     { name: "name", type: "text", maxLength: 120 },
     { name: "avatarUrl", type: "text", maxLength: 500 },
     {
