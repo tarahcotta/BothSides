@@ -13,6 +13,7 @@ import {
   validateOptionalUrl,
 } from "../lib/case-utils"
 import { EVIDENCE_MAX_RECORDS } from "../lib/evidence-rules"
+import { EDIT_REASON_MAX } from "../lib/case-types"
 import { maskReviewerName } from "../lib/moderation"
 import {
   EVIDENCE_DESCRIPTION_MAX,
@@ -62,6 +63,29 @@ const idOf = (value: unknown) =>
   value && typeof value === "object"
     ? (value as { id: string | number }).id
     : (value as string | number | null | undefined)
+
+/** A fresh short slug; retries in the rare case the code is already taken. */
+async function uniqueSlug(businessName: string, req: PayloadRequest) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const slug = caseSlug(businessName)
+    const taken = await req.payload.count({
+      collection: "cases",
+      where: { slug: { equals: slug } },
+      overrideAccess: true,
+      req,
+    })
+    if (!taken.totalDocs) return slug
+  }
+  throw new APIError("Couldn't create a link for this case. Try again.", 500)
+}
+
+/** Optional note from the owner on why they edited, passed via req.context. */
+function editReasonFrom(req: PayloadRequest) {
+  const value = req.context?.editReason
+  if (typeof value !== "string") return null
+  const reason = value.replace(/\s+/g, " ").trim().slice(0, EDIT_REASON_MAX)
+  return reason || null
+}
 
 /**
  * Owners may only attach files they uploaded themselves, so nobody can borrow
@@ -214,7 +238,7 @@ export const Cases: CollectionConfig = {
           throw new APIError("You can't publish cases for this business.", 403)
         }
         await assertOwnsEvidence(data.evidence, ownerId, req)
-        return { ...data, slug: caseSlug(business.name) }
+        return { ...data, slug: await uniqueSlug(business.name, req) }
       },
     ],
     beforeChange: [
@@ -235,7 +259,7 @@ export const Cases: CollectionConfig = {
           ...(data.moderationStatus === "visible" ? { hiddenAt: null } : {}),
         }
       },
-      ({ data, operation, originalDoc }) => {
+      ({ data, operation, originalDoc, req }) => {
         if (operation !== "update" || !originalDoc) return data
         // Payload passes only the submitted fields; fill the rest from the
         // stored document before comparing.
@@ -255,7 +279,8 @@ export const Cases: CollectionConfig = {
                 (row as { evidence?: unknown }).evidence,
               ),
             })),
-            { ...before, replacedAt: now },
+            // The reason belongs to the edit that replaced this version.
+            { ...before, replacedAt: now, reason: editReasonFrom(req) },
           ],
         }
       },
@@ -486,6 +511,13 @@ export const Cases: CollectionConfig = {
       labels: { singular: "Earlier version", plural: "Earlier versions" },
       fields: [
         { name: "replacedAt", type: "date", required: true },
+        {
+          // Optional, owner-written: why they made the edit that replaced
+          // this version. Shown publicly as the business's own words.
+          name: "reason",
+          type: "text",
+          maxLength: EDIT_REASON_MAX,
+        },
         {
           name: "platform",
           type: "select",
