@@ -242,7 +242,6 @@ export const Cases: CollectionConfig = {
       },
     ],
     beforeChange: [
-      ({ data, operation, originalDoc, req }) => {
       ({ data, originalDoc }) => {
         const reviewer = data.reviewer ?? originalDoc?.reviewer
         const showFull =
@@ -260,7 +259,7 @@ export const Cases: CollectionConfig = {
           ...(data.moderationStatus === "visible" ? { hiddenAt: null } : {}),
         }
       },
-      ({ data, operation, originalDoc }) => {
+      ({ data, operation, originalDoc, req }) => {
         if (operation !== "update" || !originalDoc) return data
         // Payload passes only the submitted fields; fill the rest from the
         // stored document before comparing.
