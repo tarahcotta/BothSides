@@ -107,3 +107,35 @@ export type OwnerSession = {
   profile: BusinessProfile | null
   cases: CaseFile[]
 }
+
+/** The reviewer's published reply to a case, as readers see it. */
+export type ReviewerReply = {
+  response: string
+  /** Formatted date it went public. */
+  published: string
+  /** Formatted date of the last edit after publishing; unset if never. */
+  updated?: string
+  /** Earlier wordings, newest first. */
+  revisions: { id: string; replaced: string; response: string }[]
+}
+
+/** What the signed-in visitor's own reply to a case looks like to them. */
+export type OwnReviewerReply = {
+  id: string
+  response: string
+  status: "pending" | "published" | "declined"
+  claimCode: string
+  codeAdded: boolean
+  declineReason?: string
+}
+
+export type ReviewerState =
+  | { signedIn: false }
+  | { signedIn: true; isOwner: true }
+  | {
+      signedIn: true
+      isOwner: false
+      reply: OwnReviewerReply | null
+      /** Someone else's reply is already public on this case. */
+      answeredByOther: boolean
+    }

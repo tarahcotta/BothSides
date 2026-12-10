@@ -9,7 +9,8 @@ import {
 } from "payload/shared"
 
 /**
- * Google sign-in for business owners, as two Payload endpoints on `users`:
+ * Google sign-in for business owners (and reviewers replying to a case), as
+ * two Payload endpoints on `users`:
  *
  *   GET /api/users/oauth/google           -> redirects to Google
  *   GET /api/users/oauth/google/callback  -> signs the owner in, back to the app
@@ -27,6 +28,10 @@ const STATE_COOKIE = "bothsides-oauth-state"
 const VERIFIER_COOKIE = "bothsides-oauth-verifier"
 const NEXT_COOKIE = "bothsides-oauth-next"
 const NEXT_ROUTES = new Set(["setup-profile", "new-case", "business-profile"])
+/** Reviewers signing in to reply to a case come back to its reply page. */
+const RESPOND_NEXT = /^respond:([a-z0-9-]{1,80})$/
+const isAllowedNext = (value: string) =>
+  NEXT_ROUTES.has(value) || RESPOND_NEXT.test(value)
 const GOOGLE_ISSUER = new URL("https://accounts.google.com")
 
 type AuthError =
@@ -114,7 +119,16 @@ function appRedirect(
   cookies: string[] = [],
 ) {
   const query = error ? `?auth_error=${error}` : ""
-  return redirect(`/#${route}${query}`, [...clearTempCookies(req), ...cookies])
+  // A reviewer who started from a case's reply page goes back there, even
+  // when sign-in fails, instead of to the business setup form.
+  const next = error
+    ? (req.searchParams?.get("next") ?? parseCookies(req.headers).get(NEXT_COOKIE) ?? "")
+    : route
+  const respond = RESPOND_NEXT.exec(next)
+  const location = respond
+    ? `/cases/${respond[1]}/respond${query}`
+    : `/#${route}${query}`
+  return redirect(location, [...clearTempCookies(req), ...cookies])
 }
 
 export const googleStartEndpoint: Endpoint = {
@@ -137,7 +151,7 @@ export const googleStartEndpoint: Endpoint = {
     }
 
     const requested = req.searchParams?.get("next") ?? ""
-    const next = NEXT_ROUTES.has(requested) ? requested : ""
+    const next = isAllowedNext(requested) ? requested : ""
     // In Figma Make preview the platform relays the callback by state prefix.
     const state = `${process.env.FIGMA_PREVIEW_OAUTH_STATE_PREFIX ?? ""}${oidc.randomState()}`
     const verifier = oidc.randomPKCECodeVerifier()
@@ -249,11 +263,14 @@ export const googleCallbackEndpoint: Endpoint = {
         req,
       })
       const requested = cookies.get(NEXT_COOKIE) ?? ""
-      const route = !profiles.totalDocs
-        ? "setup-profile"
-        : NEXT_ROUTES.has(requested)
-          ? requested
-          : "business-profile"
+      // Reviewers don't need a business profile to reply.
+      const route = RESPOND_NEXT.test(requested)
+        ? requested
+        : !profiles.totalDocs
+          ? "setup-profile"
+          : NEXT_ROUTES.has(requested)
+            ? requested
+            : "business-profile"
       return appRedirect(req, route, undefined, [authCookie])
     } catch (error) {
       req.payload.logger.error({

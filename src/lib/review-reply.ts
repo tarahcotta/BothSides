@@ -32,8 +32,9 @@ export const platformReplyRules: Record<
 
 /**
  * The suggested public reply. It thanks the reviewer, doesn't argue the facts
- * (the case page does that), doesn't name the reviewer, and only mentions
- * records when the case actually lists some.
+ * (the case page does that), doesn't name the reviewer, only mentions records
+ * when the case actually lists some, and invites the reviewer to reply on
+ * the case page, which is how most reviewers will find it.
  */
 export function suggestedReply(
   item: Pick<CaseFile, "evidence">,
@@ -50,7 +51,7 @@ export function suggestedReply(
   // platforms that auto-link URLs pick it up cleanly.
   return [
     "Thank you for taking the time to share this. We’re sorry this visit didn’t go the way you hoped, and we’d still welcome the chance to talk it through with you directly.",
-    `So that anyone reading can see both sides, we’ve posted ${what}:`,
+    `So that anyone reading can see both sides, we’ve posted ${what}. You’re welcome to add your side on the same page:`,
     link,
   ].join("\n")
 }

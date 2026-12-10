@@ -4,6 +4,7 @@ import { PublicCasePage } from "../../BothSidesApp"
 import { normalizeSlug } from "@/lib/case-utils"
 import { isPayloadUnavailable, toCaseFile } from "@/lib/cases"
 import { findBySlug } from "@/lib/payload"
+import { loadReviewerReply } from "@/lib/reviewer-replies"
 import type { Case } from "@/payload-types"
 import { loadPublicCase } from "@/lib/cases"
 
@@ -44,5 +45,6 @@ export default async function CasePage({ params }: Props) {
   }
   const item = await loadCase(slug)
   if (!item) notFound()
-  return <PublicCasePage item={item} />
+  const reviewerReply = await loadReviewerReply(item.id)
+  return <PublicCasePage item={item} reviewerReply={reviewerReply} />
 }

@@ -1,0 +1,476 @@
+'use client'
+
+import { FormEvent, useEffect, useState } from "react"
+import {
+  ArrowLeft,
+  Check,
+  Clipboard,
+  ExternalLink,
+  LoaderCircle,
+  Lock,
+} from "lucide-react"
+import type {
+  CaseFile,
+  OwnReviewerReply,
+  ReviewerState,
+} from "@/lib/case-types"
+import {
+  REVIEWER_RESPONSE_MAX,
+  REVIEWER_RESPONSE_MIN,
+  claimLine,
+  editReviewSteps,
+} from "@/lib/reviewer-rules"
+import {
+  getReviewerState,
+  markClaimCodeAdded,
+  saveReviewerReply,
+  withdrawReviewerReply,
+} from "./reviewer-actions"
+
+type CaseSummary = Pick<
+  CaseFile,
+  "businessName" | "reviewer" | "rating" | "review" | "platform" | "reviewUrl" | "date"
+> & { slug: string }
+
+const AUTH_ERRORS: Record<string, string> = {
+  not_configured: "Google sign-in isn’t switched on yet.",
+  cancelled: "Sign-in was cancelled. Try again whenever you’re ready.",
+  expired: "That sign-in link expired. Start again below.",
+  unverified: "Google hasn’t verified that email address.",
+  failed: "We couldn’t finish signing you in. Try again.",
+}
+
+const card =
+  "rounded-[var(--radius-card)] border border-border bg-card p-6 sm:p-8"
+
+function Steps({ current }: { current: 1 | 2 | 3 | 4 }) {
+  const steps = ["Write your side", "Prove it’s your review", "We check, then publish"]
+  return (
+    <ol className="mt-6 grid gap-2 sm:grid-cols-3" aria-label="Steps">
+      {steps.map((label, index) => {
+        const step = index + 1
+        const done = step < current
+        const active = step === current
+        return (
+          <li
+            key={label}
+            aria-current={active ? "step" : undefined}
+            className={`flex items-center gap-2 rounded-[var(--radius-card)] px-3 py-2 text-sm ${
+              active
+                ? "bg-primary text-primary-foreground"
+                : done
+                  ? "bg-success-soft text-success-foreground"
+                  : "bg-surface-subtle text-muted-foreground"
+            }`}
+          >
+            <span className="grid size-6 flex-none place-items-center rounded-full bg-card/20 text-xs font-bold">
+              {done ? <Check aria-hidden="true" className="size-4" /> : step}
+            </span>
+            {label}
+            {done && <span className="sr-only">(done)</span>}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function ReplyForm({
+  slug,
+  reply,
+  onSaved,
+  onSignIn,
+}: {
+  slug: string
+  reply: OwnReviewerReply | null
+  onSaved: (reply: OwnReviewerReply) => void
+  onSignIn: () => void
+}) {
+  const [text, setText] = useState(reply?.response ?? "")
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
+  const length = text.trim().length
+  const isPublic = reply?.status === "published"
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    setSaving(true)
+    setError(null)
+    setSaved(false)
+    const result = await saveReviewerReply(slug, { response: text })
+    setSaving(false)
+    if (!result.ok) {
+      if (result.code === "signin") return onSignIn()
+      setError(result.fieldErrors?.response ?? result.error)
+      return
+    }
+    setSaved(true)
+    onSaved(result.reply)
+  }
+
+  return (
+    <form onSubmit={submit} className="grid gap-3" noValidate>
+      <label className="field">
+        <span className="field-label">Your side of what happened</span>
+        <textarea
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value)
+            setSaved(false)
+          }}
+          rows={8}
+          maxLength={REVIEWER_RESPONSE_MAX}
+          aria-invalid={Boolean(error)}
+          aria-describedby="reply-hint reply-count"
+          className="rounded-[var(--radius-card)] border border-border bg-input-background p-3 leading-relaxed"
+        />
+        <span id="reply-hint" className="field-hint">
+          This will be public, next to the business’s case. Stick to what
+          happened. Don’t include phone numbers, addresses, or other private
+          details, yours or anyone else’s.
+        </span>
+      </label>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span
+          id="reply-count"
+          className={`text-xs ${length > 0 && length < REVIEWER_RESPONSE_MIN ? "text-destructive" : "text-muted-foreground"}`}
+        >
+          {length.toLocaleString("en-US")} / {REVIEWER_RESPONSE_MAX.toLocaleString("en-US")}
+          {length > 0 && length < REVIEWER_RESPONSE_MIN &&
+            ` · at least ${REVIEWER_RESPONSE_MIN}`}
+        </span>
+        <button type="submit" className="btn btn-primary" disabled={saving}>
+          {saving && <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />}
+          {reply ? "Save changes" : "Continue"}
+        </button>
+      </div>
+      {isPublic && (
+        <p className="text-xs text-muted-foreground">
+          Your reply is public. If you change it, readers can still see the
+          earlier wording, just like edits the business makes to its case.
+        </p>
+      )}
+      <p aria-live="polite" className="text-sm">
+        {error && <span className="text-destructive">{error}</span>}
+        {saved && !error && <span className="text-success-foreground">Saved.</span>}
+      </p>
+    </form>
+  )
+}
+
+function ClaimCode({
+  item,
+  reply,
+  onUpdated,
+  onSignIn,
+}: {
+  item: CaseSummary
+  reply: OwnReviewerReply
+  onUpdated: (reply: OwnReviewerReply) => void
+  onSignIn: () => void
+}) {
+  const line = claimLine(reply.claimCode)
+  const [copied, setCopied] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(line)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2500)
+    } catch {
+      setError("Couldn’t copy. Select the line and copy it yourself.")
+    }
+  }
+
+  const confirm = async () => {
+    setBusy(true)
+    setError(null)
+    const result = await markClaimCodeAdded(item.slug)
+    setBusy(false)
+    if (!result.ok) {
+      if (result.code === "signin") return onSignIn()
+      return setError(result.error)
+    }
+    onUpdated(result.reply)
+  }
+
+  return (
+    <div className="grid gap-4">
+      <p className="leading-relaxed text-muted-foreground">
+        Anyone can say they wrote a review. To show it’s really you, add this
+        line to your {item.platform} review. Only the person who posted a
+        review can edit it, so the business can’t fake this step.
+      </p>
+      <ol className="grid list-decimal gap-1 pl-5 text-sm">
+        {editReviewSteps[item.platform].map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+      <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] bg-surface-subtle p-4">
+        <code className="font-mono text-lg font-bold tracking-wide" aria-label={`Claim line: ${line}`}>
+          {line}
+        </code>
+        <button type="button" className="btn btn-secondary btn-small" onClick={copy}>
+          {copied ? <Check aria-hidden="true" className="size-4" /> : <Clipboard aria-hidden="true" className="size-4" />}
+          {copied ? "Copied" : "Copy"}
+        </button>
+        <span aria-live="polite" className="sr-only">
+          {copied ? "Copied to clipboard" : ""}
+        </span>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        You can delete the line from your review once your reply is public.
+        Usually that’s within two working days.
+      </p>
+      <div className="flex flex-wrap gap-3">
+        {item.reviewUrl && (
+          <a className="btn btn-secondary" href={item.reviewUrl} target="_blank" rel="noreferrer">
+            Open your review <ExternalLink aria-hidden="true" className="size-4" />
+          </a>
+        )}
+        <button type="button" className="btn btn-primary" onClick={confirm} disabled={busy}>
+          {busy && <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />}
+          I’ve added the line
+        </button>
+      </div>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    </div>
+  )
+}
+
+function Withdraw({ slug, onDone }: { slug: string; onDone: () => void }) {
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  if (!asking) {
+    return (
+      <button type="button" className="btn btn-ghost btn-small self-start" onClick={() => setAsking(true)}>
+        Remove my reply
+      </button>
+    )
+  }
+  return (
+    <div className="grid gap-2 rounded-[var(--radius-card)] bg-surface-subtle p-4" role="group" aria-label="Confirm removal">
+      <p className="text-sm">
+        Remove your reply? The case will say you haven’t replied, and you’d
+        need a new code to reply again.
+      </p>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className="btn btn-primary btn-small"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true)
+            const result = await withdrawReviewerReply(slug)
+            setBusy(false)
+            if (!result.ok) return setError(result.error)
+            onDone()
+          }}
+        >
+          Yes, remove it
+        </button>
+        <button type="button" className="btn btn-ghost btn-small" onClick={() => setAsking(false)}>
+          Keep it
+        </button>
+      </div>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    </div>
+  )
+}
+
+/** /cases/[slug]/respond: the reviewer adds their side to a case. */
+export function ReviewerRespond({ item }: { item: CaseSummary }) {
+  const [state, setState] = useState<ReviewerState | null>(null)
+  const [authError, setAuthError] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
+  const signInHref = `/api/users/oauth/google?next=${encodeURIComponent(`respond:${item.slug}`)}`
+
+  const load = async () => {
+    try {
+      setState(await getReviewerState(item.slug))
+    } catch {
+      setState({ signedIn: false })
+    }
+  }
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const code = params.get("auth_error")
+    if (code) {
+      setAuthError(AUTH_ERRORS[code] ?? AUTH_ERRORS.failed)
+      window.history.replaceState(null, "", window.location.pathname)
+    }
+    void load()
+  }, [])
+
+  const setReply = (reply: OwnReviewerReply | null) =>
+    setState((current) =>
+      current?.signedIn && !current.isOwner
+        ? { ...current, reply, answeredByOther: false }
+        : current,
+    )
+  const signInAgain = () => setState({ signedIn: false })
+
+  const caseLink = `/cases/${item.slug}`
+  let body: React.ReactNode
+  if (!state) {
+    body = (
+      <p className="flex items-center gap-2 text-muted-foreground" role="status">
+        <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> Loading…
+      </p>
+    )
+  } else if (!state.signedIn) {
+    body = (
+      <div className="grid gap-4">
+        <h2 className="text-xl font-bold">Sign in to reply</h2>
+        <p className="leading-relaxed text-muted-foreground">
+          Signing in lets you come back to edit or remove your reply. Readers
+          see your reply under the name on your review, not your Google name
+          or email.
+        </p>
+        {authError && (
+          <p role="alert" className="rounded-[var(--radius-card)] bg-review-soft p-3 text-sm">
+            {authError}
+          </p>
+        )}
+        <a className="btn btn-google btn-large self-start" href={signInHref}>
+          Continue with Google
+        </a>
+      </div>
+    )
+  } else if (state.isOwner) {
+    body = (
+      <div className="grid gap-3">
+        <h2 className="text-xl font-bold">You published this case</h2>
+        <p className="leading-relaxed text-muted-foreground">
+          This page is for the person who wrote the review. If you want them
+          to reply, your public reply under the review links to the case, and
+          the case invites them to add their side.
+        </p>
+        <a className="text-link" href={caseLink}>
+          <ArrowLeft aria-hidden="true" className="size-4" /> Back to the case
+        </a>
+      </div>
+    )
+  } else if (state.answeredByOther) {
+    body = (
+      <div className="grid gap-3">
+        <h2 className="text-xl font-bold">The reviewer has already replied</h2>
+        <p className="leading-relaxed text-muted-foreground">
+          A reply confirmed as coming from the reviewer is already on this
+          case. If you wrote this review and that reply isn’t yours, contact
+          us so we can look into it.
+        </p>
+        <a className="text-link" href={caseLink}>
+          <ArrowLeft aria-hidden="true" className="size-4" /> Read it on the case
+        </a>
+      </div>
+    )
+  } else {
+    const reply = state.reply
+    const step: 1 | 2 | 3 | 4 = !reply
+      ? 1
+      : reply.status === "published"
+        ? 4
+        : !reply.codeAdded || reply.status === "declined"
+          ? 2
+          : 3
+    body = (
+      <div className="grid gap-6">
+        <Steps current={step} />
+        {reply?.status === "declined" && (
+          <div role="alert" className="rounded-[var(--radius-card)] bg-review-soft p-4 text-sm">
+            <strong className="block">We couldn’t confirm this is your review.</strong>
+            {reply.declineReason ?? "We didn’t find the line in the review."} Check
+            the line is in your review exactly as shown, then tell us again.
+          </div>
+        )}
+        {!reply && (
+          <ReplyForm slug={item.slug} reply={null} onSaved={setReply} onSignIn={signInAgain} />
+        )}
+        {reply && step === 2 && (
+          <ClaimCode item={item} reply={reply} onUpdated={setReply} onSignIn={signInAgain} />
+        )}
+        {reply && step === 3 && (
+          <div role="status" className="grid gap-1 rounded-[var(--radius-card)] bg-surface-subtle p-4">
+            <strong>We’re checking your review</strong>
+            <span className="text-sm text-muted-foreground">
+              We’ll look for <code className="font-mono">{claimLine(reply.claimCode)}</code> in
+              your {item.platform} review, usually within two working days. Until
+              then your reply isn’t public. Come back to this page to see where it is.
+            </span>
+          </div>
+        )}
+        {reply?.status === "published" && (
+          <div role="status" className="grid gap-1 rounded-[var(--radius-card)] bg-success-soft p-4 text-success-foreground">
+            <strong>Your reply is public</strong>
+            <span className="text-sm">
+              It shows under your review on the case. You can remove the code
+              line from your {item.platform} review now.{" "}
+              <a className="font-bold underline" href={caseLink}>See it on the case</a>
+            </span>
+          </div>
+        )}
+        {reply && (
+          <div className="grid gap-3 border-t border-border pt-6">
+            {editing ? (
+              <ReplyForm
+                slug={item.slug}
+                reply={reply}
+                onSaved={(saved) => {
+                  setReply(saved)
+                  setEditing(false)
+                }}
+                onSignIn={signInAgain}
+              />
+            ) : (
+              <>
+                <h3 className="text-sm font-bold">Your reply</h3>
+                <p className="whitespace-pre-line leading-relaxed">{reply.response}</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="btn btn-secondary btn-small" onClick={() => setEditing(true)}>
+                    Edit reply
+                  </button>
+                  <Withdraw slug={item.slug} onDone={() => setReply(null)} />
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <main className="detail-page">
+      <div className="detail-shell max-w-3xl">
+        <a className="back-link" href={caseLink}>
+          <ArrowLeft aria-hidden="true" className="size-4" /> Back to the case
+        </a>
+        <header className="mt-6">
+          <span className="text-xs font-bold tracking-wide text-muted-foreground">
+            REPLY AS THE REVIEWER
+          </span>
+          <h1 className="mt-2 text-3xl font-bold">
+            Add your side to {item.businessName}’s case
+          </h1>
+        </header>
+        <figure className="mt-6 rounded-[var(--radius-card)] bg-surface-subtle p-5">
+          <blockquote className="leading-relaxed">“{item.review}”</blockquote>
+          <figcaption className="mt-2 text-sm text-muted-foreground">
+            {item.rating}★ review by {item.reviewer} on {item.platform}
+          </figcaption>
+        </figure>
+        <section className={`${card} mt-6`}>{body}</section>
+        <p className="mt-4 flex items-start gap-2 text-xs text-muted-foreground">
+          <Lock aria-hidden="true" className="mt-px size-4 flex-none" />
+          Your Google name and email stay private. Only BothSides admins see
+          them, and only to check replies.
+        </p>
+      </div>
+    </main>
+  )
+}
