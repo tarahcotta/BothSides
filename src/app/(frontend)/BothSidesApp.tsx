@@ -20,6 +20,7 @@ import {
   ChevronDown,
   Clipboard,
   ExternalLink,
+  EyeOff,
   LoaderCircle,
   FileCheck2,
   FileText,
@@ -77,6 +78,7 @@ import {
   labelFromFileName,
   uploadEvidence,
 } from "./evidence-upload"
+import { EvidenceReview } from "./EvidenceReview"
 
 /** Payload endpoint that starts Google sign-in (see src/lib/google-oauth.ts). */
 const GOOGLE_SIGN_IN = "/api/users/oauth/google"
@@ -1117,13 +1119,16 @@ type DraftEvidence = {
   key: string
   label: string
   /** Set for uploads; name-only records have no status. */
-  status?: "uploading" | "done" | "error"
+  /** "review": picked but not uploaded until the owner checks it. */
+  status?: "review" | "uploading" | "done" | "error"
   localName?: string
   localSize?: number
   previewUrl?: string
   source?: File
   file?: EvidenceFile
   error?: string
+  /** Areas the owner blacked out before uploading. */
+  blackedOut?: number
   /** Already on the published case: public, so never deleted from here. */
   published?: boolean
 }
@@ -1185,6 +1190,9 @@ function NewCase({
   }, [])
 
   const uploading = evidence.some((item) => item.status === "uploading")
+  const toCheck = evidence.filter((item) => item.status === "review")
+  const [reviewingKey, setReviewingKey] = useState<string | null>(null)
+  const reviewing = toCheck.find((item) => item.key === reviewingKey)
   const fileCount = evidence.filter((item) => item.status).length
 
   const patchEvidence = (key: string, patch: Partial<DraftEvidence>) =>
@@ -1222,14 +1230,45 @@ function NewCase({
         localName: file.name,
         localSize: file.size,
         previewUrl,
-        status: "uploading",
+        status: "review",
         source: file,
       })
     }
     setFileErrors(errors)
     if (!added.length) return
     setEvidence((current) => [...current, ...added])
-    for (const item of added) void startUpload(item)
+    // Nothing uploads until the owner has looked at it for private details.
+    setReviewingKey(reviewing?.key ?? added[0].key)
+  }
+
+  const nextToCheck = (doneKey: string) =>
+    toCheck.find((item) => item.key !== doneKey)?.key ?? null
+
+  const approveFile = (item: DraftEvidence, prepared: File, blackedOut: number) => {
+    let previewUrl = item.previewUrl
+    if (prepared.type.startsWith("image/")) {
+      // Show the blacked-out copy, which is what readers will get.
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl)
+        previewUrls.current.delete(previewUrl)
+      }
+      previewUrl = URL.createObjectURL(prepared)
+      previewUrls.current.add(previewUrl)
+    }
+    const next = { ...item, source: prepared, previewUrl, blackedOut }
+    patchEvidence(item.key, {
+      source: prepared,
+      previewUrl,
+      blackedOut,
+      localSize: prepared.size,
+    })
+    setReviewingKey(nextToCheck(item.key))
+    void startUpload(next)
+  }
+
+  const discardFile = (key: string) => {
+    setReviewingKey(nextToCheck(key))
+    removeEvidence(key)
   }
 
   const startUpload = async (item: DraftEvidence) => {
@@ -1287,7 +1326,12 @@ function NewCase({
   const evidencePayload = () =>
     // Failed uploads are left out; the form keeps showing them.
     evidence
-      .filter((item) => item.status !== "error" && item.status !== "uploading")
+      .filter(
+        (item) =>
+          item.status !== "error" &&
+          item.status !== "uploading" &&
+          item.status !== "review",
+      )
       .map((item) => ({
         label:
           item.label.trim() ||
@@ -1310,6 +1354,10 @@ function NewCase({
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     if (uploading) return
+    if (toCheck.length) {
+      setReviewingKey(toCheck[0].key)
+      return
+    }
     if (existing) {
       if (unchanged) {
         setFailure({ ok: false, error: "Nothing has changed yet." })
@@ -1626,9 +1674,10 @@ function NewCase({
             <div className="section-content">
               <h2>Records that back this up</h2>
               <p>
-                Upload the records that support your statement. Readers can
-                open every file you attach. Black out customer names, card
-                numbers, and other private details before you upload.
+                Upload the records that support your statement. Anyone with
+                the link can open every file you attach, so you’ll check each
+                one for private details, and black them out, before it
+                uploads.
               </p>
               <label
                 className={`evidence-dropzone${dragging ? " dragging" : ""}`}
@@ -1697,7 +1746,9 @@ function NewCase({
                       className={
                         item.status === "error"
                           ? "upload-error"
-                          : item.status
+                          : item.status === "review"
+                            ? "needs-check"
+                            : item.status
                             ? "has-file"
                             : "no-file"
                       }
@@ -1727,7 +1778,19 @@ function NewCase({
                           }
                         />
                         <span aria-live="polite">
-                          {item.status === "uploading" ? (
+                          {item.status === "review" ? (
+                            <>
+                              <EyeOff size={iconSize.xs} aria-hidden="true" />
+                              Not uploaded. Check it for private details first.
+                              <button
+                                type="button"
+                                className="retry-link"
+                                onClick={() => setReviewingKey(item.key)}
+                              >
+                                Check file
+                              </button>
+                            </>
+                          ) : item.status === "uploading" ? (
                             <>Uploading {item.localName}…</>
                           ) : item.status === "error" ? (
                             <>
@@ -1748,6 +1811,9 @@ function NewCase({
                               <FileCheck2 size={iconSize.xs} aria-hidden="true" />
                               {item.localName} ·{" "}
                               {formatBytes(item.file?.size ?? item.localSize ?? 0)}
+                              {item.blackedOut
+                                ? ` · ${item.blackedOut} ${item.blackedOut === 1 ? "area" : "areas"} blacked out`
+                                : ""}
                             </>
                           ) : (
                             <>
@@ -1822,10 +1888,19 @@ function NewCase({
             </div>
             <Button
               type="submit"
+              onClick={(event) => {
+                // Unchecked files come first, before form validation.
+                if (toCheck.length) {
+                  event.preventDefault()
+                  setReviewingKey(toCheck[0].key)
+                }
+              }}
               disabled={pending || uploading}
               aria-busy={pending || uploading}
             >
-              {uploading
+              {toCheck.length
+                ? `Check ${toCheck.length} ${toCheck.length === 1 ? "file" : "files"} first`
+                : uploading
                 ? "Waiting for uploads…"
                 : pending
                   ? editing
@@ -1842,6 +1917,19 @@ function NewCase({
             next={editing ? "business-profile" : "new-case"}
           />
         </form>
+        {reviewing?.source && (
+          <EvidenceReview
+            key={reviewing.key}
+            file={reviewing.source}
+            position={toCheck.indexOf(reviewing) + 1}
+            total={toCheck.length}
+            onApprove={(prepared, blackedOut) =>
+              approveFile(reviewing, prepared, blackedOut)
+            }
+            onDiscard={() => discardFile(reviewing.key)}
+            onLater={() => setReviewingKey(null)}
+          />
+        )}
       </div>
     </main>
   )
