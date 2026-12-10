@@ -165,6 +165,7 @@ export interface Config {
     'business-profiles': BusinessProfile;
     cases: Case;
     'evidence-files': EvidenceFile;
+    'reviewer-responses': ReviewerResponse;
     'case-reports': CaseReport;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -182,6 +183,7 @@ export interface Config {
     'business-profiles': BusinessProfilesSelect<false> | BusinessProfilesSelect<true>;
     cases: CasesSelect<false> | CasesSelect<true>;
     'evidence-files': EvidenceFilesSelect<false> | EvidenceFilesSelect<true>;
+    'reviewer-responses': ReviewerResponsesSelect<false> | ReviewerResponsesSelect<true>;
     'case-reports': CaseReportsSelect<false> | CaseReportsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -656,6 +658,57 @@ export interface EvidenceFile {
   focalY?: number | null;
 }
 /**
+ * To check a reply: open its case, follow “View the original review”, and look for the claim code in the review text. Publish only if it’s there.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviewer-responses".
+ */
+export interface ReviewerResponse {
+  id: string;
+  case: string | Case;
+  author?: (string | null) | User;
+  status: 'pending' | 'published' | 'declined';
+  /**
+   * Must appear in the original review before you publish.
+   */
+  claimCode?: string | null;
+  codeAddedAt?: string | null;
+  /**
+   * Shown to the reviewer if you decline, e.g. “Code not found in the review.”
+   */
+  declineReason?: string | null;
+  response: string;
+  publishedAt?: string | null;
+  editedAt?: string | null;
+  revisions?:
+    | {
+        replacedAt: string;
+        response?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Reports from readers, reviewers and rights holders. Open reports need a decision: pick one, set the status to Resolved, and save. Hiding a case or taking down files happens as soon as you save.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -760,6 +813,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'evidence-files';
         value: string | EvidenceFile;
+      } | null)
+    | ({
+        relationTo: 'reviewer-responses';
+        value: string | ReviewerResponse;
       } | null);
   globalSlug?: string | null;
   user:
@@ -1093,6 +1150,32 @@ export interface EvidenceFilesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviewer-responses_select".
+ */
+export interface ReviewerResponsesSelect<T extends boolean = true> {
+  case?: T;
+  author?: T;
+  status?: T;
+  claimCode?: T;
+  codeAddedAt?: T;
+  declineReason?: T;
+  response?: T;
+  publishedAt?: T;
+  editedAt?: T;
+  revisions?:
+    | T
+    | {
+        replacedAt?: T;
+        response?: T;
+        id?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "case-reports_select".
  */
 export interface CaseReportsSelect<T extends boolean = true> {
@@ -1196,9 +1279,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files' | 'case-reports';
-    relatedCollection:
-      'admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files';
+    relatedCollection: 'admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files' | 'reviewer-responses' | 'case-reports';
     where?:
       | {
           [k: string]: unknown;
@@ -1220,9 +1301,7 @@ export interface CollectionQueryWidget {
  */
 export interface ActivityWidget {
   data?: {
-    excludedCollections?: ('admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files' | 'case-reports')[] | null;
-    excludedCollections?:
-      ('admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files')[] | null;
+    excludedCollections?: ('admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files' | 'reviewer-responses' | 'case-reports')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }

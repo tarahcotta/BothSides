@@ -157,10 +157,9 @@ function PageSurface({
   total: number
   width: number
   mode: Mode
-  boxes: RedactionBox[]
+  boxes: Box[]
   suggestions: Suggestion[]
   focused: number | null
-  boxes: Box[]
   /** 1-based number of a box among all boxes, for its accessible name. */
   boxNumber: (id: string) => number
   selected: string | null
@@ -274,7 +273,6 @@ function PageSurface({
           }}
         />
       ))}
-      {[...boxes, ...(draft ? [draft] : [])].map((box, key) => (
       {boxes.map((box) => {
         const isSelected = box.id === selected
         return (
@@ -655,7 +653,6 @@ export function EvidenceReview({
     }
   }
 
-  const pageCount = pages?.length ?? 0
   const acceptedBoxes: RedactionBox[] = suggestions
     .filter((item) => item.on)
     .map((item) => ({ page: item.page, ...item.box }))
@@ -826,7 +823,6 @@ export function EvidenceReview({
                     boxes={boxes.filter((box) => box.page === index)}
                     suggestions={suggestions.filter((item) => item.page === index)}
                     focused={focused}
-                    onAdd={(box) => setBoxes((current) => [...current, box])}
                     boxNumber={boxNumber}
                     selected={selected}
                     onAdd={addDrawn}

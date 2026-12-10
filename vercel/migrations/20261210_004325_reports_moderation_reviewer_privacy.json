@@ -4380,6 +4380,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "description": {
+          "name": "description",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "file_id": {
           "name": "file_id",
           "type": "uuid",
@@ -4492,6 +4498,12 @@
         },
         "label": {
           "name": "label",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -4611,6 +4623,12 @@
           "type": "timestamp(3) with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
         },
         "platform": {
           "name": "platform",
@@ -5121,6 +5139,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "description": {
+          "name": "description",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "file_id": {
           "name": "file_id",
           "type": "uuid",
@@ -5240,6 +5264,12 @@
         },
         "label": {
           "name": "label",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -5366,6 +5396,12 @@
           "type": "timestamp(3) with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
         },
         "platform": {
           "name": "platform",
@@ -9161,6 +9197,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "c6540175-868a-43d8-9775-70873ce2a93b",
+  "id": "ca0031db-089f-44c9-b59a-926e5e675e30",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

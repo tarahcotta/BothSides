@@ -17,6 +17,7 @@ BothSides gives small-business owners a fair way to answer a bad Google or Yelp 
 - **Check my statement.** A rule-based checker flags wording that reads as a rebuttal (accusations, speculation, private details, shouting) and offers a few undoable fixes. It never adds claims.
 - **Ready-to-post review reply.** After publishing, the owner sees a reply for Google or Yelp with the case link, sized to each platform's limits, with copy buttons.
 - **Owner editing with public history.** Owners can edit their side (statement and records) after publishing. The case shows "Updated <date>" and a public **Earlier versions** list. The customer's review, rating, and name can only be changed by an admin.
+- **Reviewer replies.** Every case shows whether the reviewer has replied. A reviewer can add their side at `/cases/<slug>/respond`: they sign in with Google, write a reply, and paste a claim code (`BothSides code: BS-XXXXXX`) into their original Google or Yelp review. An admin checks for the code and publishes the reply, which then shows under the review labeled **Confirmed as the reviewer**. Business owners can't reply to their own cases. Edits after publishing keep a public history.
 - **Reviewer names shortened.** Readers see "Dana K.", never the full name. The full name is admin-only (field access), and an admin can show it in full if the reviewer asks.
 - **Report this case.** Anyone can report a case at `/cases/<slug>/report` (or paste a link at `/report`), pick files to take down, and leave an optional email. Reports land in **Moderation → Reports** in `/admin`. Setting a report's decision hides or restores the case, or takes down or restores the files; readers see "File removed by BothSides after a report". When an owner edits a hidden case, a new report is opened so a moderator can restore it.
 - **Draft policies.** `/terms` and `/takedown` are drafts and say so on the page. They need a lawyer's review; items in [brackets] are still open.
@@ -107,6 +108,10 @@ Google doesn't allow wildcards, so register every host you sign in from (product
 ### First deploy: create the admin account
 
 On Vercel, `/admin` uses email and password. `/admin/create-first-user` stays open to anyone until the first admin exists, so **create the admin account right after the first deploy**.
+
+### Checking reviewer replies
+
+In `/admin`, open **Reviewer replies** and filter by status **Pending**. Replies with a **Code added at** time are ready. For each one, open its case, follow **View the original review**, and look for the claim code in the review text. Set the status to **Published** only if the code is there; otherwise set **Declined** and fill in **Decline reason**, which the reviewer sees. There are no email alerts yet, so check this list regularly.
 
 ## Rules for changes
 

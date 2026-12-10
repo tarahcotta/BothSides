@@ -12,7 +12,6 @@ import {
   safeRevalidate,
   validateOptionalUrl,
 } from "../lib/case-utils"
-import { EVIDENCE_MAX_RECORDS } from "../lib/evidence-rules"
 import { EDIT_REASON_MAX } from "../lib/case-types"
 import { maskReviewerName } from "../lib/moderation"
 import {
