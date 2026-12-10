@@ -24,6 +24,7 @@ import {
   LoaderCircle,
   FileCheck2,
   FileText,
+  Flag,
   Link2,
   MapPin,
   Menu,
@@ -210,6 +211,10 @@ const sampleCases: CaseFile[] = rawSampleCases.map((item) => ({
 }))
 
 function caseHref(item: CaseFile) {
+  // A hidden case 404s for everyone, so send its owner to the editor.
+  if (item.hidden && item.slug) {
+    return `/#edit-case?slug=${encodeURIComponent(item.slug)}`
+  }
   return item.slug ? `/cases/${item.slug}` : `/#case-detail?id=${item.id}`
 }
 
@@ -586,6 +591,13 @@ function CaseCard({ item }: { item: CaseFile }) {
         <span className="reviewer">— {item.reviewer}</span>
       </div>
       <div className="record-side">
+        {item.hidden && (
+          <span className="moderation-flag">
+            <EyeOff size={iconSize.xs} aria-hidden="true" /> Hidden by
+            BothSides after a report. Readers can’t see it. Edit it to fix the
+            problem and we’ll review it again.
+          </span>
+        )}
         <EvidenceBadge evidence={item.evidence} />
         <h3>{item.businessName}</h3>
         <p>{item.statement}</p>
@@ -727,17 +739,26 @@ function Home({
           </div>
         </section>
       </main>
-      <footer>
-        <a className="logo footer-logo" href="/#home">
-          <LogoMark />
-          BothSides
-        </a>
-        <p>Fair context, backed by records.</p>
-        <a className="back-link footer-about" href="/#about">
-          About
-        </a>
-      </footer>
+      <SiteFooter />
     </>
+  )
+}
+
+export function SiteFooter() {
+  return (
+    <footer>
+      <a className="logo footer-logo" href="/#home">
+        <LogoMark />
+        BothSides
+      </a>
+      <p>Fair context, backed by records.</p>
+      <nav className="footer-links" aria-label="Site policies">
+        <a href="/#about">About</a>
+        <a href="/terms">Terms</a>
+        <a href="/takedown">Takedown policy</a>
+        <a href="/report">Report a case</a>
+      </nav>
+    </footer>
   )
 }
 
@@ -1557,7 +1578,10 @@ function NewCase({
                     </div>
                   </Field>
                 </div>
-                <Field label="Reviewer name or username">
+                <Field
+                  label="Reviewer name or username"
+                  hint="Readers see a short form, like “Dana K.”, never the full name."
+                >
                   <input
                     name="reviewer"
                     required
@@ -1997,6 +2021,19 @@ function NewCase({
 
 function EvidenceRecord({ record }: { record: EvidenceItem }) {
   const file = record.file
+  if (!file && record.removed) {
+    return (
+      <li className="record-row no-file removed">
+        <div className="evidence-thumb" aria-hidden="true">
+          <EyeOff size={iconSize.md} />
+        </div>
+        <div>
+          <strong>{record.label}</strong>
+          <span>File removed by BothSides after a report.</span>
+        </div>
+      </li>
+    )
+  }
   if (!file) {
     return (
       <li className="record-row no-file">
@@ -2433,7 +2470,7 @@ function CaseDetail({
               <div>{item.reviewer.slice(0, 1)}</div>
               <span>
                 <strong>{item.reviewer}</strong>Public reviewer on{" "}
-                {item.platform}
+                {item.platform}. Name shortened by BothSides.
               </span>
             </div>
             {item.reviewUrl && (
@@ -2496,6 +2533,17 @@ function CaseDetail({
             check those records, remove reviews, or decide which side is right.
           </p>
         </div>
+        {item.slug && (
+          <div className="report-strip">
+            <p>
+              Does this case show private details, use a file that isn’t the
+              business’s to share, or target someone?
+            </p>
+            <a className="btn btn-secondary btn-small" href={`/cases/${item.slug}/report`}>
+              <Flag size={iconSize.sm} aria-hidden="true" /> Report this case
+            </a>
+          </div>
+        )}
       </div>
     </main>
   )
@@ -2628,6 +2676,23 @@ export function PublicCasePage({ item }: { item: CaseFile }) {
     <div className="app">
       <Header session={session} loaded={loaded} onSignOut={handleSignOut} />
       <CaseDetail item={item} ownerView={ownerView} canEdit={ownsCase} />
+      <SiteFooter />
+    </div>
+  )
+}
+
+/** Header and footer around a standalone page (terms, reports). */
+export function SitePage({ children }: { children: ReactNode }) {
+  const { session, loaded, setSession } = useOwnerSession()
+  const handleSignOut = async () => {
+    await signOut()
+    setSession(null)
+  }
+  return (
+    <div className="app">
+      <Header session={session} loaded={loaded} onSignOut={handleSignOut} />
+      {children}
+      <SiteFooter />
     </div>
   )
 }
