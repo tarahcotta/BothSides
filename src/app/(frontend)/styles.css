@@ -530,6 +530,19 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
 .signin-card > p { margin: calc(var(--spacing) * 2) 0 calc(var(--spacing) * 6); color: var(--muted-foreground); line-height: var(--leading-body); }
 .signin-card .notice { margin-top: 0; width: 100%; }
 .signin-fineprint { margin-top: calc(var(--spacing) * 4); color: var(--muted-foreground); font-size: var(--type-small); line-height: var(--leading-body); }
+/* Email one-time code sign-in (EmailCodeSignIn.tsx) */
+.signin-divider { width: 100%; margin: calc(var(--spacing) * 5) 0; display: flex; align-items: center; gap: calc(var(--spacing) * 3); color: var(--muted-foreground); font-size: var(--type-caption); }
+.signin-divider::before, .signin-divider::after { content: ""; flex: 1; border-top: var(--border-thin) solid var(--border); }
+.email-code { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--spacing) * 4); }
+.email-code .field { width: 100%; }
+.email-code .field-error { margin-top: 0; }
+.email-code-sent { color: var(--muted-foreground); line-height: var(--leading-body); overflow-wrap: anywhere; }
+.email-code-sent strong { color: var(--foreground); }
+.email-code-input { max-width: calc(var(--spacing) * 48); font-size: var(--type-title); font-variant-numeric: tabular-nums; letter-spacing: .3em; }
+.email-code-actions { display: flex; flex-wrap: wrap; gap: calc(var(--spacing) * 2) calc(var(--spacing) * 5); }
+.link-button { min-height: var(--hit-area); padding: 0; background: none; border: 0; color: var(--primary); font-size: var(--type-body-sm); font-weight: var(--weight-bold); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link-button:disabled { color: var(--muted-foreground); text-decoration: none; cursor: default; }
+.btn:disabled { opacity: .6; cursor: default; }
 .signed-in-as { margin-top: calc(var(--spacing) * 3); display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); color: var(--success-foreground); font-size: var(--type-small); }
 .loading-line { margin-top: calc(var(--spacing) * 8); color: var(--muted-foreground); }
 .account-chip { min-height: var(--hit-area-compact); display: inline-flex; align-items: center; gap: calc(var(--spacing) * 2); color: var(--muted-foreground); font: inherit; cursor: pointer; }

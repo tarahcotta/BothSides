@@ -1,5 +1,6 @@
 'use client'
 
+import { EmailCodeSignIn, SignInDivider } from "./EmailCodeSignIn"
 import { FormEvent, useEffect, useState } from "react"
 import {
   ArrowLeft,
@@ -427,7 +428,7 @@ export function ReviewerRespond({ item }: { item: CaseSummary }) {
         <h2 className="text-xl font-bold">Sign in to reply</h2>
         <p className="leading-relaxed text-muted-foreground">
           Signing in lets you come back to edit or remove your reply. Readers
-          see your reply under the name on your review, not your Google name
+          see your reply under the name on your review, not your account name
           or email.
         </p>
         {authError && (
@@ -435,9 +436,13 @@ export function ReviewerRespond({ item }: { item: CaseSummary }) {
             {authError}
           </p>
         )}
-        <a className="btn btn-google btn-large self-start" href={signInHref}>
-          Continue with Google
-        </a>
+        <div className="grid max-w-md justify-items-start">
+          <a className="btn btn-google btn-large" href={signInHref}>
+            Continue with Google
+          </a>
+          <SignInDivider />
+          <EmailCodeSignIn next={`respond:${item.slug}`} />
+        </div>
       </div>
     )
   } else if (state.isOwner) {
@@ -567,7 +572,7 @@ export function ReviewerRespond({ item }: { item: CaseSummary }) {
         <section className={`${card} mt-6`}>{body}</section>
         <p className="mt-4 flex items-start gap-2 text-xs text-muted-foreground">
           <Lock aria-hidden="true" className="mt-px size-4 flex-none" />
-          Your Google name and email stay private. Only BothSides admins see
+          Your account name and email stay private. Only BothSides admins see
           them, and only to check replies.
         </p>
       </div>

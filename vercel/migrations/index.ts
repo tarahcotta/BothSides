@@ -7,6 +7,7 @@ import * as migration_20261210_032942_edit_reason from './20261210_032942_edit_r
 import * as migration_20261210_175949_tone_edited from './20261210_175949_tone_edited';
 import * as migration_20261210_181029_evidence_source from './20261210_181029_evidence_source';
 import * as migration_20261210_183325_record_checks from './20261210_183325_record_checks';
+import * as migration_20261210_185445_email_login_codes from './20261210_185445_email_login_codes';
 
 export const migrations = [
   {
@@ -52,6 +53,11 @@ export const migrations = [
   {
     up: migration_20261210_183325_record_checks.up,
     down: migration_20261210_183325_record_checks.down,
-    name: '20261210_183325_record_checks'
+    name: '20261210_183325_record_checks',
+  },
+  {
+    up: migration_20261210_185445_email_login_codes.up,
+    down: migration_20261210_185445_email_login_codes.down,
+    name: '20261210_185445_email_login_codes'
   },
 ];

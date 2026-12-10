@@ -168,6 +168,7 @@ export interface Config {
     'reviewer-responses': ReviewerResponse;
     'case-reports': CaseReport;
     'record-checks': RecordCheck;
+    'email-login-codes': EmailLoginCode;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -187,6 +188,7 @@ export interface Config {
     'reviewer-responses': ReviewerResponsesSelect<false> | ReviewerResponsesSelect<true>;
     'case-reports': CaseReportsSelect<false> | CaseReportsSelect<true>;
     'record-checks': RecordChecksSelect<false> | RecordChecksSelect<true>;
+    'email-login-codes': EmailLoginCodesSelect<false> | EmailLoginCodesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -802,6 +804,38 @@ export interface RecordCheck {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "email-login-codes".
+ */
+export interface EmailLoginCode {
+  id: string;
+  email: string;
+  codeHash: string;
+  ipHash?: string | null;
+  expiresAt: string;
+  attempts?: number | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -867,6 +901,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'record-checks';
         value: string | RecordCheck;
+      } | null)
+    | ({
+        relationTo: 'email-login-codes';
+        value: string | EmailLoginCode;
       } | null);
   globalSlug?: string | null;
   user:
@@ -1259,6 +1297,21 @@ export interface RecordChecksSelect<T extends boolean = true> {
   answer?: T;
   reviewerResponse?: T;
   checkedAt?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "email-login-codes_select".
+ */
+export interface EmailLoginCodesSelect<T extends boolean = true> {
+  email?: T;
+  codeHash?: T;
+  ipHash?: T;
+  expiresAt?: T;
+  attempts?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

@@ -87,6 +87,7 @@ import {
 import { EvidenceReview } from "./EvidenceReview"
 import { EvidenceDescriptionField } from "./EvidenceDescriptionField"
 import { ReviewerSide } from "./ReviewerSide"
+import { EmailCodeSignIn, SignInDivider } from "./EmailCodeSignIn"
 import { trackEvent, visitSourceOf } from "@/lib/analytics"
 import { EDIT_REASON_MAX } from "@/lib/case-types"
 
@@ -94,6 +95,9 @@ import { EDIT_REASON_MAX } from "@/lib/case-types"
 const GOOGLE_SIGN_IN = "/api/users/oauth/google"
 const googleSignInHref = (next?: string) =>
   next ? `${GOOGLE_SIGN_IN}?next=${next}` : GOOGLE_SIGN_IN
+/** The app's sign-in page: Google or an emailed code. */
+const signInHref = (next?: string) =>
+  next ? `/#sign-in?next=${next}` : "/#sign-in"
 
 const AUTH_ERRORS: Record<string, { title: string; detail: string }> = {
   not_configured: {
@@ -106,7 +110,7 @@ const AUTH_ERRORS: Record<string, { title: string; detail: string }> = {
   },
   expired: {
     title: "That sign-in link expired.",
-    detail: "Start again with the Google button below.",
+    detail: "Start again below.",
   },
   unverified: {
     title: "Google hasn't verified that email address.",
@@ -248,8 +252,8 @@ function FormError({
           <span key={message}>{message}</span>
         ))}
         {result.code === "signin" && (
-          <a className="text-link" href={googleSignInHref(next)}>
-            Sign in with Google
+          <a className="text-link" href={signInHref(next)}>
+            Sign in again
           </a>
         )}
       </div>
@@ -290,9 +294,11 @@ function GoogleMark() {
 function SignInGate({
   next,
   authError,
+  title = "Sign in to set up your business",
 }: {
   next: string
   authError: string | null
+  title?: string
 }) {
   const error = authError
     ? (AUTH_ERRORS[authError] ?? AUTH_ERRORS.failed)
@@ -302,10 +308,11 @@ function SignInGate({
       <div className="signin-icon">
         <BadgeCheck size={iconSize.xl} />
       </div>
-      <h2 id="signin-title">Sign in to set up your business</h2>
+      <h2 id="signin-title">{title}</h2>
       <p>
-        Your Google account is how BothSides knows a case really comes from you.
-        Only you can edit your profile or publish cases for your business.
+        Signing in is how BothSides knows a case really comes from you. Only
+        you can edit your profile or publish cases for your business. No
+        password needed.
       </p>
       {error && (
         <div className="notice" role="alert">
@@ -319,9 +326,12 @@ function SignInGate({
       <a className="btn btn-google btn-large" href={googleSignInHref(next)}>
         <GoogleMark /> Continue with Google
       </a>
+      <SignInDivider />
+      <EmailCodeSignIn next={next} />
       <span className="signin-fineprint">
-        We use your name and email to set up your account. Readers only see your
-        business name, location, and the cases you publish.
+        We use your email (and your name, if you use Google) to set up your
+        account. Readers only see your business name, location, and the cases
+        you publish.
       </span>
     </section>
   )
@@ -507,7 +517,7 @@ function Header({
             </a>
           ) : (
             <>
-              <a href={googleSignInHref()} onClick={close}>
+              <a href={signInHref()} onClick={close}>
                 Sign in
               </a>
               <a
@@ -1827,13 +1837,13 @@ function NewCase({
                       <span>
                         Your sign-in expired.{" "}
                         <a
-                          href={googleSignInHref(
+                          href={signInHref(
                             editing ? "business-profile" : "new-case",
                           )}
                         >
-                          Sign in with Google
-                        </a>{" "}
-                        again, then add your files.
+                          Sign in again
+                        </a>
+                        , then add your files.
                       </span>
                     </li>
                   )}
@@ -3105,9 +3115,34 @@ export default function App({
           <h1>You can’t edit this case.</h1>
           <p className="loading-line">
             Only the business that published a case can edit it, and only while
-            signed in with the same Google account.{" "}
+            signed in with the same account.{" "}
             <a href="/#business-profile">See your cases</a>
           </p>
+        </div>
+      </main>
+    )
+  } else if (route.path === "sign-in") {
+    view = (
+      <main className="form-page">
+        <div className="form-shell">
+          {!loaded ? (
+            <p className="loading-line" aria-live="polite">
+              Checking your sign-in…
+            </p>
+          ) : session ? (
+            <p className="loading-line">
+              You're signed in as <strong>{session.user.email}</strong>.{" "}
+              <a href={profile ? "/#business-profile" : "/#setup-profile"}>
+                {profile ? "Go to your business" : "Set up your business"}
+              </a>
+            </p>
+          ) : (
+            <SignInGate
+              title="Sign in to BothSides"
+              next={route.params.get("next") ?? ""}
+              authError={route.params.get("auth_error")}
+            />
+          )}
         </div>
       </main>
     )
