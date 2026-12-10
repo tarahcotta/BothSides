@@ -165,8 +165,8 @@ export interface Config {
     'business-profiles': BusinessProfile;
     cases: Case;
     'evidence-files': EvidenceFile;
-    'reviewer-responses': ReviewerResponse;
     'case-reports': CaseReport;
+    'reviewer-responses': ReviewerResponse;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -183,8 +183,8 @@ export interface Config {
     'business-profiles': BusinessProfilesSelect<false> | BusinessProfilesSelect<true>;
     cases: CasesSelect<false> | CasesSelect<true>;
     'evidence-files': EvidenceFilesSelect<false> | EvidenceFilesSelect<true>;
-    'reviewer-responses': ReviewerResponsesSelect<false> | ReviewerResponsesSelect<true>;
     'case-reports': CaseReportsSelect<false> | CaseReportsSelect<true>;
+    'reviewer-responses': ReviewerResponsesSelect<false> | ReviewerResponsesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -658,6 +658,56 @@ export interface EvidenceFile {
   focalY?: number | null;
 }
 /**
+ * Reports from readers, reviewers and rights holders. Open reports need a decision: pick one, set the status to Resolved, and save. Hiding a case or taking down files happens as soon as you save.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "case-reports".
+ */
+export interface CaseReport {
+  id: string;
+  summary?: string | null;
+  status?: ('open' | 'resolved' | 'dismissed') | null;
+  /**
+   * Applied when you save. Choose Restore to undo an earlier hide or takedown.
+   */
+  decision?: ('none' | 'hide-case' | 'remove-files' | 'hide-case-and-remove-files' | 'restore') | null;
+  case?: (string | null) | Case;
+  reason: 'private-info' | 'reviewer-privacy' | 'not-theirs' | 'harassment' | 'false' | 'other';
+  files?: (string | EvidenceFile)[] | null;
+  details: string;
+  reporterRole: 'reviewer' | 'named' | 'business' | 'rights-holder' | 'reader';
+  /**
+   * Only for replying about this report.
+   */
+  reporterEmail?: string | null;
+  goodFaith: boolean;
+  /**
+   * Internal. Not shown to the reporter or the business.
+   */
+  moderatorNote?: string | null;
+  resolvedAt?: string | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * To check a reply: open its case, follow “View the original review”, and look for the claim code in the review text. Publish only if it’s there.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -813,6 +863,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'evidence-files';
         value: string | EvidenceFile;
+      } | null)
+    | ({
+        relationTo: 'case-reports';
+        value: string | CaseReport;
       } | null)
     | ({
         relationTo: 'reviewer-responses';
@@ -1147,6 +1201,28 @@ export interface EvidenceFilesSelect<T extends boolean = true> {
       };
   focalX?: T;
   focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "case-reports_select".
+ */
+export interface CaseReportsSelect<T extends boolean = true> {
+  summary?: T;
+  status?: T;
+  decision?: T;
+  case?: T;
+  reason?: T;
+  files?: T;
+  details?: T;
+  reporterRole?: T;
+  reporterEmail?: T;
+  goodFaith?: T;
+  moderatorNote?: T;
+  resolvedAt?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
