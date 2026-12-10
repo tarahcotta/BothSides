@@ -103,6 +103,16 @@ export function EmailCodeSignIn({ next = "" }: { next?: string }) {
     codeInput.current?.focus()
   }
 
+  // Back to the email step with the address kept, so a typo is a one-
+  // character fix. No account exists for the mistyped address: accounts are
+  // only created when a code is verified.
+  const changeEmail = () => {
+    setStep("email")
+    setError(null)
+    setCode("")
+    window.setTimeout(() => emailInput.current?.focus())
+  }
+
   const onCodeChange = (raw: string) => {
     const digits = raw.replace(/\D/g, "").slice(0, 6)
     setCode(digits)
@@ -164,9 +174,16 @@ export function EmailCodeSignIn({ next = "" }: { next?: string }) {
         else setError("Enter all 6 digits from the email.")
       }}
     >
-      <p className="email-code-sent" role="status">
-        We sent a code to <strong>{email}</strong>. It expires in 10 minutes.
-      </p>
+      {/* The address is the most likely thing to be wrong, so the way to
+          fix it sits right next to it, not at the bottom of the form. */}
+      <div className="email-code-sent">
+        <p role="status">
+          Code sent to <strong>{email}</strong>. It expires in 10 minutes.
+        </p>
+        <button type="button" className="link-button" onClick={changeEmail}>
+          Wrong address? Change it
+        </button>
+      </div>
       <div className="field">
         <label className="field-label" htmlFor={`${id}-code`}>
           6-digit code
@@ -206,18 +223,6 @@ export function EmailCodeSignIn({ next = "" }: { next?: string }) {
           disabled={busy || wait > 0}
         >
           {wait > 0 ? `Send a new code in ${wait}s` : "Send a new code"}
-        </button>
-        <button
-          type="button"
-          className="link-button"
-          onClick={() => {
-            setStep("email")
-            setError(null)
-            setCode("")
-            window.setTimeout(() => emailInput.current?.focus())
-          }}
-        >
-          Use a different email
         </button>
       </div>
     </form>
