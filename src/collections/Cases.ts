@@ -3,6 +3,7 @@ import type {
   CollectionConfig,
   FieldAccess,
   PayloadRequest,
+  Where,
 } from "payload"
 import { APIError } from "payload"
 import { appUserId, isPayloadAdmin } from "../lib/access"
@@ -13,6 +14,11 @@ import {
 } from "../lib/case-utils"
 import { EVIDENCE_MAX_RECORDS } from "../lib/evidence-rules"
 import { EDIT_REASON_MAX } from "../lib/case-types"
+import { maskReviewerName } from "../lib/moderation"
+import {
+  EVIDENCE_DESCRIPTION_MAX,
+  EVIDENCE_MAX_RECORDS,
+} from "../lib/evidence-rules"
 
 export const REVIEW_PLATFORMS = ["Google", "Yelp", "Other"] as const
 
@@ -24,6 +30,22 @@ const serverOwned = { create: () => false, update: () => false }
  */
 const adminUpdateOnly: { update: FieldAccess } = {
   update: ({ req }) => isPayloadAdmin({ req }),
+}
+
+const adminOnly: FieldAccess = ({ req }) => isPayloadAdmin({ req })
+
+/**
+ * The reviewer's full name never leaves the server except to admins. Readers
+ * (and the API) get `reviewerDisplay`, e.g. "Dana K.".
+ */
+const reviewerNameAccess = { read: adminOnly, update: adminOnly }
+
+/** Cases readers can see: everything moderators haven't hidden. */
+const VISIBLE_CASES: Where = {
+  or: [
+    { moderationStatus: { equals: "visible" } },
+    { moderationStatus: { exists: false } },
+  ],
 }
 
 /** The fields a revision snapshot keeps, in display order. */
@@ -119,11 +141,16 @@ const ownerOrAdminUpdate: Access = async ({ req }) => {
   return profileId ? { business: { equals: profileId } } : false
 }
 
-type EvidenceRow = { label?: string | null; file?: unknown }
+type EvidenceRow = {
+  label?: string | null
+  description?: string | null
+  file?: unknown
+}
 
 const normalizeEvidence = (rows: unknown) =>
   (Array.isArray(rows) ? (rows as EvidenceRow[]) : []).map((row) => ({
     label: row.label ?? "",
+    description: row.description || null,
     file: idOf(row.file) ?? null,
   }))
 
@@ -148,12 +175,26 @@ export const Cases: CollectionConfig = {
   labels: { singular: "Case", plural: "Cases" },
   admin: {
     useAsTitle: "slug",
-    defaultColumns: ["slug", "business", "platform", "rating", "createdAt"],
+    defaultColumns: [
+      "slug",
+      "business",
+      "platform",
+      "moderationStatus",
+      "createdAt",
+    ],
     group: "BothSides",
   },
   defaultSort: "-createdAt",
   access: {
-    read: () => true,
+    // Hidden cases disappear for readers; the business still sees its own
+    // (with a "hidden by moderators" notice) so it can fix and appeal.
+    read: async ({ req }) => {
+      if (isPayloadAdmin({ req })) return true
+      const profileId = await ownProfileId(req)
+      return profileId
+        ? { or: [VISIBLE_CASES, { business: { equals: profileId } }] }
+        : VISIBLE_CASES
+    },
     create: ({ req }) => isPayloadAdmin({ req }) || Boolean(appUserId(req)),
     update: ownerOrAdminUpdate,
     delete: isPayloadAdmin,
@@ -202,6 +243,24 @@ export const Cases: CollectionConfig = {
     ],
     beforeChange: [
       ({ data, operation, originalDoc, req }) => {
+      ({ data, originalDoc }) => {
+        const reviewer = data.reviewer ?? originalDoc?.reviewer
+        const showFull =
+          data.showFullReviewerName ?? originalDoc?.showFullReviewerName
+        const reviewerDisplay = showFull
+          ? String(reviewer ?? "").trim().slice(0, 120)
+          : maskReviewerName(reviewer)
+        const hiding =
+          data.moderationStatus === "hidden" &&
+          originalDoc?.moderationStatus !== "hidden"
+        return {
+          ...data,
+          reviewerDisplay,
+          ...(hiding ? { hiddenAt: new Date().toISOString() } : {}),
+          ...(data.moderationStatus === "visible" ? { hiddenAt: null } : {}),
+        }
+      },
+      ({ data, operation, originalDoc }) => {
         if (operation !== "update" || !originalDoc) return data
         // Payload passes only the submitted fields; fill the rest from the
         // stored document before comparing.
@@ -245,10 +304,38 @@ export const Cases: CollectionConfig = {
         }
         return doc
       },
+      async ({ doc, previousDoc, operation, req }) => {
+        // A business that fixes a hidden case goes back into the moderation
+        // queue automatically; that is how it asks to be restored.
+        if (
+          operation === "update" &&
+          doc.moderationStatus === "hidden" &&
+          !isPayloadAdmin({ req }) &&
+          doc.editedAt &&
+          doc.editedAt !== previousDoc?.editedAt
+        ) {
+          await req.payload.create({
+            collection: "case-reports",
+            data: {
+              case: doc.id,
+              reason: "other",
+              reporterRole: "business",
+              details:
+                "The business edited this case after it was hidden. Check whether the reported problem is fixed. If it is, choose Restore.",
+              goodFaith: true,
+            },
+            overrideAccess: true,
+            depth: 0,
+            req,
+          })
+        }
+        return doc
+      },
       async ({ doc, previousDoc }) => {
         await safeRevalidate([
           "/",
           `/cases/${doc.slug}`,
+          `/cases/${doc.slug}/report`,
           previousDoc?.slug ? `/cases/${previousDoc.slug}` : null,
         ])
         return doc
@@ -256,7 +343,11 @@ export const Cases: CollectionConfig = {
     ],
     afterDelete: [
       async ({ doc }) => {
-        await safeRevalidate(["/", `/cases/${doc.slug}`])
+        await safeRevalidate([
+          "/",
+          `/cases/${doc.slug}`,
+          `/cases/${doc.slug}/report`,
+        ])
         return doc
       },
     ],
@@ -303,10 +394,34 @@ export const Cases: CollectionConfig = {
     },
     {
       name: "reviewer",
+      label: "Reviewer's full name (private)",
       type: "text",
       required: true,
       maxLength: 120,
-      access: adminUpdateOnly,
+      access: reviewerNameAccess,
+      admin: {
+        description:
+          "Only admins see this. Readers see the shortened name below.",
+      },
+    },
+    {
+      // Set by the beforeChange hook from `reviewer`.
+      name: "reviewerDisplay",
+      label: "Name readers see",
+      type: "text",
+      access: serverOwned,
+      admin: { readOnly: true },
+    },
+    {
+      name: "showFullReviewerName",
+      label: "Show the reviewer's full name",
+      type: "checkbox",
+      defaultValue: false,
+      access: { create: adminOnly, update: adminOnly },
+      admin: {
+        description:
+          "Leave off unless the reviewer asked for their full name to be shown.",
+      },
     },
     {
       name: "review",
@@ -331,6 +446,15 @@ export const Cases: CollectionConfig = {
       fields: [
         { name: "label", type: "text", required: true, maxLength: 200 },
         {
+          // What the file shows, in words. Shown on the case page next to
+          // the file, so screen reader users (and anyone who can't open a
+          // flattened PDF) get its content. Edits count as changes readers
+          // can see, so they land in the public history.
+          name: "description",
+          type: "textarea",
+          maxLength: EVIDENCE_DESCRIPTION_MAX,
+        },
+        {
           // Optional: a record without a file still shows, but the case only
           // counts as verified when every record has one.
           name: "file",
@@ -340,6 +464,37 @@ export const Cases: CollectionConfig = {
       ],
     },
     { name: "timeline", type: "text", maxLength: 500 },
+    {
+      // Moderators hide a case after a report; restoring sets it back.
+      // Changing this doesn't count as an edit by the business.
+      name: "moderationStatus",
+      label: "Visibility",
+      type: "select",
+      defaultValue: "visible",
+      index: true,
+      options: [
+        { label: "Visible to everyone", value: "visible" },
+        { label: "Hidden by moderators", value: "hidden" },
+      ],
+      access: { create: adminOnly, update: adminOnly },
+      admin: { position: "sidebar" },
+    },
+    {
+      name: "moderationNote",
+      type: "textarea",
+      maxLength: 2000,
+      access: { read: adminOnly, create: adminOnly, update: adminOnly },
+      admin: {
+        position: "sidebar",
+        description: "Internal. Why the case was hidden or restored.",
+      },
+    },
+    {
+      name: "hiddenAt",
+      type: "date",
+      access: serverOwned,
+      admin: { readOnly: true, position: "sidebar" },
+    },
     {
       // Set by the beforeChange hook whenever readers would see a change.
       name: "editedAt",
@@ -370,7 +525,7 @@ export const Cases: CollectionConfig = {
           options: REVIEW_PLATFORMS.map((value) => ({ label: value, value })),
         },
         { name: "rating", type: "number" },
-        { name: "reviewer", type: "text" },
+        { name: "reviewer", type: "text", access: { read: adminOnly } },
         { name: "review", type: "textarea" },
         { name: "reviewUrl", type: "text" },
         { name: "statement", type: "textarea" },
@@ -380,6 +535,7 @@ export const Cases: CollectionConfig = {
           type: "array",
           fields: [
             { name: "label", type: "text" },
+            { name: "description", type: "textarea" },
             { name: "file", type: "upload", relationTo: "evidence-files" },
           ],
         },

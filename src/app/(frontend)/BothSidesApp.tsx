@@ -24,6 +24,7 @@ import {
   LoaderCircle,
   FileCheck2,
   FileText,
+  Flag,
   Link2,
   MapPin,
   Menu,
@@ -61,6 +62,7 @@ import {
 } from "./actions"
 import {
   EVIDENCE_ACCEPT,
+  EVIDENCE_DESCRIPTION_MAX,
   EVIDENCE_MAX_FILES,
   EVIDENCE_MAX_RECORDS,
   formatBytes,
@@ -211,6 +213,10 @@ const sampleCases: CaseFile[] = rawSampleCases.map((item) => ({
 }))
 
 function caseHref(item: CaseFile) {
+  // A hidden case 404s for everyone, so send its owner to the editor.
+  if (item.hidden && item.slug) {
+    return `/#edit-case?slug=${encodeURIComponent(item.slug)}`
+  }
   return item.slug ? `/cases/${item.slug}` : `/#case-detail?id=${item.id}`
 }
 
@@ -587,6 +593,13 @@ function CaseCard({ item }: { item: CaseFile }) {
         <span className="reviewer">— {item.reviewer}</span>
       </div>
       <div className="record-side">
+        {item.hidden && (
+          <span className="moderation-flag">
+            <EyeOff size={iconSize.xs} aria-hidden="true" /> Hidden by
+            BothSides after a report. Readers can’t see it. Edit it to fix the
+            problem and we’ll review it again.
+          </span>
+        )}
         <EvidenceBadge evidence={item.evidence} />
         <h3>{item.businessName}</h3>
         <p>{item.statement}</p>
@@ -728,17 +741,26 @@ function Home({
           </div>
         </section>
       </main>
-      <footer>
-        <a className="logo footer-logo" href="/#home">
-          <LogoMark />
-          BothSides
-        </a>
-        <p>Fair context, backed by records.</p>
-        <a className="back-link footer-about" href="/#about">
-          About
-        </a>
-      </footer>
+      <SiteFooter />
     </>
+  )
+}
+
+export function SiteFooter() {
+  return (
+    <footer>
+      <a className="logo footer-logo" href="/#home">
+        <LogoMark />
+        BothSides
+      </a>
+      <p>Fair context, backed by records.</p>
+      <nav className="footer-links" aria-label="Site policies">
+        <a href="/#about">About</a>
+        <a href="/terms">Terms</a>
+        <a href="/takedown">Takedown policy</a>
+        <a href="/report">Report a case</a>
+      </nav>
+    </footer>
   )
 }
 
@@ -1120,6 +1142,8 @@ function RatingPicker({
 type DraftEvidence = {
   key: string
   label: string
+  /** What the file shows, in words: its text alternative on the case page. */
+  description?: string
   /** Set for uploads; name-only records have no status. */
   /** "review": picked but not uploaded until the owner checks it. */
   status?: "review" | "uploading" | "done" | "error"
@@ -1142,6 +1166,7 @@ function draftsFrom(evidence: EvidenceItem[]): DraftEvidence[] {
       ? {
           key: `published-${item.id}`,
           label: item.label,
+          description: item.description,
           status: "done",
           localName: item.file.name,
           localSize: item.file.size,
@@ -1156,8 +1181,16 @@ function draftsFrom(evidence: EvidenceItem[]): DraftEvidence[] {
 }
 
 /** What the server would store, used to tell whether an edit changes anything. */
-const evidenceKey = (items: { label: string; fileId?: string }[]) =>
-  JSON.stringify(items.map((item) => [item.label.trim(), item.fileId ?? null]))
+const evidenceKey = (
+  items: { label: string; description?: string; fileId?: string }[],
+) =>
+  JSON.stringify(
+    items.map((item) => [
+      item.label.trim(),
+      item.description?.trim() || null,
+      item.fileId ?? null,
+    ]),
+  )
 
 function NewCase({
   profile,
@@ -1206,6 +1239,20 @@ function NewCase({
   const [reviewingKey, setReviewingKey] = useState<string | null>(null)
   const reviewing = toCheck.find((item) => item.key === reviewingKey)
   const fileCount = evidence.filter((item) => item.status).length
+  // Where keyboard focus goes once the privacy check closes, so it doesn't
+  // fall back to the top of the page (WCAG 2.4.3).
+  const focusAfterCheck = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (reviewingKey || !focusAfterCheck.current) return
+    document.getElementById(focusAfterCheck.current)?.focus()
+    focusAfterCheck.current = null
+  }, [reviewingKey])
+
+  const closeCheck = (key: string) => {
+    focusAfterCheck.current = `check-file-${key}`
+    setReviewingKey(null)
+  }
 
   const patchEvidence = (key: string, patch: Partial<DraftEvidence>) =>
     setEvidence((current) =>
@@ -1268,6 +1315,8 @@ function NewCase({
       previewUrls.current.add(previewUrl)
     }
     const next = { ...item, source: prepared, previewUrl, blackedOut }
+    // Last file checked: go straight to describing it.
+    if (!nextToCheck(item.key)) focusAfterCheck.current = `evidence-desc-${item.key}`
     patchEvidence(item.key, {
       source: prepared,
       previewUrl,
@@ -1279,6 +1328,7 @@ function NewCase({
   }
 
   const discardFile = (key: string) => {
+    if (!nextToCheck(key)) focusAfterCheck.current = "evidence-file-input"
     setReviewingKey(nextToCheck(key))
     removeEvidence(key)
   }
@@ -1348,6 +1398,7 @@ function NewCase({
         label:
           item.label.trim() ||
           (item.localName ? labelFromFileName(item.localName) : "Record"),
+        description: item.file ? item.description?.trim() || undefined : undefined,
         fileId: item.file?.id,
       }))
 
@@ -1358,6 +1409,7 @@ function NewCase({
       evidenceKey(
         existing.evidence.map((item) => ({
           label: item.label,
+          description: item.description,
           fileId: item.file?.id,
         })),
       )
@@ -1539,7 +1591,10 @@ function NewCase({
                     </div>
                   </Field>
                 </div>
-                <Field label="Reviewer name or username">
+                <Field
+                  label="Reviewer name or username"
+                  hint="Readers see a short form, like “Dana K.”, never the full name."
+                >
                   <input
                     name="reviewer"
                     required
@@ -1706,6 +1761,7 @@ function NewCase({
                 }}
               >
                 <input
+                  id="evidence-file-input"
                   type="file"
                   multiple
                   accept={EVIDENCE_ACCEPT}
@@ -1796,6 +1852,7 @@ function NewCase({
                               <EyeOff size={iconSize.xs} aria-hidden="true" />
                               Not uploaded. Check it for private details first.
                               <button
+                                id={`check-file-${item.key}`}
                                 type="button"
                                 className="retry-link"
                                 onClick={() => setReviewingKey(item.key)}
@@ -1835,6 +1892,33 @@ function NewCase({
                             </>
                           )}
                         </span>
+                        {item.status && (
+                          <div className="evidence-description">
+                            <label htmlFor={`evidence-desc-${item.key}`}>
+                              Describe what this file shows{" "}
+                              <span>(recommended)</span>
+                            </label>
+                            <textarea
+                              id={`evidence-desc-${item.key}`}
+                              rows={2}
+                              maxLength={EVIDENCE_DESCRIPTION_MAX}
+                              value={item.description ?? ""}
+                              aria-describedby={`evidence-desc-hint-${item.key}`}
+                              placeholder="Example: Invoice #1042 from May 2. Shows $240 paid in full by card."
+                              onChange={(e) =>
+                                patchEvidence(item.key, {
+                                  description: e.target.value,
+                                })
+                              }
+                            />
+                            <p id={`evidence-desc-hint-${item.key}`}>
+                              {item.description?.trim()
+                                ? "Shown next to the file for people who use screen readers or can’t open it. "
+                                : "Without this, people who use screen readers only hear the file’s name. "}
+                              Don’t repeat anything you blacked out.
+                            </p>
+                          </div>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -1963,7 +2047,7 @@ function NewCase({
               approveFile(reviewing, prepared, blackedOut)
             }
             onDiscard={() => discardFile(reviewing.key)}
-            onLater={() => setReviewingKey(null)}
+            onLater={() => closeCheck(reviewing.key)}
           />
         )}
       </div>
@@ -1973,6 +2057,19 @@ function NewCase({
 
 function EvidenceRecord({ record }: { record: EvidenceItem }) {
   const file = record.file
+  if (!file && record.removed) {
+    return (
+      <li className="record-row no-file removed">
+        <div className="evidence-thumb" aria-hidden="true">
+          <EyeOff size={iconSize.md} />
+        </div>
+        <div>
+          <strong>{record.label}</strong>
+          <span>File removed by BothSides after a report.</span>
+        </div>
+      </li>
+    )
+  }
   if (!file) {
     return (
       <li className="record-row no-file">
@@ -1987,6 +2084,11 @@ function EvidenceRecord({ record }: { record: EvidenceItem }) {
     )
   }
   const isImage = file.type.startsWith("image/")
+  const kind = file.type === "application/pdf" ? "PDF" : "Image"
+  // The owner's description is the file's text alternative. It sits next to
+  // the file as visible text, so the thumbnail stays decorative (alt="")
+  // and screen readers don't hear it twice.
+  const descriptionId = `record-desc-${record.id}`
   return (
     <li className="record-row has-file">
       <div className="evidence-thumb" aria-hidden="true">
@@ -1998,8 +2100,18 @@ function EvidenceRecord({ record }: { record: EvidenceItem }) {
       </div>
       <div>
         <strong>{record.label}</strong>
+        {record.description ? (
+          <p className="record-description" id={descriptionId}>
+            <span className="sr-only">What this {kind.toLowerCase()} shows: </span>
+            {record.description}
+          </p>
+        ) : (
+          <p className="record-description is-missing" id={descriptionId}>
+            The business didn’t describe this file.
+          </p>
+        )}
         <span>
-          {file.type === "application/pdf" ? "PDF" : "Image"} ·{" "}
+          {kind} ·{" "}
           {formatBytes(file.size)}
           {file.sha256 && (
             <>
@@ -2016,7 +2128,8 @@ function EvidenceRecord({ record }: { record: EvidenceItem }) {
         href={file.url}
         target="_blank"
         rel="noreferrer"
-        aria-label={`Open ${record.label} in a new tab`}
+        aria-label={`Open ${record.label} (${kind}) in a new tab`}
+        aria-describedby={descriptionId}
       >
         Open <ExternalLink size={iconSize.xs} aria-hidden="true" />
       </a>
@@ -2223,7 +2336,13 @@ function changedParts(
   }
   if (older.statement !== newer.statement) parts.push("statement")
   const records = (items: EvidenceItem[]) =>
-    JSON.stringify(items.map((item) => [item.label, item.file?.id ?? null]))
+    JSON.stringify(
+      items.map((item) => [
+        item.label,
+        item.description ?? null,
+        item.file?.id ?? null,
+      ]),
+    )
   if (records(older.evidence) !== records(newer.evidence)) parts.push("records")
   return parts
 }
@@ -2461,7 +2580,7 @@ function CaseDetail({
               <div>{item.reviewer.slice(0, 1)}</div>
               <span>
                 <strong>{item.reviewer}</strong>Public reviewer on{" "}
-                {item.platform}
+                {item.platform}. Name shortened by BothSides.
               </span>
             </div>
             {item.reviewUrl && (
@@ -2524,6 +2643,17 @@ function CaseDetail({
             check those records, remove reviews, or decide which side is right.
           </p>
         </div>
+        {item.slug && (
+          <div className="report-strip">
+            <p>
+              Does this case show private details, use a file that isn’t the
+              business’s to share, or target someone?
+            </p>
+            <a className="btn btn-secondary btn-small" href={`/cases/${item.slug}/report`}>
+              <Flag size={iconSize.sm} aria-hidden="true" /> Report this case
+            </a>
+          </div>
+        )}
       </div>
     </main>
   )
@@ -2687,6 +2817,23 @@ export function PublicCasePage({ item }: { item: CaseFile }) {
     <div className="app">
       <Header session={session} loaded={loaded} onSignOut={handleSignOut} />
       <CaseDetail item={item} ownerView={ownerView} canEdit={ownsCase} />
+      <SiteFooter />
+    </div>
+  )
+}
+
+/** Header and footer around a standalone page (terms, reports). */
+export function SitePage({ children }: { children: ReactNode }) {
+  const { session, loaded, setSession } = useOwnerSession()
+  const handleSignOut = async () => {
+    await signOut()
+    setSession(null)
+  }
+  return (
+    <div className="app">
+      <Header session={session} loaded={loaded} onSignOut={handleSignOut} />
+      {children}
+      <SiteFooter />
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { normalizeSlug } from "@/lib/case-utils"
 import { isPayloadUnavailable, toCaseFile } from "@/lib/cases"
 import { findBySlug } from "@/lib/payload"
 import type { Case } from "@/payload-types"
+import { loadPublicCase } from "@/lib/cases"
 
 // Cases are created at runtime. Each page is rendered on first request, then
 // served from the cache until the Cases/BusinessProfiles hooks revalidate it.
@@ -16,16 +17,8 @@ export function generateStaticParams() {
 
 type Props = { params: Promise<{ slug: string }> }
 
-async function loadCase(slug: string) {
-  try {
-    const doc = await findBySlug("cases", slug, { depth: 1 })
-    return doc ? toCaseFile(doc as Case) : null
-  } catch (error) {
-    // No Payload backend (Vercel previews): show the not-found page.
-    if (isPayloadUnavailable(error)) return null
-    throw error
-  }
-}
+// Hidden cases and missing backends both show the not-found page.
+const loadCase = loadPublicCase
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
