@@ -12,6 +12,7 @@ import {
 import type {
   CaseFile,
   OwnReviewerReply,
+  RecordToCheck,
   ReviewerState,
 } from "@/lib/case-types"
 import {
@@ -21,6 +22,8 @@ import {
   editReviewSteps,
 } from "@/lib/reviewer-rules"
 import {
+  checkRecord,
+  getRecordsToCheck,
   getReviewerState,
   markClaimCodeAdded,
   saveReviewerReply,
@@ -241,6 +244,102 @@ function ClaimCode({
   )
 }
 
+/**
+ * After BothSides has confirmed the reviewer, they can say whether they
+ * really signed each record the business labeled customer-signed. Their
+ * answer shows on the case page next to the record.
+ */
+function RecordChecks({ slug }: { slug: string }) {
+  const [records, setRecords] = useState<RecordToCheck[] | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    void getRecordsToCheck(slug).then((result) =>
+      setRecords(result.ok ? result.records : []),
+    )
+  }, [slug])
+  if (!records?.length) return null
+  const answer = async (fileId: string, value: "confirmed" | "disputed") => {
+    setBusy(fileId)
+    setError(null)
+    const result = await checkRecord(slug, fileId, value)
+    setBusy(null)
+    if (!result.ok) return setError(result.error)
+    setRecords((current) =>
+      (current ?? []).map((record) =>
+        record.fileId === fileId ? { ...record, answer: value } : record,
+      ),
+    )
+  }
+  return (
+    <section className="grid gap-4 border-t border-border pt-6" aria-labelledby="record-checks-title">
+      <div className="grid gap-1">
+        <h3 id="record-checks-title" className="text-base font-bold">
+          Did you sign these?
+        </h3>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          The business says you signed {records.length === 1 ? "this record" : "these records"}.
+          Readers see them as “unconfirmed” until you answer. Your answer
+          shows next to each record on the case.
+        </p>
+      </div>
+      <ul className="grid gap-3">
+        {records.map((record) => (
+          <li
+            key={record.fileId}
+            className="grid gap-3 rounded-[var(--radius-card)] border border-border p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong>{record.label}</strong>
+              <a
+                className="text-link text-sm"
+                href={record.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open the {record.kind.toLowerCase()}
+                <ExternalLink aria-hidden="true" className="size-4" />
+              </a>
+            </div>
+            <div
+              className="flex flex-wrap gap-2"
+              role="group"
+              aria-label={`Did you sign ${record.label}?`}
+            >
+              <button
+                type="button"
+                className={`btn btn-small ${record.answer === "confirmed" ? "btn-primary" : "btn-secondary"}`}
+                aria-pressed={record.answer === "confirmed"}
+                disabled={busy === record.fileId}
+                onClick={() => answer(record.fileId, "confirmed")}
+              >
+                Yes, I signed this
+              </button>
+              <button
+                type="button"
+                className={`btn btn-small ${record.answer === "disputed" ? "btn-primary" : "btn-secondary"}`}
+                aria-pressed={record.answer === "disputed"}
+                disabled={busy === record.fileId}
+                onClick={() => answer(record.fileId, "disputed")}
+              >
+                No, I didn’t sign this
+              </button>
+            </div>
+            <span className="text-sm text-muted-foreground" aria-live="polite">
+              {record.answer === "confirmed"
+                ? "Readers see: confirmed by the reviewer."
+                : record.answer === "disputed"
+                  ? "Readers see: the reviewer says they didn’t sign this."
+                  : "Not answered. Readers see: unconfirmed."}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    </section>
+  )
+}
+
 function Withdraw({ slug, onDone }: { slug: string; onDone: () => void }) {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -414,6 +513,7 @@ export function ReviewerRespond({ item }: { item: CaseSummary }) {
             </span>
           </div>
         )}
+        {reply?.status === "published" && <RecordChecks slug={item.slug} />}
         {reply && (
           <div className="grid gap-3 border-t border-border pt-6">
             {editing ? (
