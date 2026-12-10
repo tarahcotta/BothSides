@@ -38,7 +38,7 @@ const appConfig = {
     fallbackLanguage: 'en',
     supportedLanguages: { 'en': adminLanguage },
   },
-  collections: [Admins, Users, Media, Folders, Tags, BusinessProfiles, Cases, EvidenceFiles, CaseReports, ReviewerResponses],
+  collections: [Admins, Users, Media, Folders, Tags, BusinessProfiles, Cases, EvidenceFiles, ReviewerResponses, CaseReports],
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },

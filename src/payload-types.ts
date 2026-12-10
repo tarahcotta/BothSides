@@ -759,6 +759,56 @@ export interface ReviewerResponse {
   createdAt: string;
 }
 /**
+ * Reports from readers, reviewers and rights holders. Open reports need a decision: pick one, set the status to Resolved, and save. Hiding a case or taking down files happens as soon as you save.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "case-reports".
+ */
+export interface CaseReport {
+  id: string;
+  summary?: string | null;
+  status?: ('open' | 'resolved' | 'dismissed') | null;
+  /**
+   * Applied when you save. Choose Restore to undo an earlier hide or takedown.
+   */
+  decision?: ('none' | 'hide-case' | 'remove-files' | 'hide-case-and-remove-files' | 'restore') | null;
+  case?: (string | null) | Case;
+  reason: 'private-info' | 'reviewer-privacy' | 'not-theirs' | 'harassment' | 'false' | 'other';
+  files?: (string | EvidenceFile)[] | null;
+  details: string;
+  reporterRole: 'reviewer' | 'named' | 'business' | 'rights-holder' | 'reader';
+  /**
+   * Only for replying about this report.
+   */
+  reporterEmail?: string | null;
+  goodFaith: boolean;
+  /**
+   * Internal. Not shown to the reporter or the business.
+   */
+  moderatorNote?: string | null;
+  resolvedAt?: string | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -1202,6 +1252,28 @@ export interface ReviewerResponsesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "case-reports_select".
+ */
+export interface CaseReportsSelect<T extends boolean = true> {
+  summary?: T;
+  status?: T;
+  decision?: T;
+  case?: T;
+  reason?: T;
+  files?: T;
+  details?: T;
+  reporterRole?: T;
+  reporterEmail?: T;
+  goodFaith?: T;
+  moderatorNote?: T;
+  resolvedAt?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -1283,17 +1355,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection:
-      | 'admins'
-      | 'users'
-      | 'media'
-      | 'folders'
-      | 'tags'
-      | 'business-profiles'
-      | 'cases'
-      | 'evidence-files'
-      | 'case-reports'
-      | 'reviewer-responses';
+    relatedCollection: 'admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files' | 'reviewer-responses' | 'case-reports';
     where?:
       | {
           [k: string]: unknown;
@@ -1315,20 +1377,7 @@ export interface CollectionQueryWidget {
  */
 export interface ActivityWidget {
   data?: {
-    excludedCollections?:
-      | (
-          | 'admins'
-          | 'users'
-          | 'media'
-          | 'folders'
-          | 'tags'
-          | 'business-profiles'
-          | 'cases'
-          | 'evidence-files'
-          | 'case-reports'
-          | 'reviewer-responses'
-        )[]
-      | null;
+    excludedCollections?: ('admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files' | 'reviewer-responses' | 'case-reports')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
