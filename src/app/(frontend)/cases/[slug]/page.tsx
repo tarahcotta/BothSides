@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import { PublicCasePage } from "../../BothSidesApp"
 import { isPayloadUnavailable, toCaseFile } from "@/lib/cases"
 import { findBySlug } from "@/lib/payload"
+import { loadReviewerReply } from "@/lib/reviewer-replies"
 import type { Case } from "@/payload-types"
 
 // Cases are created at runtime. Each page is rendered on first request, then
@@ -43,5 +44,6 @@ export default async function CasePage({ params }: Props) {
   const { slug } = await params
   const item = await loadCase(slug)
   if (!item) notFound()
-  return <PublicCasePage item={item} />
+  const reviewerReply = await loadReviewerReply(item.id)
+  return <PublicCasePage item={item} reviewerReply={reviewerReply} />
 }

@@ -51,6 +51,7 @@ import type {
   FieldErrors,
   OwnerSession,
   ReviewPlatform,
+  ReviewerReply,
 } from "@/lib/case-types"
 import {
   getOwnerSession,
@@ -79,6 +80,7 @@ import {
   uploadEvidence,
 } from "./evidence-upload"
 import { EvidenceReview } from "./EvidenceReview"
+import { ReviewerSide } from "./ReviewerSide"
 
 /** Payload endpoint that starts Google sign-in (see src/lib/google-oauth.ts). */
 const GOOGLE_SIGN_IN = "/api/users/oauth/google"
@@ -2273,8 +2275,11 @@ function CaseDetail({
   item,
   ownerView = null,
   canEdit = false,
+  reviewerReply = null,
 }: {
   item: CaseFile
+  /** The reviewer's confirmed reply, if they've posted one. */
+  reviewerReply?: ReviewerReply | null
   /** "published" right after publishing, "owner" when the owner revisits. */
   ownerView?: "published" | "owner" | null
   /** True when the signed-in owner published this case. */
@@ -2364,6 +2369,12 @@ function CaseDetail({
                 <Link2 size={iconSize.sm} /> View the original review
               </a>
             )}
+            <ReviewerSide
+              reply={reviewerReply}
+              reviewer={item.reviewer}
+              platform={item.platform}
+              slug={item.slug}
+            />
           </div>
           <div className="detail-record">
             <div className="record-heading">
@@ -2522,7 +2533,13 @@ function BusinessProfilePage({
 }
 
 /** Public, server-rendered case page at /cases/[slug]. */
-export function PublicCasePage({ item }: { item: CaseFile }) {
+export function PublicCasePage({
+  item,
+  reviewerReply = null,
+}: {
+  item: CaseFile
+  reviewerReply?: ReviewerReply | null
+}) {
   const { session, loaded, setSession } = useOwnerSession()
   const [justPublished, setJustPublished] = useState(false)
   useEffect(() => {
@@ -2545,7 +2562,12 @@ export function PublicCasePage({ item }: { item: CaseFile }) {
   return (
     <div className="app">
       <Header session={session} loaded={loaded} onSignOut={handleSignOut} />
-      <CaseDetail item={item} ownerView={ownerView} canEdit={ownsCase} />
+      <CaseDetail
+        item={item}
+        ownerView={ownerView}
+        canEdit={ownsCase}
+        reviewerReply={reviewerReply}
+      />
     </div>
   )
 }
