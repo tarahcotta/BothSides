@@ -17,6 +17,8 @@ import { maskReviewerName } from "../lib/moderation"
 import {
   EVIDENCE_DESCRIPTION_MAX,
   EVIDENCE_MAX_RECORDS,
+  EVIDENCE_SOURCE_LABELS,
+  EVIDENCE_SOURCES,
 } from "../lib/evidence-rules"
 
 export const REVIEW_PLATFORMS = ["Google", "Yelp", "Other"] as const
@@ -143,6 +145,7 @@ const ownerOrAdminUpdate: Access = async ({ req }) => {
 type EvidenceRow = {
   label?: string | null
   description?: string | null
+  source?: string | null
   file?: unknown
 }
 
@@ -150,6 +153,7 @@ const normalizeEvidence = (rows: unknown) =>
   (Array.isArray(rows) ? (rows as EvidenceRow[]) : []).map((row) => ({
     label: row.label ?? "",
     description: row.description || null,
+    source: row.source || null,
     file: idOf(row.file) ?? null,
   }))
 
@@ -473,6 +477,18 @@ export const Cases: CollectionConfig = {
           maxLength: EVIDENCE_DESCRIPTION_MAX,
         },
         {
+          // Who made the record, as the business states it. Shown on the
+          // case page as the business's claim. Optional here so cases
+          // published before this field existed stay valid; the publish
+          // and edit actions require it.
+          name: "source",
+          type: "select",
+          options: EVIDENCE_SOURCES.map((value) => ({
+            label: EVIDENCE_SOURCE_LABELS[value].badge,
+            value,
+          })),
+        },
+        {
           // Optional: a record without a file still shows, but the case only
           // counts as verified when every record has one.
           name: "file",
@@ -554,6 +570,14 @@ export const Cases: CollectionConfig = {
           fields: [
             { name: "label", type: "text" },
             { name: "description", type: "textarea" },
+            {
+              name: "source",
+              type: "select",
+              options: EVIDENCE_SOURCES.map((value) => ({
+                label: EVIDENCE_SOURCE_LABELS[value].badge,
+                value,
+              })),
+            },
             { name: "file", type: "upload", relationTo: "evidence-files" },
           ],
         },

@@ -902,3 +902,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
 .evidence-description textarea[data-ai-draft] { border-color: var(--primary); border-style: dashed; }
 .evidence-description p.is-ai-draft { color: var(--foreground); font-weight: var(--weight-semibold); }
 .evidence-description .ai-disclosure { font-size: var(--type-caption); }
+
+/* Who made a record (provenance): a picker in the form, a chip on the case page. */
+.evidence-fields .evidence-source { display: flex; flex-direction: column; gap: calc(var(--spacing) * 1); margin-top: calc(var(--spacing) * 1); }
+.evidence-fields .evidence-source > span:first-child { color: var(--foreground); font-size: var(--type-caption); font-weight: var(--weight-semibold); }
+.evidence-fields .evidence-source select { min-height: calc(var(--spacing) * 9); padding: 0 calc(var(--spacing) * 2); font-size: var(--type-body-sm); }
+.evidence-fields .evidence-source .field-hint { display: block; color: var(--muted-foreground); }
+.record-row .source-chip { display: inline-block; align-self: flex-start; padding: calc(var(--spacing) * .5) calc(var(--spacing) * 2); border: var(--border-thin) solid var(--border); border-radius: var(--radius-pill); color: var(--foreground); font-size: var(--type-caption); font-weight: var(--weight-semibold); }
+.record-row .source-chip .source-claim { display: inline; color: var(--muted-foreground); font-weight: var(--weight-regular, 400); }
+.record-row .source-chip.source-unknown { border-style: dashed; color: var(--muted-foreground); font-weight: var(--weight-regular, 400); }

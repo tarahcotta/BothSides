@@ -5,6 +5,7 @@ import * as migration_20261210_004325_reports_moderation_reviewer_privacy from '
 import * as migration_20261210_032547_reviewer_replies from './20261210_032547_reviewer_replies';
 import * as migration_20261210_032942_edit_reason from './20261210_032942_edit_reason';
 import * as migration_20261210_175949_tone_edited from './20261210_175949_tone_edited';
+import * as migration_20261210_181029_evidence_source from './20261210_181029_evidence_source';
 
 export const migrations = [
   {
@@ -40,6 +41,11 @@ export const migrations = [
   {
     up: migration_20261210_175949_tone_edited.up,
     down: migration_20261210_175949_tone_edited.down,
-    name: '20261210_175949_tone_edited'
+    name: '20261210_175949_tone_edited',
+  },
+  {
+    up: migration_20261210_181029_evidence_source.up,
+    down: migration_20261210_181029_evidence_source.down,
+    name: '20261210_181029_evidence_source'
   },
 ];

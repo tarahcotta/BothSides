@@ -1,3 +1,4 @@
+import type { EvidenceSource } from "./evidence-rules"
 export type ReviewPlatform = "Google" | "Yelp" | "Other"
 
 export type BusinessProfile = {
@@ -32,6 +33,8 @@ export type EvidenceItem = {
   file?: EvidenceFile
   /** True when moderators took the file down after a report. */
   removed?: boolean
+  /** Who made the record, as the business states it. Unset on older cases. */
+  source?: EvidenceSource
 }
 
 export type CaseFile = {
