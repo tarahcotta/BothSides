@@ -532,6 +532,7 @@ export interface Case {
   evidence?:
     | {
         label: string;
+        description?: string | null;
         file?: (string | null) | EvidenceFile;
         id?: string | null;
       }[]
@@ -551,6 +552,7 @@ export interface Case {
         evidence?:
           | {
               label?: string | null;
+              description?: string | null;
               file?: (string | null) | EvidenceFile;
               id?: string | null;
             }[]
@@ -995,6 +997,7 @@ export interface CasesSelect<T extends boolean = true> {
     | T
     | {
         label?: T;
+        description?: T;
         file?: T;
         id?: T;
       };
@@ -1015,6 +1018,7 @@ export interface CasesSelect<T extends boolean = true> {
           | T
           | {
               label?: T;
+              description?: T;
               file?: T;
               id?: T;
             };

@@ -4380,6 +4380,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "description": {
+          "name": "description",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "file_id": {
           "name": "file_id",
           "type": "uuid",
@@ -4492,6 +4498,12 @@
         },
         "label": {
           "name": "label",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -5073,6 +5085,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "description": {
+          "name": "description",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "file_id": {
           "name": "file_id",
           "type": "uuid",
@@ -5192,6 +5210,12 @@
         },
         "label": {
           "name": "label",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -9092,6 +9116,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "5f043d0b-7c60-4978-862d-0316a3cfa0aa",
+  "id": "7457df3b-629b-420c-b497-3bacf5f7e147",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
