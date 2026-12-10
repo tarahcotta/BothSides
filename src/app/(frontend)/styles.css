@@ -884,3 +884,19 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
 .record-description.is-missing { color: var(--muted-foreground); font-style: italic; }
 .evidence-records li:has(.evidence-description) { align-items: flex-start; }
 .box-controls button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* "Suggest a description": AI draft of an evidence file's text alternative */
+.evidence-description-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 1) calc(var(--spacing) * 3); }
+.suggest-button { min-height: var(--hit-area-compact); padding: 0 calc(var(--spacing) * 2); margin-right: calc(var(--spacing) * -2); display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); border-radius: var(--radius-control); color: var(--primary); font-size: var(--type-small); font-weight: var(--weight-semibold); }
+.suggest-button:hover:not(:disabled) { background: var(--state-hover); }
+.suggest-button:disabled { color: var(--muted-foreground); cursor: progress; }
+.suggest-button svg, .ai-suggestion-label svg { width: var(--icon-size-xs); height: var(--icon-size-xs); flex: 0 0 auto; }
+.ai-suggestion { margin-top: calc(var(--spacing) * 1); padding: calc(var(--spacing) * 3); display: grid; gap: calc(var(--spacing) * 1.5); border: var(--border-thin) dashed var(--primary); border-radius: var(--radius-control); background: var(--surface-subtle); }
+.evidence-description .ai-suggestion-label { display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); color: var(--primary); font-size: var(--type-caption); font-weight: var(--weight-semibold); }
+.evidence-description .ai-suggestion-text { color: var(--foreground); font-size: var(--type-body-sm); line-height: 1.45; overflow-wrap: anywhere; }
+.evidence-description .ai-suggestion-warning { color: var(--muted-foreground); }
+.ai-suggestion-actions { display: flex; flex-wrap: wrap; gap: calc(var(--spacing) * 2); }
+.evidence-description .ai-suggestion-error { margin-top: calc(var(--spacing) * 1); color: var(--destructive); }
+.evidence-description textarea[data-ai-draft] { border-color: var(--primary); border-style: dashed; }
+.evidence-description p.is-ai-draft { color: var(--foreground); font-weight: var(--weight-semibold); }
+.evidence-description .ai-disclosure { font-size: var(--type-caption); }

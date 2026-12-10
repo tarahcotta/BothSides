@@ -22,6 +22,7 @@ import {
   EVIDENCE_MAX_RECORDS,
 } from "@/lib/evidence-rules"
 import { getPayloadClient } from "@/lib/payload"
+import { aiDescriptionsEnabled } from "./describe-actions"
 import type {
   BusinessProfile as BusinessProfileDoc,
   User,
@@ -97,6 +98,7 @@ export async function getOwnerSession(): Promise<OwnerSession | null> {
     },
     profile: profileDoc ? toProfile(profileDoc) : null,
     cases: cases ? cases.docs.map(toCaseFile) : [],
+    aiDescriptions: await aiDescriptionsEnabled(),
   }
 }
 
