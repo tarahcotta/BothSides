@@ -15,11 +15,13 @@ export const migrations = [
     name: '20261209_235305_case_edits_and_revisions',
   },
   {
-    up: migration_20261210_004325_reports_moderation_reviewer_privacy.up,
-    down: migration_20261210_004325_reports_moderation_reviewer_privacy.down,
-    name: '20261210_004325_reports_moderation_reviewer_privacy'
     up: migration_20261210_003655_evidence_descriptions.up,
     down: migration_20261210_003655_evidence_descriptions.down,
-    name: '20261210_003655_evidence_descriptions'
+    name: '20261210_003655_evidence_descriptions',
+  },
+  {
+    up: migration_20261210_004325_reports_moderation_reviewer_privacy.up,
+    down: migration_20261210_004325_reports_moderation_reviewer_privacy.down,
+    name: '20261210_004325_reports_moderation_reviewer_privacy',
   },
 ];
