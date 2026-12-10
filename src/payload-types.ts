@@ -556,6 +556,7 @@ export interface Case {
   revisions?:
     | {
         replacedAt: string;
+        reason?: string | null;
         platform?: ('Google' | 'Yelp' | 'Other') | null;
         rating?: number | null;
         reviewer?: string | null;
@@ -1026,6 +1027,7 @@ export interface CasesSelect<T extends boolean = true> {
     | T
     | {
         replacedAt?: T;
+        reason?: T;
         platform?: T;
         rating?: T;
         reviewer?: T;
