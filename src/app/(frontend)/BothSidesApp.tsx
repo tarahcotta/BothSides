@@ -24,6 +24,7 @@ import {
   LoaderCircle,
   FileCheck2,
   FileText,
+  Flag,
   Link2,
   MapPin,
   Menu,
@@ -82,6 +83,8 @@ import {
 } from "./evidence-upload"
 import { EvidenceReview } from "./EvidenceReview"
 import { ReviewerSide } from "./ReviewerSide"
+import { trackEvent, visitSourceOf } from "@/lib/analytics"
+import { EDIT_REASON_MAX } from "@/lib/case-types"
 
 /** Payload endpoint that starts Google sign-in (see src/lib/google-oauth.ts). */
 const GOOGLE_SIGN_IN = "/api/users/oauth/google"
@@ -212,6 +215,10 @@ const sampleCases: CaseFile[] = rawSampleCases.map((item) => ({
 }))
 
 function caseHref(item: CaseFile) {
+  // A hidden case 404s for everyone, so send its owner to the editor.
+  if (item.hidden && item.slug) {
+    return `/#edit-case?slug=${encodeURIComponent(item.slug)}`
+  }
   return item.slug ? `/cases/${item.slug}` : `/#case-detail?id=${item.id}`
 }
 
@@ -588,6 +595,13 @@ function CaseCard({ item }: { item: CaseFile }) {
         <span className="reviewer">— {item.reviewer}</span>
       </div>
       <div className="record-side">
+        {item.hidden && (
+          <span className="moderation-flag">
+            <EyeOff size={iconSize.xs} aria-hidden="true" /> Hidden by
+            BothSides after a report. Readers can’t see it. Edit it to fix the
+            problem and we’ll review it again.
+          </span>
+        )}
         <EvidenceBadge evidence={item.evidence} />
         <h3>{item.businessName}</h3>
         <p>{item.statement}</p>
@@ -729,17 +743,26 @@ function Home({
           </div>
         </section>
       </main>
-      <footer>
-        <a className="logo footer-logo" href="/#home">
-          <LogoMark />
-          BothSides
-        </a>
-        <p>Fair context, backed by records.</p>
-        <a className="back-link footer-about" href="/#about">
-          About
-        </a>
-      </footer>
+      <SiteFooter />
     </>
+  )
+}
+
+export function SiteFooter() {
+  return (
+    <footer>
+      <a className="logo footer-logo" href="/#home">
+        <LogoMark />
+        BothSides
+      </a>
+      <p>Fair context, backed by records.</p>
+      <nav className="footer-links" aria-label="Site policies">
+        <a href="/#about">About</a>
+        <a href="/terms">Terms</a>
+        <a href="/takedown">Takedown policy</a>
+        <a href="/report">Report a case</a>
+      </nav>
+    </footer>
   )
 }
 
@@ -1196,7 +1219,17 @@ function NewCase({
   const [fileErrors, setFileErrors] = useState<string[]>([])
   const [needsSignIn, setNeedsSignIn] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [editReason, setEditReason] = useState("")
   const previewUrls = useRef(new Set<string>())
+
+  const startCounted = useRef(false)
+  useEffect(() => {
+    // Once per visit to the form; the ref also absorbs React's dev replay.
+    if (existing || startCounted.current) return
+    startCounted.current = true
+    trackEvent("Case started", {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     const urls = previewUrls.current
@@ -1402,6 +1435,7 @@ function NewCase({
         slug: existing.slug,
         statement: notes,
         evidence: evidencePayload(),
+        editReason,
       })
       setPending(false)
       setFailure(result)
@@ -1559,7 +1593,10 @@ function NewCase({
                     </div>
                   </Field>
                 </div>
-                <Field label="Reviewer name or username">
+                <Field
+                  label="Reviewer name or username"
+                  hint="Readers see a short form, like “Dana K.”, never the full name."
+                >
                   <input
                     name="reviewer"
                     required
@@ -1934,6 +1971,29 @@ function NewCase({
               </div>
             </div>
 </section>
+          {editing && (
+            <section className="edit-reason">
+              <label className="field">
+                <span className="field-label">
+                  Reason for this edit <span>(optional)</span>
+                </span>
+                <input
+                  name="editReason"
+                  value={editReason}
+                  maxLength={EDIT_REASON_MAX}
+                  onChange={(event) => setEditReason(event.target.value)}
+                  placeholder="For example: Corrected the date of the visit."
+                  aria-describedby="edit-reason-hint"
+                />
+                <span id="edit-reason-hint" className="field-hint">
+                  Shown publicly next to the earlier version, as your words.
+                  One plain sentence helps readers trust the change.{" "}
+                  {editReason.length > EDIT_REASON_MAX - 40 &&
+                    `${EDIT_REASON_MAX - editReason.length} characters left.`}
+                </span>
+              </label>
+            </section>
+          )}
           <div className="publish-bar">
             <div>
               <ShieldCheck size={iconSize.lg} />
@@ -1999,6 +2059,19 @@ function NewCase({
 
 function EvidenceRecord({ record }: { record: EvidenceItem }) {
   const file = record.file
+  if (!file && record.removed) {
+    return (
+      <li className="record-row no-file removed">
+        <div className="evidence-thumb" aria-hidden="true">
+          <EyeOff size={iconSize.md} />
+        </div>
+        <div>
+          <strong>{record.label}</strong>
+          <span>File removed by BothSides after a report.</span>
+        </div>
+      </li>
+    )
+  }
   if (!file) {
     return (
       <li className="record-row no-file">
@@ -2111,8 +2184,13 @@ function OwnerShareCard({
   }, [justPublished])
 
   const issues = link ? checkReply(reply, link, item.platform) : []
-  const copy = async (value: string, label: string) => {
+  const copy = async (value: string, label: "link" | "reply") => {
     await copyText(value)
+    if (label === "link") {
+      trackEvent("Case link copied", { platform: item.platform })
+    } else {
+      trackEvent("Case reply copied", { platform: item.platform, edited })
+    }
     setCopied(label)
     window.setTimeout(() => setCopied(""), 1800)
   }
@@ -2277,6 +2355,49 @@ const partLabels: Record<VersionField, string> = {
   records: "Records",
 }
 
+const dateTimeFormat = (timeZone: string | undefined, withTime: boolean) =>
+  new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    ...(withTime
+      ? { hour: "numeric", minute: "2-digit", timeZoneName: "short" }
+      : {}),
+    timeZone,
+  })
+
+/**
+ * A date and time in the reader's own time zone. The server renders UTC (it
+ * can't know the reader's zone), then the browser swaps in local time.
+ */
+function LocalDateTime({
+  iso,
+  fallback,
+  withTime = true,
+}: {
+  iso?: string
+  fallback: string
+  /** False for a date alone, still in the reader's zone so it lines up. */
+  withTime?: boolean
+}) {
+  const date = iso ? new Date(iso) : null
+  const valid = date && !Number.isNaN(date.getTime())
+  const format = (zone?: string) =>
+    dateTimeFormat(zone, withTime).format(date!).replace(" at ", ", ")
+  const [text, setText] = useState(() => (valid ? format("UTC") : fallback))
+  useEffect(() => {
+    if (valid) setText(format())
+    // Recompute only when the timestamp changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [iso])
+  if (!valid) return <>{fallback}</>
+  return (
+    <time dateTime={iso} suppressHydrationWarning>
+      {text}
+    </time>
+  )
+}
+
 /**
  * Public edit history. Shown to everyone, so a link shared in a review reply
  * can't be quietly rewritten after people read it.
@@ -2307,12 +2428,23 @@ function CaseHistory({ item }: { item: CaseFile }) {
               <details>
                 <summary>
                   <span>
-                    <strong>Version shown until {revision.replaced}</strong>
+                    <strong>
+                      Version shown until{" "}
+                      <LocalDateTime
+                        iso={revision.replacedAt}
+                        fallback={revision.replaced}
+                      />
+                    </strong>
                     <span>
                       Changed after this:{" "}
                       {parts.length
                         ? parts.map((part) => partLabels[part]).join(", ")
                         : "formatting only"}
+                    </span>
+                    <span className="edit-reason-quote">
+                      {revision.reason
+                        ? `Reason given by the business: “${revision.reason}”`
+                        : "No reason given."}
                     </span>
                   </span>
                   <ChevronDown size={iconSize.sm} aria-hidden="true" />
@@ -2384,9 +2516,19 @@ function CaseDetail({
             <span className="live-dot" /> PUBLIC CASE FILE
           </span>
           <span className="case-dates">
-            Published {item.date}
+            <span>
+              Published{" "}
+              <LocalDateTime
+                iso={item.publishedAt}
+                fallback={item.date}
+                withTime={false}
+              />
+            </span>
             {item.updated && (
-              <a href="#case-history-title">Updated {item.updated}</a>
+              <a href="#case-history-title">
+                Updated{" "}
+                <LocalDateTime iso={item.updatedAt} fallback={item.updated} />
+              </a>
             )}
             {canEdit && item.slug && (
               <a
@@ -2399,6 +2541,11 @@ function CaseDetail({
             )}
           </span>
         </div>
+        {item.updateReason && (
+          <p className="case-update-reason">
+            Reason given for the latest edit: “{item.updateReason}”
+          </p>
+        )}
         <section className="business-card">
           <div className="business-avatar large">
             {item.businessName
@@ -2438,7 +2585,7 @@ function CaseDetail({
               <div>{item.reviewer.slice(0, 1)}</div>
               <span>
                 <strong>{item.reviewer}</strong>Public reviewer on{" "}
-                {item.platform}
+                {item.platform}. Name shortened by BothSides.
               </span>
             </div>
             {item.reviewUrl && (
@@ -2507,6 +2654,17 @@ function CaseDetail({
             check those records, remove reviews, or decide which side is right.
           </p>
         </div>
+        {item.slug && (
+          <div className="report-strip">
+            <p>
+              Does this case show private details, use a file that isn’t the
+              business’s to share, or target someone?
+            </p>
+            <a className="btn btn-secondary btn-small" href={`/cases/${item.slug}/report`}>
+              <Flag size={iconSize.sm} aria-hidden="true" /> Report this case
+            </a>
+          </div>
+        )}
       </div>
     </main>
   )
@@ -2624,18 +2782,49 @@ export function PublicCasePage({
 }) {
   const { session, loaded, setSession } = useOwnerSession()
   const [justPublished, setJustPublished] = useState(false)
+  // "published" | "edited" | null, read once from the address bar.
+  const arrival = useRef<string | null | undefined>(undefined)
   useEffect(() => {
+    // Run once, even when React replays effects in development.
+    if (arrival.current !== undefined) return
     const params = new URLSearchParams(window.location.search)
+    arrival.current = null
+    if (params.get("published") === "1") {
+      arrival.current = "published"
+      trackEvent("Case published", { platform: item.platform })
+    } else if (params.has("edited")) {
+      arrival.current = "edited"
+      trackEvent("Case edited", {
+        reason: params.get("edited") === "reason" ? "given" : "none",
+      })
+    }
     if (params.get("published") === "1" || params.get("share") === "1") {
       setJustPublished(true)
       window.scrollTo({ top: 0 })
-      // Drop the flag so a copied address bar link stays clean.
-      window.history.replaceState(null, "", window.location.pathname)
     }
-  }, [])
+    const flags = ["published", "share", "edited"]
+    if (flags.some((flag) => params.has(flag))) {
+      // Drop the flags so a copied address bar link stays clean.
+      flags.forEach((flag) => params.delete(flag))
+      const rest = params.toString()
+      window.history.replaceState(
+        null,
+        "",
+        rest ? `${window.location.pathname}?${rest}` : window.location.pathname,
+      )
+    }
+  }, [item.platform])
   const ownsCase = Boolean(
     item.slug && session?.cases.some((own) => own.slug === item.slug),
   )
+  const counted = useRef(false)
+  useEffect(() => {
+    // Count reader visits only: wait until we know this isn't the owner.
+    if (!loaded || ownsCase || counted.current || arrival.current) return
+    counted.current = true
+    const source = visitSourceOf(document.referrer, window.location.hostname)
+    if (source) trackEvent("Case visited", { source, platform: item.platform })
+  }, [loaded, ownsCase, item.platform])
   const ownerView = justPublished ? "published" : ownsCase ? "owner" : null
   const handleSignOut = async () => {
     await signOut()
@@ -2650,6 +2839,24 @@ export function PublicCasePage({
         canEdit={ownsCase}
         reviewerReply={reviewerReply}
       />
+      <CaseDetail item={item} ownerView={ownerView} canEdit={ownsCase} />
+      <SiteFooter />
+    </div>
+  )
+}
+
+/** Header and footer around a standalone page (terms, reports). */
+export function SitePage({ children }: { children: ReactNode }) {
+  const { session, loaded, setSession } = useOwnerSession()
+  const handleSignOut = async () => {
+    await signOut()
+    setSession(null)
+  }
+  return (
+    <div className="app">
+      <Header session={session} loaded={loaded} onSignOut={handleSignOut} />
+      {children}
+      <SiteFooter />
     </div>
   )
 }
@@ -2731,7 +2938,9 @@ export default function App({
   ): Promise<Failure | null> => {
     const result = await updateCaseFile(input)
     if (!result.ok) return result
-    window.location.assign(`/cases/${result.caseFile.slug}`)
+    // The case page reads the flag to count the edit, then removes it.
+    const reason = String(input.editReason ?? "").trim() ? "reason" : "none"
+    window.location.assign(`/cases/${result.caseFile.slug}?edited=${reason}`)
     return null
   }
 

@@ -30,6 +30,8 @@ export type EvidenceItem = {
   /** The owner's words for what the file shows; its text alternative. */
   description?: string
   file?: EvidenceFile
+  /** True when moderators took the file down after a report. */
+  removed?: boolean
 }
 
 export type CaseFile = {
@@ -47,11 +49,22 @@ export type CaseFile = {
   statement: string
   evidence: EvidenceItem[]
   date: string
+  /** ISO publish time, so the page can show the date in the reader's zone. */
+  publishedAt?: string
   timeline: string
   /** Formatted date of the last edit readers can see; unset if never edited. */
   updated?: string
+  /** ISO time of that edit, so the page can show it in the reader's time zone. */
+  updatedAt?: string
+  /** The owner's optional reason for the latest edit. */
+  updateReason?: string
   /** Earlier versions, newest first. */
   revisions?: CaseRevision[]
+  /**
+   * True when moderators hid the case after a report. Only the business that
+   * published it can still load it.
+   */
+  hidden?: boolean
 }
 
 /** What a case said before an edit replaced it. */
@@ -59,6 +72,10 @@ export type CaseRevision = {
   id: string
   /** Formatted date this version stopped being current. */
   replaced: string
+  /** ISO time this version stopped being current. */
+  replacedAt: string
+  /** The owner's optional reason for the edit that replaced this version. */
+  reason?: string
   platform: ReviewPlatform
   rating: number
   reviewer: string
@@ -68,6 +85,9 @@ export type CaseRevision = {
   timeline: string
   evidence: EvidenceItem[]
 }
+
+/** Longest "reason for this edit" an owner can give. */
+export const EDIT_REASON_MAX = 200
 
 export type FieldErrors = Record<string, string>
 

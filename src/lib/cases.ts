@@ -10,7 +10,8 @@ import type {
   EvidenceItem,
   ReviewPlatform,
 } from "./case-types"
-import { getPayloadClient } from "./payload"
+import { maskReviewerName } from "./moderation"
+import { findBySlug, getPayloadClient } from "./payload"
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   month: "long",
@@ -19,11 +20,21 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 })
 
-/** Only a populated file with a URL counts; a dangling id is treated as no file. */
+/**
+ * Only a populated, public file with a URL counts. A taken-down file is
+ * either unpopulated (readers can't load it) or flagged (its owner can).
+ */
+function isRemovedFile(value: string | EvidenceFileDoc | null | undefined) {
+  if (!value) return false
+  if (typeof value !== "object") return true
+  return Boolean(value.takenDown)
+}
+
 function toEvidenceFile(
   value: string | EvidenceFileDoc | null | undefined,
 ): EvidenceFile | undefined {
   if (!value || typeof value !== "object" || !value.url) return undefined
+  if (value.takenDown) return undefined
   return {
     id: String(value.id),
     url: value.url,
@@ -51,6 +62,7 @@ function toEvidenceItems(
     label: item.label ?? "Record",
     description: item.description?.trim() || undefined,
     file: toEvidenceFile(item.file),
+    removed: isRemovedFile(item.file) || undefined,
   }))
 }
 
@@ -70,24 +82,30 @@ export function toCaseFile(doc: Case): CaseFile {
       : "",
     platform: doc.platform as ReviewPlatform,
     reviewUrl: doc.reviewUrl || undefined,
-    reviewer: doc.reviewer,
+    // The full name is admin-only; readers get the short form.
+    reviewer: doc.reviewerDisplay || maskReviewerName(doc.reviewer),
     rating: doc.rating,
     review: doc.review,
     statement: doc.statement,
     evidence: toEvidenceItems(doc.evidence, String(doc.id)),
     date: dateFormat.format(new Date(doc.createdAt)),
+    publishedAt: doc.createdAt,
     timeline: doc.timeline ?? "",
     updated: doc.editedAt
       ? dateFormat.format(new Date(doc.editedAt))
       : undefined,
+    updatedAt: doc.editedAt ?? undefined,
+    updateReason: doc.revisions?.at(-1)?.reason || undefined,
     revisions: (doc.revisions ?? [])
       .map(
         (row, index): CaseRevision => ({
           id: row.id ?? `${doc.id}-v${index}`,
           replaced: dateFormat.format(new Date(row.replacedAt)),
+          replacedAt: row.replacedAt,
+          reason: row.reason || undefined,
           platform: (row.platform ?? doc.platform) as ReviewPlatform,
           rating: row.rating ?? doc.rating,
-          reviewer: row.reviewer ?? "",
+          reviewer: doc.reviewerDisplay || maskReviewerName(row.reviewer),
           review: row.review ?? "",
           reviewUrl: row.reviewUrl || undefined,
           statement: row.statement ?? "",
@@ -96,6 +114,7 @@ export function toCaseFile(doc: Case): CaseFile {
         }),
       )
       .reverse(),
+    hidden: doc.moderationStatus === "hidden" || undefined,
   }
 }
 
@@ -132,4 +151,18 @@ export async function listRecentCases(limit = 12): Promise<CaseFile[]> {
     limit,
   })
   return result.docs.map(toCaseFile)
+}
+
+/**
+ * A case as readers see it, or null when it doesn't exist, was hidden by
+ * moderators, or there is no backend (Vercel previews without a database).
+ */
+export async function loadPublicCase(slug: string): Promise<CaseFile | null> {
+  try {
+    const doc = await findBySlug("cases", slug, { depth: 1 })
+    return doc ? toCaseFile(doc as Case) : null
+  } catch (error) {
+    if (isPayloadUnavailable(error)) return null
+    throw error
+  }
 }
