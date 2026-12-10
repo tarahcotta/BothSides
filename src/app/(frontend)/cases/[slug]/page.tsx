@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { notFound, permanentRedirect } from "next/navigation"
 import { PublicCasePage } from "../../BothSidesApp"
+import { normalizeSlug } from "@/lib/case-utils"
 import { isPayloadUnavailable, toCaseFile } from "@/lib/cases"
 import { findBySlug } from "@/lib/payload"
 import type { Case } from "@/payload-types"
@@ -41,6 +42,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CasePage({ params }: Props) {
   const { slug } = await params
+  // Readers sometimes type the link from a review reply: forgive capitals and
+  // a trailing period or bracket, then send them to the canonical address.
+  const clean = normalizeSlug(slug)
+  if (clean !== slug) {
+    if (/^[a-z0-9-]+$/.test(clean)) permanentRedirect(`/cases/${clean}`)
+    notFound()
+  }
   const item = await loadCase(slug)
   if (!item) notFound()
   return <PublicCasePage item={item} />

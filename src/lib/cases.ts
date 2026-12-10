@@ -67,15 +67,20 @@ export function toCaseFile(doc: Case): CaseFile {
     statement: doc.statement,
     evidence: toEvidenceItems(doc.evidence, String(doc.id)),
     date: dateFormat.format(new Date(doc.createdAt)),
+    publishedAt: doc.createdAt,
     timeline: doc.timeline ?? "",
     updated: doc.editedAt
       ? dateFormat.format(new Date(doc.editedAt))
       : undefined,
+    updatedAt: doc.editedAt ?? undefined,
+    updateReason: doc.revisions?.at(-1)?.reason || undefined,
     revisions: (doc.revisions ?? [])
       .map(
         (row, index): CaseRevision => ({
           id: row.id ?? `${doc.id}-v${index}`,
           replaced: dateFormat.format(new Date(row.replacedAt)),
+          replacedAt: row.replacedAt,
+          reason: row.reason || undefined,
           platform: (row.platform ?? doc.platform) as ReviewPlatform,
           rating: row.rating ?? doc.rating,
           reviewer: row.reviewer ?? "",

@@ -14,6 +14,7 @@ import type {
   FieldErrors,
   OwnerSession,
 } from "@/lib/case-types"
+import { EDIT_REASON_MAX } from "@/lib/case-types"
 import { toCaseFile } from "@/lib/cases"
 import { EVIDENCE_MAX_FILES, EVIDENCE_MAX_RECORDS } from "@/lib/evidence-rules"
 import { getPayloadClient } from "@/lib/payload"
@@ -252,6 +253,13 @@ export async function updateCaseFile(
   const errors: FieldErrors = {}
   const slug = text(input, "slug", 80)
   const { statement, evidence } = ownerSide(input, errors)
+  const editReason = text(input, "editReason", EDIT_REASON_MAX + 50).replace(
+    /\s+/g,
+    " ",
+  )
+  if (editReason.length > EDIT_REASON_MAX) {
+    errors.editReason = `Keep the reason under ${EDIT_REASON_MAX} characters.`
+  }
   if (Object.keys(errors).length) {
     return {
       ok: false,
@@ -288,6 +296,8 @@ export async function updateCaseFile(
       overrideAccess: false,
       user,
       depth: 1,
+      // Stored on the revision this edit creates (see the Cases hook).
+      context: { editReason },
     })
     return { ok: true, caseFile: toCaseFile(updated) }
   } catch (error) {

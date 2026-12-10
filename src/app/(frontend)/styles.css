@@ -471,6 +471,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
 .case-history summary > span { display: grid; gap: calc(var(--spacing) * .5); }
 .case-history summary > span > span { color: var(--muted-foreground); font-size: var(--type-caption); }
 .case-history details[open] summary svg { transform: rotate(180deg); }
+.case-history summary > span > .edit-reason-quote { color: var(--foreground); font-style: italic; }
+.case-update-reason { margin-top: calc(var(--spacing) * 2); text-align: right; color: var(--muted-foreground); font-size: var(--type-caption); font-style: italic; }
+.edit-reason { padding: calc(var(--spacing) * 5); border: var(--border-thin) solid var(--border); border-radius: var(--radius-card); background: var(--card); }
+.edit-reason .field-label span { color: var(--muted-foreground); font-weight: var(--weight-regular, 400); }
 .case-history-body { padding: 0 calc(var(--spacing) * 4) calc(var(--spacing) * 4); }
 .locked-note { display: flex; gap: calc(var(--spacing) * 2); align-items: flex-start; }
 .locked-note svg { flex: none; margin-top: calc(var(--spacing) * .5); }
