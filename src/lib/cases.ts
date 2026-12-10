@@ -3,7 +3,13 @@ import type {
   EvidenceFile as EvidenceFileDoc,
   BusinessProfile as BusinessProfileDoc,
 } from "@/payload-types"
-import type { CaseFile, EvidenceFile, ReviewPlatform } from "./case-types"
+import type {
+  CaseFile,
+  CaseRevision,
+  EvidenceFile,
+  EvidenceItem,
+  ReviewPlatform,
+} from "./case-types"
 import { getPayloadClient } from "./payload"
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
@@ -28,6 +34,17 @@ function toEvidenceFile(
   }
 }
 
+function toEvidenceItems(
+  rows: { id?: string | null; label?: string | null; file?: string | EvidenceFileDoc | null }[] | null | undefined,
+  prefix: string,
+): EvidenceItem[] {
+  return (rows ?? []).map((item, index) => ({
+    id: item.id ?? `${prefix}-${index}`,
+    label: item.label ?? "Record",
+    file: toEvidenceFile(item.file),
+  }))
+}
+
 /** Map a Payload case (with `business` populated) to the shape the UI renders. */
 export function toCaseFile(doc: Case): CaseFile {
   const business =
@@ -48,13 +65,28 @@ export function toCaseFile(doc: Case): CaseFile {
     rating: doc.rating,
     review: doc.review,
     statement: doc.statement,
-    evidence: (doc.evidence ?? []).map((item, index) => ({
-      id: item.id ?? `${doc.id}-${index}`,
-      label: item.label,
-      file: toEvidenceFile(item.file),
-    })),
+    evidence: toEvidenceItems(doc.evidence, String(doc.id)),
     date: dateFormat.format(new Date(doc.createdAt)),
     timeline: doc.timeline ?? "",
+    updated: doc.editedAt
+      ? dateFormat.format(new Date(doc.editedAt))
+      : undefined,
+    revisions: (doc.revisions ?? [])
+      .map(
+        (row, index): CaseRevision => ({
+          id: row.id ?? `${doc.id}-v${index}`,
+          replaced: dateFormat.format(new Date(row.replacedAt)),
+          platform: (row.platform ?? doc.platform) as ReviewPlatform,
+          rating: row.rating ?? doc.rating,
+          reviewer: row.reviewer ?? "",
+          review: row.review ?? "",
+          reviewUrl: row.reviewUrl || undefined,
+          statement: row.statement ?? "",
+          timeline: row.timeline ?? "",
+          evidence: toEvidenceItems(row.evidence, `${doc.id}-v${index}`),
+        }),
+      )
+      .reverse(),
   }
 }
 

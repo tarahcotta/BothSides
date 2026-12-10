@@ -46,6 +46,25 @@ export type CaseFile = {
   evidence: EvidenceItem[]
   date: string
   timeline: string
+  /** Formatted date of the last edit readers can see; unset if never edited. */
+  updated?: string
+  /** Earlier versions, newest first. */
+  revisions?: CaseRevision[]
+}
+
+/** What a case said before an edit replaced it. */
+export type CaseRevision = {
+  id: string
+  /** Formatted date this version stopped being current. */
+  replaced: string
+  platform: ReviewPlatform
+  rating: number
+  reviewer: string
+  review: string
+  reviewUrl?: string
+  statement: string
+  timeline: string
+  evidence: EvidenceItem[]
 }
 
 export type FieldErrors = Record<string, string>

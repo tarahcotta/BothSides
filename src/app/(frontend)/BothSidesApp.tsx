@@ -28,6 +28,9 @@ import {
   Menu,
   Plus,
   ListChecks,
+  History,
+  Lock,
+  PencilLine,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -41,6 +44,7 @@ import type {
   ActionResult,
   BusinessProfile,
   CaseFile,
+  CaseRevision,
   EvidenceFile,
   EvidenceItem,
   FieldErrors,
@@ -52,6 +56,7 @@ import {
   publishCaseFile,
   saveBusinessProfile,
   signOut,
+  updateCaseFile,
 } from "./actions"
 import {
   EVIDENCE_ACCEPT,
@@ -1119,23 +1124,55 @@ type DraftEvidence = {
   source?: File
   file?: EvidenceFile
   error?: string
+  /** Already on the published case: public, so never deleted from here. */
+  published?: boolean
 }
+
+/** A published case's records as editable drafts. */
+function draftsFrom(evidence: EvidenceItem[]): DraftEvidence[] {
+  return evidence.map((item) =>
+    item.file
+      ? {
+          key: `published-${item.id}`,
+          label: item.label,
+          status: "done",
+          localName: item.file.name,
+          localSize: item.file.size,
+          previewUrl: item.file.type.startsWith("image/")
+            ? item.file.url
+            : undefined,
+          file: item.file,
+          published: true,
+        }
+      : { key: `published-${item.id}`, label: item.label, published: true },
+  )
+}
+
+/** What the server would store, used to tell whether an edit changes anything. */
+const evidenceKey = (items: { label: string; fileId?: string }[]) =>
+  JSON.stringify(items.map((item) => [item.label.trim(), item.fileId ?? null]))
 
 function NewCase({
   profile,
   onPublish,
+  existing,
 }: {
   profile: BusinessProfile
   onPublish: (input: Record<string, unknown>) => Promise<Failure | null>
+  /** Set when editing a published case instead of writing a new one. */
+  existing?: CaseFile
 }) {
+  const editing = Boolean(existing)
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [platform, setPlatform] = useState<ReviewPlatform>("Google")
   const [rating, setRating] = useState(1)
-  const [notes, setNotes] = useState("")
+  const [notes, setNotes] = useState(existing?.statement ?? "")
   const [checked, setChecked] = useState(false)
   const [beforeFixes, setBeforeFixes] = useState<string | null>(null)
-  const [evidence, setEvidence] = useState<DraftEvidence[]>([])
+  const [evidence, setEvidence] = useState<DraftEvidence[]>(() =>
+    existing ? draftsFrom(existing.evidence) : [],
+  )
   const [evidenceInput, setEvidenceInput] = useState("")
   const [fileErrors, setFileErrors] = useState<string[]>([])
   const [needsSignIn, setNeedsSignIn] = useState(false)
@@ -1219,7 +1256,8 @@ function NewCase({
     }
     // Uploaded but unpublished files are private; delete them so a mistaken
     // upload (say, one showing a customer's card number) doesn't linger.
-    if (target?.file) void deleteEvidence(target.file.id)
+    // Published files stay: earlier versions of the case still link to them.
+    if (target?.file && !target.published) void deleteEvidence(target.file.id)
     setEvidence((current) => current.filter((item) => item.key !== key))
   }
 
@@ -1246,10 +1284,48 @@ function NewCase({
     }
   }
 
+  const evidencePayload = () =>
+    // Failed uploads are left out; the form keeps showing them.
+    evidence
+      .filter((item) => item.status !== "error" && item.status !== "uploading")
+      .map((item) => ({
+        label:
+          item.label.trim() ||
+          (item.localName ? labelFromFileName(item.localName) : "Record"),
+        fileId: item.file?.id,
+      }))
+
+  const unchanged =
+    existing !== undefined &&
+    notes.trim() === existing.statement.trim() &&
+    evidenceKey(evidencePayload()) ===
+      evidenceKey(
+        existing.evidence.map((item) => ({
+          label: item.label,
+          fileId: item.file?.id,
+        })),
+      )
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     if (uploading) return
+    if (existing) {
+      if (unchanged) {
+        setFailure({ ok: false, error: "Nothing has changed yet." })
+        return
+      }
+      setPending(true)
+      setFailure(null)
+      const result = await onPublish({
+        slug: existing.slug,
+        statement: notes,
+        evidence: evidencePayload(),
+      })
+      setPending(false)
+      setFailure(result)
+      return
+    }
     setPending(true)
     setFailure(null)
     const result = await onPublish({
@@ -1259,15 +1335,7 @@ function NewCase({
       reviewer: String(data.get("reviewer") ?? ""),
       review: String(data.get("review") ?? ""),
       statement: notes,
-      // Failed uploads are left out; the form keeps showing them.
-      evidence: evidence
-        .filter((item) => item.status !== "error" && item.status !== "uploading")
-        .map((item) => ({
-          label:
-            item.label.trim() ||
-            (item.localName ? labelFromFileName(item.localName) : "Record"),
-          fileId: item.file?.id,
-        })),
+      evidence: evidencePayload(),
       timeline: `Published ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`,
     })
     // On success the page navigates away, so only failures land here.
@@ -1279,11 +1347,15 @@ function NewCase({
     <main className="builder-page">
       <div className="builder-shell">
         <div className="builder-top">
-          <a className="back-link" href="/#home">
-            <ArrowLeft size={iconSize.sm} /> Back to home
+          <a
+            className="back-link"
+            href={existing ? `/cases/${existing.slug}` : "/#home"}
+          >
+            <ArrowLeft size={iconSize.sm} />{" "}
+            {existing ? "Back to the case" : "Back to home"}
           </a>
           <div className="publishing-as">
-            <span>Publishing as</span>
+            <span>{existing ? "Editing as" : "Publishing as"}</span>
             <strong>
               <Store size={iconSize.sm} aria-hidden="true" /> {profile.name}
             </strong>
@@ -1291,15 +1363,46 @@ function NewCase({
           </div>
         </div>
         <div className="builder-heading">
-          <div>
-            <h1>Write down what happened. Back it up with records.</h1>
-            <p>
-              Stick to what you can verify. Add dates and name the records you
-              have.
-            </p>
-          </div>
+          {existing ? (
+            <div>
+              <h1>Correct your side of this case.</h1>
+              <p>
+                Readers will see “Updated” with today’s date, and the version
+                they saw before stays public under “Earlier versions.”
+              </p>
+            </div>
+          ) : (
+            <div>
+              <h1>Write down what happened. Back it up with records.</h1>
+              <p>
+                Stick to what you can verify. Add dates and name the records
+                you have.
+              </p>
+            </div>
+          )}
         </div>
         <form onSubmit={handleSubmit} className="builder-form">
+          {existing ? (
+            <section className="form-section">
+              <div className="section-number">1</div>
+              <div className="section-content">
+                <h2>The customer review</h2>
+                <p className="locked-note">
+                  <Lock size={iconSize.sm} aria-hidden="true" /> Locked after
+                  publishing. This is the customer’s words, so only your side
+                  can change. If it was pasted wrong, contact BothSides.
+                </p>
+                <div className="locked-review">
+                  <div className="detail-meta">
+                    <PlatformBadge platform={existing.platform} />
+                    <Stars rating={existing.rating} showNumber />
+                  </div>
+                  <blockquote>“{existing.review}”</blockquote>
+                  <span>{existing.reviewer}</span>
+                </div>
+              </div>
+            </section>
+          ) : (
           <section className="form-section">
             <div className="section-number">1</div>
             <div className="section-content">
@@ -1400,6 +1503,7 @@ function NewCase({
               </div>
             </div>
           </section>
+          )}
 
           <section className="form-section">
             <div className="section-number">2</div>
@@ -1572,7 +1676,11 @@ function NewCase({
                       <AlertCircle size={iconSize.sm} aria-hidden="true" />
                       <span>
                         Your sign-in expired.{" "}
-                        <a href={googleSignInHref("new-case")}>
+                        <a
+                          href={googleSignInHref(
+                            editing ? "business-profile" : "new-case",
+                          )}
+                        >
                           Sign in with Google
                         </a>{" "}
                         again, then add your files.
@@ -1702,10 +1810,14 @@ function NewCase({
             <div>
               <ShieldCheck size={iconSize.lg} />
               <span>
-                <strong>Ready to publish?</strong>{" "}
+                <strong>
+                  {editing ? "Save your changes?" : "Ready to publish?"}
+                </strong>{" "}
                 {mustFix
                   ? `Your statement has ${mustFix} flagged ${mustFix === 1 ? "problem" : "problems"}. Fix ${mustFix === 1 ? "it" : "them"} first so readers take it seriously.`
-                  : "Anyone with the link can read the review and your statement, and open the files you attached."}
+                  : editing
+                    ? "Your link stays the same. Readers will see the case was updated and can open the earlier version, including any records you remove."
+                    : "Anyone with the link can read the review and your statement, and open the files you attached."}
               </span>
             </div>
             <Button
@@ -1716,12 +1828,19 @@ function NewCase({
               {uploading
                 ? "Waiting for uploads…"
                 : pending
-                  ? "Publishing…"
-                  : "Publish case and get link"}{" "}
+                  ? editing
+                    ? "Saving…"
+                    : "Publishing…"
+                  : editing
+                    ? "Save changes"
+                    : "Publish case and get link"}{" "}
               <ArrowRight size={iconSize.sm} />
             </Button>
           </div>
-          <FormError result={failure} next="new-case" />
+          <FormError
+            result={failure}
+            next={editing ? "business-profile" : "new-case"}
+          />
         </form>
       </div>
     </main>
@@ -1956,13 +2075,122 @@ function OwnerShareCard({
   )
 }
 
+type VersionField = "review" | "statement" | "records"
+
+/** Which parts a reader would see differ between two versions. */
+function changedParts(
+  older: CaseRevision,
+  newer: CaseRevision | CaseFile,
+): VersionField[] {
+  const parts: VersionField[] = []
+  if (
+    older.review !== newer.review ||
+    older.reviewer !== newer.reviewer ||
+    older.rating !== newer.rating ||
+    older.platform !== newer.platform ||
+    (older.reviewUrl ?? "") !== (newer.reviewUrl ?? "")
+  ) {
+    parts.push("review")
+  }
+  if (older.statement !== newer.statement) parts.push("statement")
+  const records = (items: EvidenceItem[]) =>
+    JSON.stringify(items.map((item) => [item.label, item.file?.id ?? null]))
+  if (records(older.evidence) !== records(newer.evidence)) parts.push("records")
+  return parts
+}
+
+const partLabels: Record<VersionField, string> = {
+  review: "Customer review (changed by BothSides)",
+  statement: "Statement",
+  records: "Records",
+}
+
+/**
+ * Public edit history. Shown to everyone, so a link shared in a review reply
+ * can't be quietly rewritten after people read it.
+ */
+function CaseHistory({ item }: { item: CaseFile }) {
+  const revisions = item.revisions ?? []
+  if (!revisions.length) return null
+  return (
+    <section className="case-history" aria-labelledby="case-history-title">
+      <div className="case-history-heading">
+        <History size={iconSize.lg} aria-hidden="true" />
+        <div>
+          <h2 id="case-history-title">
+            Earlier versions ({revisions.length})
+          </h2>
+          <p>
+            The business edited this case after publishing it. Every earlier
+            version stays here, unchanged, so you can see what was changed.
+          </p>
+        </div>
+      </div>
+      <ol>
+        {revisions.map((revision, index) => {
+          const newer = index === 0 ? item : revisions[index - 1]
+          const parts = changedParts(revision, newer)
+          return (
+            <li key={revision.id}>
+              <details>
+                <summary>
+                  <span>
+                    <strong>Version shown until {revision.replaced}</strong>
+                    <span>
+                      Changed after this:{" "}
+                      {parts.length
+                        ? parts.map((part) => partLabels[part]).join(", ")
+                        : "formatting only"}
+                    </span>
+                  </span>
+                  <ChevronDown size={iconSize.sm} aria-hidden="true" />
+                </summary>
+                <div className="case-history-body">
+                  {parts.includes("review") && (
+                    <div className="statement">
+                      <span>CUSTOMER REVIEW IN THIS VERSION</span>
+                      <p>
+                        {revision.rating}★ by {revision.reviewer}: “
+                        {revision.review}”
+                      </p>
+                    </div>
+                  )}
+                  <div className="statement">
+                    <span>OWNER’S STATEMENT</span>
+                    <p>{revision.statement}</p>
+                  </div>
+                  <div className="attachments">
+                    <span>SUPPORTING RECORDS</span>
+                    {revision.evidence.length === 0 ? (
+                      <p className="attachments-empty">No records listed.</p>
+                    ) : (
+                      <ul>
+                        {revision.evidence.map((record) => (
+                          <EvidenceRecord key={record.id} record={record} />
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              </details>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
 function CaseDetail({
   item,
   ownerView = null,
+  canEdit = false,
 }: {
   item: CaseFile
   /** "published" right after publishing, "owner" when the owner revisits. */
   ownerView?: "published" | "owner" | null
+  /** True when the signed-in owner published this case. */
+  canEdit?: boolean
 }) {
   return (
     <main className="detail-page">
@@ -1980,7 +2208,21 @@ function CaseDetail({
           <span>
             <span className="live-dot" /> PUBLIC CASE FILE
           </span>
-          <span>Published {item.date}</span>
+          <span className="case-dates">
+            Published {item.date}
+            {item.updated && (
+              <a href="#case-history-title">Updated {item.updated}</a>
+            )}
+            {canEdit && item.slug && (
+              <a
+                className="edit-case-link"
+                href={`/#edit-case?slug=${encodeURIComponent(item.slug)}`}
+              >
+                <PencilLine size={iconSize.xs} aria-hidden="true" /> Edit this
+                case
+              </a>
+            )}
+          </span>
         </div>
         <section className="business-card">
           <div className="business-avatar large">
@@ -2075,6 +2317,7 @@ function CaseDetail({
             </div>
           </div>
         </section>
+        <CaseHistory item={item} />
         <div className="integrity-note">
           <ShieldCheck size={iconSize.lg} />
           <p>
@@ -2214,7 +2457,7 @@ export function PublicCasePage({ item }: { item: CaseFile }) {
   return (
     <div className="app">
       <Header session={session} loaded={loaded} onSignOut={handleSignOut} />
-      <CaseDetail item={item} ownerView={ownerView} />
+      <CaseDetail item={item} ownerView={ownerView} canEdit={ownsCase} />
     </div>
   )
 }
@@ -2254,7 +2497,9 @@ export default function App({
   useEffect(() => {
     if (!loaded) return
     const needsProfile =
-      (route.path === "new-case" || route.path === "business-profile") &&
+      (route.path === "new-case" ||
+        route.path === "business-profile" ||
+        route.path === "edit-case") &&
       !profile
     if (needsProfile) {
       setProfileNotice(true)
@@ -2289,6 +2534,20 @@ export default function App({
     return null
   }
 
+  const editCase = async (
+    input: Record<string, unknown>,
+  ): Promise<Failure | null> => {
+    const result = await updateCaseFile(input)
+    if (!result.ok) return result
+    window.location.assign(`/cases/${result.caseFile.slug}`)
+    return null
+  }
+
+  const editing =
+    route.path === "edit-case"
+      ? session?.cases.find((item) => item.slug === route.params.get("slug"))
+      : undefined
+
   let view: ReactNode
   if (route.path === "setup-profile") {
     view = (
@@ -2302,6 +2561,28 @@ export default function App({
     )
   } else if (route.path === "new-case" && profile) {
     view = <NewCase profile={profile} onPublish={publishCase} />
+  } else if (route.path === "edit-case" && profile && editing) {
+    view = (
+      <NewCase
+        key={editing.slug}
+        profile={profile}
+        existing={editing}
+        onPublish={editCase}
+      />
+    )
+  } else if (route.path === "edit-case" && loaded && profile) {
+    view = (
+      <main className="form-page">
+        <div className="form-shell">
+          <h1>You can’t edit this case.</h1>
+          <p className="loading-line">
+            Only the business that published a case can edit it, and only while
+            signed in with the same Google account.{" "}
+            <a href="/#business-profile">See your cases</a>
+          </p>
+        </div>
+      </main>
+    )
   } else if (route.path === "case-detail") {
     const item =
       allCases.find((candidate) => candidate.id === route.params.get("id")) ||
@@ -2312,7 +2593,9 @@ export default function App({
   } else if (route.path === "about") {
     view = <About />
   } else if (
-    (route.path === "new-case" || route.path === "business-profile") &&
+    (route.path === "new-case" ||
+      route.path === "business-profile" ||
+      route.path === "edit-case") &&
     !loaded
   ) {
     view = (

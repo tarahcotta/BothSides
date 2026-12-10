@@ -457,6 +457,26 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
 .share-issues li { display: flex; gap: calc(var(--spacing) * 2); align-items: flex-start; }
 .share-issues svg { flex: none; margin-top: calc(var(--spacing) * .5); }
 .share-where { margin-top: calc(var(--spacing) * 3); color: var(--muted-foreground); font-size: var(--type-caption); }
+.case-dates { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: calc(var(--spacing) * 3); }
+.case-dates a { color: var(--foreground); font-weight: var(--weight-semibold); text-decoration: underline; text-underline-offset: calc(var(--spacing) * 1); }
+.edit-case-link { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1); }
+.case-history { margin-top: calc(var(--spacing) * 6); padding: calc(var(--spacing) * 6); border: var(--border-thin) solid var(--border); border-radius: var(--radius-panel); background: var(--card); }
+.case-history-heading { display: flex; gap: calc(var(--spacing) * 3); align-items: flex-start; }
+.case-history-heading svg { flex: none; color: var(--muted-foreground); stroke-width: 1.5; }
+.case-history-heading h2 { font-size: var(--type-title-sm); font-weight: var(--weight-bold); }
+.case-history-heading p { margin-top: calc(var(--spacing) * 1); max-width: var(--measure-body); color: var(--muted-foreground); font-size: var(--type-small); }
+.case-history ol { margin-top: calc(var(--spacing) * 4); padding: 0; list-style: none; display: grid; gap: calc(var(--spacing) * 2); }
+.case-history summary { min-height: var(--hit-area); padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4); border-radius: var(--radius-card); background: var(--surface-subtle); display: flex; justify-content: space-between; align-items: center; gap: calc(var(--spacing) * 3); cursor: pointer; list-style: none; }
+.case-history summary::-webkit-details-marker { display: none; }
+.case-history summary > span { display: grid; gap: calc(var(--spacing) * .5); }
+.case-history summary > span > span { color: var(--muted-foreground); font-size: var(--type-caption); }
+.case-history details[open] summary svg { transform: rotate(180deg); }
+.case-history-body { padding: 0 calc(var(--spacing) * 4) calc(var(--spacing) * 4); }
+.locked-note { display: flex; gap: calc(var(--spacing) * 2); align-items: flex-start; }
+.locked-note svg { flex: none; margin-top: calc(var(--spacing) * .5); }
+.locked-review { margin-top: calc(var(--spacing) * 4); padding: calc(var(--spacing) * 4); border-radius: var(--radius-card); background: var(--surface-subtle); display: grid; gap: calc(var(--spacing) * 2); }
+.locked-review blockquote { color: var(--foreground); font-size: var(--type-body); line-height: var(--leading-body); overflow-wrap: anywhere; }
+.locked-review > span { color: var(--muted-foreground); font-size: var(--type-caption); }
 .integrity-note { margin-top: calc(var(--spacing) * 6); padding: 0 calc(var(--spacing) * 3); display: flex; gap: calc(var(--spacing) * 3); align-items: flex-start; color: var(--muted-foreground); }
 .integrity-note p { display: flex; flex-direction: column; font-size: var(--type-caption); line-height: var(--leading-compact); }
 .integrity-note strong { color: var(--foreground); }

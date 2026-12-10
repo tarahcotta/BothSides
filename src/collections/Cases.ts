@@ -1,4 +1,9 @@
-import type { CollectionConfig, PayloadRequest } from "payload"
+import type {
+  Access,
+  CollectionConfig,
+  FieldAccess,
+  PayloadRequest,
+} from "payload"
 import { APIError } from "payload"
 import { appUserId, isPayloadAdmin } from "../lib/access"
 import {
@@ -11,6 +16,25 @@ import { EVIDENCE_MAX_RECORDS } from "../lib/evidence-rules"
 export const REVIEW_PLATFORMS = ["Google", "Yelp", "Other"] as const
 
 const serverOwned = { create: () => false, update: () => false }
+
+/**
+ * The customer's review is quoted evidence, not the owner's words, so only an
+ * admin can change it after publishing. Owners correct their own side.
+ */
+const adminUpdateOnly: { update: FieldAccess } = {
+  update: ({ req }) => isPayloadAdmin({ req }),
+}
+
+/** The fields a revision snapshot keeps, in display order. */
+const SNAPSHOT_FIELDS = [
+  "platform",
+  "rating",
+  "reviewer",
+  "review",
+  "reviewUrl",
+  "statement",
+  "timeline",
+] as const
 
 const idOf = (value: unknown) =>
   value && typeof value === "object"
@@ -50,6 +74,46 @@ async function assertOwnsEvidence(
   }
 }
 
+async function ownProfileId(req: PayloadRequest) {
+  const userId = appUserId(req)
+  if (!userId) return null
+  const profiles = await req.payload.find({
+    collection: "business-profiles",
+    where: { owner: { equals: userId } },
+    depth: 0,
+    limit: 1,
+    overrideAccess: true,
+    req,
+  })
+  return profiles.docs[0]?.id ?? null
+}
+
+/** Owners can update cases of their own business profile; admins any case. */
+const ownerOrAdminUpdate: Access = async ({ req }) => {
+  if (isPayloadAdmin({ req })) return true
+  const profileId = await ownProfileId(req)
+  return profileId ? { business: { equals: profileId } } : false
+}
+
+type EvidenceRow = { label?: string | null; file?: unknown }
+
+const normalizeEvidence = (rows: unknown) =>
+  (Array.isArray(rows) ? (rows as EvidenceRow[]) : []).map((row) => ({
+    label: row.label ?? "",
+    file: idOf(row.file) ?? null,
+  }))
+
+/**
+ * The content of a case as readers saw it. Two snapshots that serialize the
+ * same mean nothing a reader can see has changed.
+ */
+function snapshotOf(source: Record<string, unknown>) {
+  const snapshot: Record<string, unknown> = {}
+  for (const key of SNAPSHOT_FIELDS) snapshot[key] = source[key] ?? null
+  snapshot.evidence = normalizeEvidence(source.evidence)
+  return snapshot
+}
+
 /**
  * A published case file: the customer's review next to the owner's response.
  * Public read, so shared links work for anyone. Created by an admin, or by a
@@ -67,12 +131,25 @@ export const Cases: CollectionConfig = {
   access: {
     read: () => true,
     create: ({ req }) => isPayloadAdmin({ req }) || Boolean(appUserId(req)),
-    update: isPayloadAdmin,
+    update: ownerOrAdminUpdate,
     delete: isPayloadAdmin,
   },
   hooks: {
     beforeValidate: [
-      async ({ data, operation, req }) => {
+      async ({ data, operation, originalDoc, req }) => {
+        if (operation === "update" && data && originalDoc) {
+          // Edits may add records; the files must still be the owner's own.
+          const business = await req.payload.findByID({
+            collection: "business-profiles",
+            id: idOf(originalDoc.business) as string,
+            depth: 0,
+            overrideAccess: true,
+            disableErrors: true,
+            req,
+          })
+          await assertOwnsEvidence(data.evidence, idOf(business?.owner), req)
+          return data
+        }
         if (operation !== "create" || !data) return data
         const businessId =
           typeof data.business === "object" && data.business
@@ -97,6 +174,32 @@ export const Cases: CollectionConfig = {
         }
         await assertOwnsEvidence(data.evidence, ownerId, req)
         return { ...data, slug: caseSlug(business.name) }
+      },
+    ],
+    beforeChange: [
+      ({ data, operation, originalDoc }) => {
+        if (operation !== "update" || !originalDoc) return data
+        // Payload passes only the submitted fields; fill the rest from the
+        // stored document before comparing.
+        const before = snapshotOf(originalDoc)
+        const after = snapshotOf({ ...originalDoc, ...data })
+        if (JSON.stringify(before) === JSON.stringify(after)) return data
+        // Keep what readers saw before this edit, so a shared link can't be
+        // quietly rewritten. Revisions are append-only and server-owned.
+        const now = new Date().toISOString()
+        return {
+          ...data,
+          editedAt: now,
+          revisions: [
+            ...(originalDoc.revisions ?? []).map((row: { id?: string }) => ({
+              ...row,
+              evidence: normalizeEvidence(
+                (row as { evidence?: unknown }).evidence,
+              ),
+            })),
+            { ...before, replacedAt: now },
+          ],
+        }
       },
     ],
     afterChange: [
@@ -161,17 +264,38 @@ export const Cases: CollectionConfig = {
           type: "select",
           required: true,
           options: REVIEW_PLATFORMS.map((value) => ({ label: value, value })),
+          access: adminUpdateOnly,
         },
-        { name: "rating", type: "number", required: true, min: 1, max: 5 },
+        {
+          name: "rating",
+          type: "number",
+          required: true,
+          min: 1,
+          max: 5,
+          access: adminUpdateOnly,
+        },
       ],
     },
-    { name: "reviewer", type: "text", required: true, maxLength: 120 },
-    { name: "review", type: "textarea", required: true, maxLength: 5000 },
+    {
+      name: "reviewer",
+      type: "text",
+      required: true,
+      maxLength: 120,
+      access: adminUpdateOnly,
+    },
+    {
+      name: "review",
+      type: "textarea",
+      required: true,
+      maxLength: 5000,
+      access: adminUpdateOnly,
+    },
     {
       name: "reviewUrl",
       type: "text",
       maxLength: 500,
       validate: validateOptionalUrl,
+      access: adminUpdateOnly,
     },
     { name: "statement", type: "textarea", required: true, maxLength: 5000 },
     {
@@ -191,5 +315,43 @@ export const Cases: CollectionConfig = {
       ],
     },
     { name: "timeline", type: "text", maxLength: 500 },
+    {
+      // Set by the beforeChange hook whenever readers would see a change.
+      name: "editedAt",
+      type: "date",
+      access: serverOwned,
+      admin: { readOnly: true, position: "sidebar" },
+    },
+    {
+      // Earlier versions of this case, oldest first. Shown publicly on the
+      // case page so readers can see what changed after the link was shared.
+      name: "revisions",
+      type: "array",
+      access: serverOwned,
+      admin: { readOnly: true, initCollapsed: true },
+      labels: { singular: "Earlier version", plural: "Earlier versions" },
+      fields: [
+        { name: "replacedAt", type: "date", required: true },
+        {
+          name: "platform",
+          type: "select",
+          options: REVIEW_PLATFORMS.map((value) => ({ label: value, value })),
+        },
+        { name: "rating", type: "number" },
+        { name: "reviewer", type: "text" },
+        { name: "review", type: "textarea" },
+        { name: "reviewUrl", type: "text" },
+        { name: "statement", type: "textarea" },
+        { name: "timeline", type: "text" },
+        {
+          name: "evidence",
+          type: "array",
+          fields: [
+            { name: "label", type: "text" },
+            { name: "file", type: "upload", relationTo: "evidence-files" },
+          ],
+        },
+      ],
+    },
   ],
 }
