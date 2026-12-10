@@ -9,12 +9,15 @@
  *   DATABASE_URL           Neon Postgres (Vercel Marketplace integration;
  *                          POSTGRES_URL also works)
  *   PAYLOAD_SECRET         long random string, used to sign login tokens
- *   BLOB_READ_WRITE_TOKEN  PUBLIC Vercel Blob store connected to the project
+ *   BLOB_STORE_ID or BLOB_READ_WRITE_TOKEN
+ *                          PUBLIC Vercel Blob store connected to the project
  *                          (site media; evidence too until the next one is set)
- *   EVIDENCE_BLOB_READ_WRITE_TOKEN
+ *   EVIDENCE_BLOB_STORE_ID or EVIDENCE_BLOB_READ_WRITE_TOKEN
  *                          PRIVATE Vercel Blob store for evidence files, served
  *                          only through Payload's access-checked file route.
  *                          See src/lib/private-blob-storage.ts.
+ * Vercel now connects Blob stores with OIDC (a *_STORE_ID and no token); the
+ * SDK then signs requests with the deployment's OIDC token.
  */
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -22,7 +25,7 @@ import { postgresAdapter } from '@payloadcms/db-postgres'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { vercelBlobStorage } from '@payloadcms/storage-vercel-blob'
 import { buildConfig, type Config } from 'payload'
-import { privateBlobStorage } from './lib/private-blob-storage'
+import { blobCredentials, privateBlobStorage } from './lib/private-blob-storage'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -64,23 +67,27 @@ export function buildStandaloneConfig(config: Omit<Config, 'db' | 'secret'>) {
   const secret = requireEnv('PAYLOAD_SECRET')
 
   // Every upload collection goes to Vercel Blob, the way Figma storage covers
-  // every upload collection in Make. Without a token the adapter is off and
-  // uploads fail, because Vercel's disk is read-only.
+  // every upload collection in Make. Without credentials uploads fail,
+  // because Vercel's disk is read-only.
   // Evidence files go to a private store when one is configured.
   const blobToken = process.env.BLOB_READ_WRITE_TOKEN
-  const evidenceToken = process.env.EVIDENCE_BLOB_READ_WRITE_TOKEN
-  const privateSlugs = evidenceToken ? ['evidence-files'] : []
+  const publicStore = blobCredentials('BLOB')
+  const evidenceStore = blobCredentials('EVIDENCE_BLOB')
+  const privateSlugs = evidenceStore ? ['evidence-files'] : []
   const uploadSlugs = (config.collections ?? [])
     .filter((c) => c.upload && !privateSlugs.includes(c.slug))
     .map((c) => c.slug)
-  if (!blobToken) {
-    console.warn('BLOB_READ_WRITE_TOKEN is not set; file uploads will not work.')
+  if (!publicStore) {
+    console.warn('No public Blob store (BLOB_STORE_ID or BLOB_READ_WRITE_TOKEN); file uploads will not work.')
   }
-  if (!evidenceToken) {
+  if (!evidenceStore) {
     console.warn(
-      'EVIDENCE_BLOB_READ_WRITE_TOKEN is not set; evidence files use the public Blob store.',
+      'No private evidence Blob store (EVIDENCE_BLOB_STORE_ID or EVIDENCE_BLOB_READ_WRITE_TOKEN); evidence files use the public store.',
     )
   }
+  // Payload's own Blob adapter only takes a token. With an OIDC-connected
+  // public store, the same adapter as evidence serves those files too.
+  const publicViaOwnAdapter = !blobToken && publicStore && uploadSlugs.length
 
   return buildConfig({
     ...config,
@@ -89,12 +96,21 @@ export function buildStandaloneConfig(config: Omit<Config, 'db' | 'secret'>) {
     editor: config.editor ?? lexicalEditor(),
     plugins: [
       ...(config.plugins ?? []),
-      ...(evidenceToken
+      ...(evidenceStore
         ? [
             privateBlobStorage({
               collections: privateSlugs,
-              token: evidenceToken,
-              legacyPublicToken: blobToken,
+              store: evidenceStore,
+              legacyPublicStore: publicStore,
+            }),
+          ]
+        : []),
+      ...(publicViaOwnAdapter
+        ? [
+            privateBlobStorage({
+              collections: uploadSlugs,
+              store: publicStore,
+              access: 'public',
             }),
           ]
         : []),

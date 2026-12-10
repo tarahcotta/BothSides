@@ -74,8 +74,8 @@ Set these in the Vercel project. Never commit their values.
 | --- | --- |
 | `DATABASE_URL` | Neon Postgres connection string (`POSTGRES_URL` also works). |
 | `PAYLOAD_SECRET` | Long random string that signs login tokens. |
-| `BLOB_READ_WRITE_TOKEN` | Token for the **Public** Vercel Blob store, used by Payload's own Blob adapter for site media. |
-| `EVIDENCE_BLOB_READ_WRITE_TOKEN` | Token for a second, **Private** Blob store that holds evidence files (`src/lib/private-blob-storage.ts`). Private files have no public URL; they are only served through `/api/evidence-files/file/...`, after Payload's access rules pass. If unset, evidence falls back to the public store. |
+| `BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN` | The **Public** Vercel Blob store for site media. Vercel now connects stores with OIDC, which adds only `BLOB_STORE_ID`; the app signs Blob requests with the deployment's OIDC token. An older connection's token also works. |
+| `EVIDENCE_BLOB_STORE_ID` or `EVIDENCE_BLOB_READ_WRITE_TOKEN` | A second, **Private** Blob store that holds evidence files (`src/lib/private-blob-storage.ts`). Private files have no public URL; they are only served through `/api/evidence-files/file/...`, after Payload's access rules pass. If unset, evidence falls back to the public store. |
 | `GOOGLE_CLIENT_ID` | Google OAuth client for owner sign-in. |
 | `GOOGLE_CLIENT_SECRET` | Secret for that client. |
 | `GOOGLE_REDIRECT_URI` | Optional. Overrides the redirect URI worked out from the request host. |
@@ -88,7 +88,7 @@ Without the database variables the public pages still build, but `/admin` and `/
 ### Setting up the private evidence store
 
 1. In the Vercel project, open **Storage**, choose **Create Storage**, then **Blob**, and set access to **Private**.
-2. When connecting it to the project, set the environment variable prefix to `EVIDENCE_BLOB` and tick **Add a read-write token env var**, so Vercel creates `EVIDENCE_BLOB_READ_WRITE_TOKEN` and leaves the public store's `BLOB_READ_WRITE_TOKEN` alone. Check the name in **Settings → Environment Variables** and rename it if Vercel chose another.
+2. When connecting it to the project, set the environment variable prefix to `EVIDENCE_BLOB`, so Vercel creates `EVIDENCE_BLOB_STORE_ID` (or `EVIDENCE_BLOB_READ_WRITE_TOKEN` with a token connection) and leaves the public store's variables alone. Check the name in **Settings → Environment Variables** and rename it if Vercel chose another.
 3. Redeploy. New evidence uploads go to the private store. Older files are still read from the public store until you move them.
 4. Move older files once (dry run first; it lists what it would move):
    ```bash
