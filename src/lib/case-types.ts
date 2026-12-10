@@ -30,6 +30,8 @@ export type EvidenceItem = {
   /** The owner's words for what the file shows; its text alternative. */
   description?: string
   file?: EvidenceFile
+  /** True when moderators took the file down after a report. */
+  removed?: boolean
 }
 
 export type CaseFile = {
@@ -52,6 +54,11 @@ export type CaseFile = {
   updated?: string
   /** Earlier versions, newest first. */
   revisions?: CaseRevision[]
+  /**
+   * True when moderators hid the case after a report. Only the business that
+   * published it can still load it.
+   */
+  hidden?: boolean
 }
 
 /** What a case said before an edit replaced it. */

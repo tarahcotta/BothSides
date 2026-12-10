@@ -165,6 +165,7 @@ export interface Config {
     'business-profiles': BusinessProfile;
     cases: Case;
     'evidence-files': EvidenceFile;
+    'case-reports': CaseReport;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -181,6 +182,7 @@ export interface Config {
     'business-profiles': BusinessProfilesSelect<false> | BusinessProfilesSelect<true>;
     cases: CasesSelect<false> | CasesSelect<true>;
     'evidence-files': EvidenceFilesSelect<false> | EvidenceFilesSelect<true>;
+    'case-reports': CaseReportsSelect<false> | CaseReportsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -523,7 +525,15 @@ export interface Case {
   business: string | BusinessProfile;
   platform: 'Google' | 'Yelp' | 'Other';
   rating: number;
+  /**
+   * Only admins see this. Readers see the shortened name below.
+   */
   reviewer: string;
+  reviewerDisplay?: string | null;
+  /**
+   * Leave off unless the reviewer asked for their full name to be shown.
+   */
+  showFullReviewerName?: boolean | null;
   review: string;
   reviewUrl?: string | null;
   statement: string;
@@ -536,6 +546,12 @@ export interface Case {
       }[]
     | null;
   timeline?: string | null;
+  moderationStatus?: ('visible' | 'hidden') | null;
+  /**
+   * Internal. Why the case was hidden or restored.
+   */
+  moderationNote?: string | null;
+  hiddenAt?: string | null;
   editedAt?: string | null;
   revisions?:
     | {
@@ -588,6 +604,11 @@ export interface EvidenceFile {
   owner?: (string | null) | User;
   sha256?: string | null;
   attached?: boolean | null;
+  /**
+   * Stops serving the file to readers. To erase it for good, delete the file.
+   */
+  takenDown?: boolean | null;
+  takedownNote?: string | null;
   prefix?: string | null;
   _objectKey?: string | null;
   createdBy?:
@@ -632,6 +653,56 @@ export interface EvidenceFile {
   };
   focalX?: number | null;
   focalY?: number | null;
+}
+/**
+ * Reports from readers, reviewers and rights holders. Open reports need a decision: pick one, set the status to Resolved, and save. Hiding a case or taking down files happens as soon as you save.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "case-reports".
+ */
+export interface CaseReport {
+  id: string;
+  summary?: string | null;
+  status?: ('open' | 'resolved' | 'dismissed') | null;
+  /**
+   * Applied when you save. Choose Restore to undo an earlier hide or takedown.
+   */
+  decision?: ('none' | 'hide-case' | 'remove-files' | 'hide-case-and-remove-files' | 'restore') | null;
+  case?: (string | null) | Case;
+  reason: 'private-info' | 'reviewer-privacy' | 'not-theirs' | 'harassment' | 'false' | 'other';
+  files?: (string | EvidenceFile)[] | null;
+  details: string;
+  reporterRole: 'reviewer' | 'named' | 'business' | 'rights-holder' | 'reader';
+  /**
+   * Only for replying about this report.
+   */
+  reporterEmail?: string | null;
+  goodFaith: boolean;
+  /**
+   * Internal. Not shown to the reporter or the business.
+   */
+  moderatorNote?: string | null;
+  resolvedAt?: string | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -933,6 +1004,8 @@ export interface CasesSelect<T extends boolean = true> {
   platform?: T;
   rating?: T;
   reviewer?: T;
+  reviewerDisplay?: T;
+  showFullReviewerName?: T;
   review?: T;
   reviewUrl?: T;
   statement?: T;
@@ -945,6 +1018,9 @@ export interface CasesSelect<T extends boolean = true> {
         id?: T;
       };
   timeline?: T;
+  moderationStatus?: T;
+  moderationNote?: T;
+  hiddenAt?: T;
   editedAt?: T;
   revisions?:
     | T
@@ -980,6 +1056,8 @@ export interface EvidenceFilesSelect<T extends boolean = true> {
   owner?: T;
   sha256?: T;
   attached?: T;
+  takenDown?: T;
+  takedownNote?: T;
   prefix?: T;
   _objectKey?: T;
   createdBy?: T;
@@ -1010,6 +1088,28 @@ export interface EvidenceFilesSelect<T extends boolean = true> {
       };
   focalX?: T;
   focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "case-reports_select".
+ */
+export interface CaseReportsSelect<T extends boolean = true> {
+  summary?: T;
+  status?: T;
+  decision?: T;
+  case?: T;
+  reason?: T;
+  files?: T;
+  details?: T;
+  reporterRole?: T;
+  reporterEmail?: T;
+  goodFaith?: T;
+  moderatorNote?: T;
+  resolvedAt?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1094,6 +1194,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
+    relatedCollection: 'admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files' | 'case-reports';
     relatedCollection:
       'admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files';
     where?:
@@ -1117,6 +1218,7 @@ export interface CollectionQueryWidget {
  */
 export interface ActivityWidget {
   data?: {
+    excludedCollections?: ('admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files' | 'case-reports')[] | null;
     excludedCollections?:
       ('admins' | 'users' | 'media' | 'folders' | 'tags' | 'business-profiles' | 'cases' | 'evidence-files')[] | null;
   };
