@@ -1215,6 +1215,9 @@ function NewCase({
   const [notes, setNotes] = useState(existing?.statement ?? "")
   const [checked, setChecked] = useState(false)
   const [beforeFixes, setBeforeFixes] = useState<string | null>(null)
+  // Whether the tone fixes shaped this statement. Stays true after later
+  // typing; only Undo clears it. Published cases disclose it to readers.
+  const [toneFixed, setToneFixed] = useState(false)
   const [evidence, setEvidence] = useState<DraftEvidence[]>(() =>
     existing ? draftsFrom(existing.evidence) : [],
   )
@@ -1380,6 +1383,7 @@ function NewCase({
   const applyFixes = () => {
     setBeforeFixes(notes)
     setNotes(tidied)
+    setToneFixed(true)
   }
 
   const addEvidence = () => {
@@ -1437,6 +1441,7 @@ function NewCase({
       const result = await onPublish({
         slug: existing.slug,
         statement: notes,
+        toneEdited: toneFixed,
         evidence: evidencePayload(),
         editReason,
       })
@@ -1453,6 +1458,7 @@ function NewCase({
       reviewer: String(data.get("reviewer") ?? ""),
       review: String(data.get("review") ?? ""),
       statement: notes,
+      toneEdited: toneFixed,
       evidence: evidencePayload(),
       timeline: `Published ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`,
     })
@@ -1713,6 +1719,7 @@ function NewCase({
                         onClick={() => {
                           setNotes(beforeFixes)
                           setBeforeFixes(null)
+                          setToneFixed(false)
                         }}
                       >
                         <RotateCcw size={iconSize.sm} /> Undo fixes
@@ -1731,9 +1738,9 @@ function NewCase({
                     )}
                     <span>
                       {beforeFixes !== null
-                        ? "Fixed capitals, punctuation, and line breaks. Your words are unchanged."
+                        ? "Fixed capitals, punctuation, and line breaks. Your words are unchanged. Your case page will say the statement was edited for tone."
                         : tidied !== notes && notes.trim()
-                          ? "Tones down capitals and exclamation marks and joins bullet points into sentences. Wording stays yours."
+                          ? "Tones down capitals and exclamation marks and joins bullet points into sentences. Wording stays yours. If you use this, your case page will say the statement was edited for tone."
                           : ""}
                     </span>
                   </div>
@@ -2617,6 +2624,14 @@ function CaseDetail({
             </div>
             <div className="statement">
               <span>OWNER’S STATEMENT</span>
+              {item.toneEdited && (
+                <p className="tone-note">
+                  <strong>Edited for tone.</strong> The business used
+                  BothSides’ tone fixes, which change only capitals,
+                  punctuation, and line breaks. No words were added,
+                  removed, or reworded.
+                </p>
+              )}
               <p>{item.statement}</p>
             </div>
             <div className="attachments">

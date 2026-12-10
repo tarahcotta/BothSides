@@ -87,6 +87,7 @@ export function toCaseFile(doc: Case): CaseFile {
     rating: doc.rating,
     review: doc.review,
     statement: doc.statement,
+    toneEdited: doc.toneEdited || undefined,
     evidence: toEvidenceItems(doc.evidence, String(doc.id)),
     date: dateFormat.format(new Date(doc.createdAt)),
     publishedAt: doc.createdAt,

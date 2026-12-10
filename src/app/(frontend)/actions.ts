@@ -257,7 +257,10 @@ function ownerSide(input: Record<string, unknown>, errors: FieldErrors) {
     errors.evidence = `A case can have up to ${EVIDENCE_MAX_FILES} files.`
   }
   requireText(errors, "statement", statement, "Your statement")
-  return { statement, evidence }
+  // The client reports whether the tone fixes were used; the Cases
+  // collection never lets the flag go back to false.
+  const toneEdited = input.toneEdited === true
+  return { statement, evidence, toneEdited }
 }
 
 /**
@@ -271,7 +274,7 @@ export async function updateCaseFile(
 ): Promise<ActionResult<{ caseFile: CaseFile }>> {
   const errors: FieldErrors = {}
   const slug = text(input, "slug", 80)
-  const { statement, evidence } = ownerSide(input, errors)
+  const { statement, evidence, toneEdited } = ownerSide(input, errors)
   const editReason = text(input, "editReason", EDIT_REASON_MAX + 50).replace(
     /\s+/g,
     " ",
@@ -311,7 +314,7 @@ export async function updateCaseFile(
     const updated = await payload.update({
       collection: "cases",
       id: doc.id,
-      data: { statement, evidence },
+      data: { statement, evidence, ...(toneEdited ? { toneEdited } : {}) },
       overrideAccess: false,
       user,
       depth: 1,
@@ -334,7 +337,7 @@ export async function publishCaseFile(
   const review = text(input, "review", 5000)
   const reviewUrl = text(input, "reviewUrl", 500)
   const timeline = text(input, "timeline", 500)
-  const { statement, evidence } = ownerSide(input, errors)
+  const { statement, evidence, toneEdited } = ownerSide(input, errors)
 
   if (!(REVIEW_PLATFORMS as readonly string[]).includes(platform)) {
     errors.platform = "Choose where the review was posted."
@@ -373,6 +376,7 @@ export async function publishCaseFile(
         review,
         reviewUrl: reviewUrl || undefined,
         statement,
+        toneEdited,
         timeline: timeline || undefined,
         // Ownership of each file is checked by the Cases collection.
         evidence,

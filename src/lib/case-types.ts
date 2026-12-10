@@ -47,6 +47,11 @@ export type CaseFile = {
   rating: number
   review: string
   statement: string
+  /**
+   * True once the business published a statement after using the tone fixes
+   * in "Check my statement". The case page says so.
+   */
+  toneEdited?: boolean
   evidence: EvidenceItem[]
   date: string
   /** ISO publish time, so the page can show the date in the reader's zone. */

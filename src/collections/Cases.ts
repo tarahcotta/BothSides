@@ -437,6 +437,26 @@ export const Cases: CollectionConfig = {
     },
     { name: "statement", type: "textarea", required: true, maxLength: 5000 },
     {
+      // Set when the owner published after applying the tone fixes in
+      // "Check my statement". The case page tells readers. Once set it stays
+      // set: later edits can't quietly drop the disclosure.
+      name: "toneEdited",
+      label: "Statement edited for tone",
+      type: "checkbox",
+      defaultValue: false,
+      admin: {
+        readOnly: true,
+        description:
+          "The business used BothSides' tone fixes (capitals and punctuation only). Shown on the case page.",
+      },
+      hooks: {
+        beforeChange: [
+          ({ value, originalDoc }) =>
+            Boolean(originalDoc?.toneEdited) || Boolean(value),
+        ],
+      },
+    },
+    {
       name: "evidence",
       type: "array",
       maxRows: EVIDENCE_MAX_RECORDS,

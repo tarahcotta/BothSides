@@ -423,6 +423,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
 .timeline > span, .statement > span, .attachments > span { color: var(--muted-foreground); font-size: var(--type-micro); font-weight: var(--weight-bold); letter-spacing: var(--tracking-record); }
 .timeline p { margin-top: calc(var(--spacing) * 3); padding: calc(var(--spacing) * 3); border-left: calc(var(--spacing) * .5) solid var(--success); background: var(--success-soft); color: var(--success); font-size: var(--type-small); line-height: var(--leading-body); }
 .statement p { max-width: var(--measure-body); margin-top: calc(var(--spacing) * 3); color: var(--foreground); font-size: var(--type-body); line-height: var(--leading-record); }
+.statement p.tone-note { color: var(--muted-foreground); font-size: var(--type-small); line-height: var(--leading-body); }
+.statement p.tone-note strong { color: var(--foreground); }
 .attachments > div { margin-top: calc(var(--spacing) * 3); display: flex; flex-wrap: wrap; gap: calc(var(--spacing) * 2); }
 .attachments > div > span { padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3); border: var(--border-thin) solid var(--border); border-radius: var(--radius-pill); display: flex; gap: calc(var(--spacing) * 2); align-items: center; color: var(--muted-foreground); font-size: var(--type-caption); }
 .attachments svg { color: var(--success); }
