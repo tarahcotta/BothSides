@@ -5,6 +5,12 @@
 // files reachable, so the check happens here, on the owner's device, before
 // the original ever leaves it. Images and PDF pages can be zoomed and
 // blacked out; what uploads is the blacked-out copy.
+//
+// An automatic scan reads the text on the file (PDF text, or OCR for
+// images and scans) and blacks out likely card numbers, phone numbers,
+// emails, addresses, birthdays and labelled names up front. Owners can turn each one off.
+// The scan only helps: it can't see names, faces, signatures or
+// handwriting, so the owner still checks the whole file.
 
 import {
   KeyboardEvent,
@@ -23,6 +29,7 @@ import {
   EyeOff,
   Hand,
   LoaderCircle,
+  Sparkles,
   Maximize2,
   Minimize2,
   RotateCcw,
@@ -44,6 +51,18 @@ import {
   redactedImage,
   redactedPdf,
 } from "./redaction"
+import { KIND_LABEL } from "@/lib/sensitive-scan"
+import { PageMatch, ScanProgress, ScanStopped, scanPages } from "./text-scan"
+
+/** A box the scan suggested. On by default: missing one can't be undone. */
+type Suggestion = PageMatch & { id: number; on: boolean }
+
+type ScanState =
+  | { status: "waiting" }
+  | { status: "running"; progress?: ScanProgress }
+  | { status: "done" }
+  | { status: "stopped" }
+  | { status: "failed" }
 
 /**
  * What to look for. Specific nouns, not "sensitive information": people skim
@@ -124,6 +143,8 @@ function PageSurface({
   width,
   mode,
   boxes,
+  suggestions,
+  focused,
   boxNumber,
   selected,
   onAdd,
@@ -136,6 +157,9 @@ function PageSurface({
   total: number
   width: number
   mode: Mode
+  boxes: RedactionBox[]
+  suggestions: Suggestion[]
+  focused: number | null
   boxes: Box[]
   /** 1-based number of a box among all boxes, for its accessible name. */
   boxNumber: (id: string) => number
@@ -237,6 +261,20 @@ function PageSurface({
         alt={total > 1 ? `Page ${index + 1} of ${total}` : "Preview of the file you picked"}
         draggable={false}
       />
+      {suggestions.map((item) => (
+        <span
+          key={`s${item.id}`}
+          id={`scan-suggestion-${item.id}`}
+          className={`suggested-box${item.on ? " is-on" : ""}${focused === item.id ? " is-focused" : ""}`}
+          style={{
+            left: `${item.box.x * 100}%`,
+            top: `${item.box.y * 100}%`,
+            width: `${item.box.w * 100}%`,
+            height: `${item.box.h * 100}%`,
+          }}
+        />
+      ))}
+      {[...boxes, ...(draft ? [draft] : [])].map((box, key) => (
       {boxes.map((box) => {
         const isSelected = box.id === selected
         return (
@@ -329,6 +367,10 @@ export function EvidenceReview({
   )
   const pendingCentre = useRef<{ x: number; y: number } | null>(null)
   const zoom = ZOOM_STEPS[zoomIndex]
+  const [scan, setScan] = useState<ScanState>({ status: "waiting" })
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+  const [focused, setFocused] = useState<number | null>(null)
+  const stopScan = useRef<(() => void) | null>(null)
   const pageCount = pages?.length ?? 0
 
   // Turn the file into page images on the device.
@@ -366,6 +408,32 @@ export function EvidenceReview({
     if (isPdf && window.matchMedia("(pointer: coarse)").matches) setMode("move")
     return () => node?.close()
   }, [isPdf])
+
+  // Scan the pages for likely private details once they're ready.
+  useEffect(() => {
+    if (!pages) return
+    setScan({ status: "running" })
+    const job = scanPages(pages, (progress) => setScan({ status: "running", progress }))
+    stopScan.current = job.stop
+    let cancelled = false
+    job.result
+      .then((found) => {
+        if (cancelled) return
+        setSuggestions(found.map((match, id) => ({ ...match, id, on: true })))
+        setScan({ status: "done" })
+      })
+      .catch((error) => {
+        if (cancelled) return
+        setScan({ status: error instanceof ScanStopped ? "stopped" : "failed" })
+      })
+      .finally(() => {
+        if (stopScan.current === job.stop) stopScan.current = null
+      })
+    return () => {
+      cancelled = true
+      job.stop()
+    }
+  }, [pages])
 
   // Track the preview area so "fit" means fit on this screen.
   useEffect(() => {
@@ -573,9 +641,9 @@ export function EvidenceReview({
     setProblem(null)
     try {
       const prepared = isPdf
-        ? await redactedPdf(file, pages, boxes)
-        : await redactedImage(file, pages[0], boxes)
-      onApprove(prepared, boxes.length)
+        ? await redactedPdf(file, pages, allBoxes)
+        : await redactedImage(file, pages[0], allBoxes)
+      onApprove(prepared, allBoxes.length)
     } catch (error) {
       setProblem(
         error instanceof RedactionError
@@ -585,6 +653,20 @@ export function EvidenceReview({
     } finally {
       setBusy(false)
     }
+  }
+
+  const pageCount = pages?.length ?? 0
+  const acceptedBoxes: RedactionBox[] = suggestions
+    .filter((item) => item.on)
+    .map((item) => ({ page: item.page, ...item.box }))
+  const allBoxes = [...acceptedBoxes, ...boxes]
+  const scanning = scan.status === "running" || scan.status === "waiting"
+
+  const showSuggestion = (id: number) => {
+    setFocused(id)
+    document
+      .getElementById(`scan-suggestion-${id}`)
+      ?.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" })
   }
 
   return (
@@ -674,6 +756,27 @@ export function EvidenceReview({
             </div>
           </div>
 
+          {!scanning && suggestions.length > 0 && (
+            <p className="scan-summary">
+              <Sparkles size={15} aria-hidden="true" />
+              <span>
+                {suggestions.filter((item) => item.on).length} of {suggestions.length}{" "}
+                details blacked out automatically.
+              </span>
+              {/* A button, not a #link: the app routes on the URL hash. */}
+              <button
+                type="button"
+                onClick={() => {
+                  const title = document.getElementById("scan-panel-title")
+                  title?.focus({ preventScroll: true })
+                  title?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }}
+              >
+                Review them
+              </button>
+            </p>
+          )}
+
           <div
             ref={viewport}
             className={`redactor${mode === "move" ? " is-moving" : ""}${isPdf ? " is-document" : ""}`}
@@ -721,6 +824,9 @@ export function EvidenceReview({
                     width={pageWidth}
                     mode={mode}
                     boxes={boxes.filter((box) => box.page === index)}
+                    suggestions={suggestions.filter((item) => item.page === index)}
+                    focused={focused}
+                    onAdd={(box) => setBoxes((current) => [...current, box])}
                     boxNumber={boxNumber}
                     selected={selected}
                     onAdd={addDrawn}
@@ -835,6 +941,77 @@ export function EvidenceReview({
         </div>
 
         <div className="evidence-review-list">
+          <section className="scan-panel" aria-labelledby="scan-panel-title" aria-live="polite">
+            <h3 id="scan-panel-title" tabIndex={-1}>
+              <Sparkles size={18} aria-hidden="true" /> Automatic check
+            </h3>
+            {scanning ? (
+              <div className="scan-status">
+                <LoaderCircle size={16} className="spin" aria-hidden="true" />
+                <span>
+                  {scan.status === "running" && scan.progress && scan.progress.pages > 1
+                    ? `Reading page ${scan.progress.page} of ${scan.progress.pages} for card numbers, phone numbers, addresses and birthdays…`
+                    : "Reading the file for card numbers, phone numbers, addresses and birthdays…"}
+                </span>
+                <button type="button" onClick={() => stopScan.current?.()}>
+                  Skip
+                </button>
+              </div>
+            ) : scan.status === "failed" || scan.status === "stopped" ? (
+              <p className="scan-note is-warning">
+                {scan.status === "failed"
+                  ? "The automatic check couldn’t run on this device. Check the file yourself using the list below."
+                  : "You skipped the automatic check. Check the file yourself using the list below."}
+              </p>
+            ) : suggestions.length ? (
+              <>
+                <p className="scan-note">
+                  We blacked out {suggestions.length}{" "}
+                  {suggestions.length === 1 ? "thing that looks" : "things that look"} private.
+                  Untick any that should stay visible, like your own business phone.
+                </p>
+                <ul className="scan-list">
+                  {suggestions.map((item) => (
+                    <li key={item.id}>
+                      <label onMouseEnter={() => setFocused(item.id)}>
+                        <input
+                          type="checkbox"
+                          checked={item.on}
+                          onFocus={() => showSuggestion(item.id)}
+                          onBlur={() => setFocused(null)}
+                          onChange={(event) =>
+                            setSuggestions((current) =>
+                              current.map((other) =>
+                                other.id === item.id
+                                  ? { ...other, on: event.target.checked }
+                                  : other,
+                              ),
+                            )
+                          }
+                        />
+                        <span>
+                          <strong>{KIND_LABEL[item.kind]}</strong> {item.preview}
+                          {pageCount > 1 ? ` · page ${item.page + 1}` : ""}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="scan-note">
+                Nothing found that looks like a card number, phone number,
+                email, address, birthday or labelled name.
+              </p>
+            )}
+            {!scanning && (
+              <p className="scan-limits">
+                It only catches names written after a label like “Bill to” or
+                “Customer”. It can’t see faces, signatures or handwriting, and
+                it can misread blurry photos. Still look yourself.
+              </p>
+            )}
+          </section>
           <h3>
             <ScanSearch size={18} aria-hidden="true" /> Look for
           </h3>
@@ -867,15 +1044,17 @@ export function EvidenceReview({
           <button
             type="button"
             className="btn btn-primary"
-            disabled={busy || !pages}
-            aria-busy={busy}
+            disabled={busy || !pages || scanning}
+            aria-busy={busy || scanning}
             onClick={() => void approve()}
           >
             {busy
               ? "Preparing…"
-              : boxes.length
-                ? `Upload with ${boxes.length} ${boxes.length === 1 ? "area" : "areas"} blacked out`
-                : "Nothing private shows. Upload it"}
+              : scanning
+                ? "Checking the file…"
+                : allBoxes.length
+                  ? `Upload with ${allBoxes.length} ${allBoxes.length === 1 ? "area" : "areas"} blacked out`
+                  : "Nothing private shows. Upload it"}
           </button>
         )}
       </div>

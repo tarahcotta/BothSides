@@ -4,6 +4,7 @@
 // the server; the original file never leaves the device.
 
 import { EVIDENCE_MAX_BYTES } from "@/lib/evidence-rules"
+import type { TextRun } from "@/lib/sensitive-scan"
 import { pdfWorkerUrl } from "./pdf-worker"
 
 /** A blacked-out area on one page, in fractions of that page's size. */
@@ -24,6 +25,8 @@ export type ReviewPage = {
   /** PDF page size in points, so a rebuilt PDF keeps its paper size. */
   pointWidth?: number
   pointHeight?: number
+  /** Text a PDF page carries, in page fractions. Absent for images. */
+  text?: TextRun[]
 }
 
 export class RedactionError extends Error {}
@@ -84,6 +87,28 @@ export async function pdfPages(file: File): Promise<ReviewPage[]> {
       const blob = await new Promise<Blob | null>((resolve) =>
         canvas.toBlob(resolve, "image/png"),
       )
+      // Read the page's own text so the automatic scan can skip OCR.
+      const text: TextRun[] = []
+      try {
+        const content = await page.getTextContent()
+        for (const item of content.items) {
+          if (!("str" in item) || !item.str.trim()) continue
+          const tx = pdfjs.Util.transform(viewport.transform, item.transform)
+          const size = Math.hypot(tx[2], tx[3])
+          if (!size) continue
+          text.push({
+            text: item.str,
+            box: {
+              x: tx[4] / canvas.width,
+              y: (tx[5] - size) / canvas.height,
+              w: (item.width * viewport.scale) / canvas.width,
+              h: (size * 1.2) / canvas.height,
+            },
+          })
+        }
+      } catch {
+        // No readable text: the scan falls back to OCR for this page.
+      }
       page.cleanup()
       if (!blob) throw new RedactionError("We couldn’t read a page of this PDF.")
       pages.push({
@@ -93,6 +118,7 @@ export async function pdfPages(file: File): Promise<ReviewPage[]> {
         height: canvas.height,
         pointWidth: base.width,
         pointHeight: base.height,
+        text,
       })
     }
     return pages

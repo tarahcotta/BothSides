@@ -21,3 +21,6 @@ logs/
 # beside it.
 /.plugins/
 /.opencode-skills/
+
+# OCR model, copied on install (scripts/copy-ocr-model.mjs)
+/public/ocr/

@@ -754,6 +754,33 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
   .evidence-review-head-actions button[aria-pressed] { display: none; }
 }
 
+/* Automatic check: boxes the text scan suggests, and its list. */
+.suggested-box { position: absolute; pointer-events: none; outline: 2px dashed var(--color-amber-500); outline-offset: 1px; background: rgb(245 158 11 / .12); }
+.suggested-box.is-on { background: #000; }
+.suggested-box.is-focused { outline: 3px solid var(--ring); outline-offset: 3px; }
+.scan-panel { margin-bottom: calc(var(--spacing) * 5); padding-bottom: calc(var(--spacing) * 5); border-bottom: var(--border-thin) solid var(--border); }
+.scan-panel h3 { display: flex; align-items: center; gap: calc(var(--spacing) * 2); font-size: var(--type-body); font-weight: var(--weight-semibold); }
+.evidence-review-list .scan-panel p { margin-top: calc(var(--spacing) * 2); padding: 0; background: none; }
+.evidence-review-list .scan-panel .scan-note.is-warning { padding: calc(var(--spacing) * 3); border-radius: var(--radius-control); background: var(--warning-soft); color: var(--warning-foreground); }
+.evidence-review-list .scan-panel .scan-limits { color: var(--muted-foreground); font-size: var(--type-small); }
+.scan-status { margin-top: calc(var(--spacing) * 2); display: flex; align-items: flex-start; gap: calc(var(--spacing) * 2); color: var(--muted-foreground); font-size: var(--type-small); line-height: 1.45; }
+.scan-status svg { flex: 0 0 auto; margin-top: 2px; }
+.scan-status span { flex: 1; }
+.scan-status button { flex: 0 0 auto; min-height: var(--hit-area-compact); padding: 0 calc(var(--spacing) * 3); border: var(--border-thin) solid var(--border); border-radius: var(--radius-button); color: var(--foreground); font-weight: var(--weight-medium); }
+.evidence-review-list .scan-list { margin-top: calc(var(--spacing) * 3); padding-left: 0; list-style: none; gap: calc(var(--spacing) * 1); }
+.scan-list label { min-height: var(--hit-area-compact); padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2); border-radius: var(--radius-control); display: flex; align-items: center; gap: calc(var(--spacing) * 2.5); cursor: pointer; }
+.scan-list label:hover, .scan-list label:focus-within { background: var(--surface-subtle); }
+.scan-list input { width: 18px; height: 18px; flex: 0 0 auto; accent-color: var(--primary); }
+.scan-list span { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.scan-list strong { font-weight: var(--weight-semibold); }
+/* Phones: the list sits below the preview, so say what the scan did up top. */
+.scan-summary { display: none; }
+@media (max-width: 760px) {
+  .scan-summary { display: flex; align-items: center; gap: calc(var(--spacing) * 2); flex-wrap: wrap; padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 3); border-radius: var(--radius-control); background: var(--warning-soft); color: var(--warning-foreground); font-size: var(--type-small); }
+  .scan-summary span { flex: 1; }
+  .scan-summary button { font-weight: var(--weight-semibold); text-decoration: underline; min-height: var(--hit-area-compact); display: inline-flex; align-items: center; }
+}
+.scan-panel h3:focus { outline: none; }
 /* Black boxes are buttons, so they can be reached, moved and resized with a
    keyboard as well as dragged (WCAG 2.1.1, 2.5.7). */
 .redaction-box { padding: 0; border: 0; border-radius: 0; touch-action: none; }
