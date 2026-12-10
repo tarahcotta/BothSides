@@ -65,6 +65,10 @@ export const EVIDENCE_SOURCE_LABELS: Record<
   },
 }
 
+/** The verified reviewer's answer about a record labeled customer-signed. */
+export const RECORD_CHECK_ANSWERS = ["confirmed", "disputed"] as const
+export type RecordCheckAnswer = (typeof RECORD_CHECK_ANSWERS)[number]
+
 export const isEvidenceSource = (value: unknown): value is EvidenceSource =>
   typeof value === "string" &&
   (EVIDENCE_SOURCES as readonly string[]).includes(value)

@@ -1,4 +1,4 @@
-import type { EvidenceSource } from "./evidence-rules"
+import type { EvidenceSource, RecordCheckAnswer } from "./evidence-rules"
 export type ReviewPlatform = "Google" | "Yelp" | "Other"
 
 export type BusinessProfile = {
@@ -35,6 +35,11 @@ export type EvidenceItem = {
   removed?: boolean
   /** Who made the record, as the business states it. Unset on older cases. */
   source?: EvidenceSource
+  /**
+   * The verified reviewer's answer for a customer-signed file. Unset means
+   * unconfirmed: nobody has checked the business's label.
+   */
+  check?: RecordCheckAnswer
 }
 
 export type CaseFile = {
@@ -137,6 +142,15 @@ export type OwnReviewerReply = {
   claimCode: string
   codeAdded: boolean
   declineReason?: string
+}
+
+/** A customer-signed record the verified reviewer can confirm or dispute. */
+export type RecordToCheck = {
+  fileId: string
+  label: string
+  url: string
+  kind: "PDF" | "Image"
+  answer?: RecordCheckAnswer
 }
 
 export type ReviewerState =

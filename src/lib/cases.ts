@@ -10,7 +10,7 @@ import type {
   EvidenceItem,
   ReviewPlatform,
 } from "./case-types"
-import { isEvidenceSource } from "./evidence-rules"
+import { isEvidenceSource, type RecordCheckAnswer } from "./evidence-rules"
 import { maskReviewerName } from "./moderation"
 import { findBySlug, getPayloadClient } from "./payload"
 
@@ -161,10 +161,50 @@ export async function listRecentCases(limit = 12): Promise<CaseFile[]> {
  * A case as readers see it, or null when it doesn't exist, was hidden by
  * moderators, or there is no backend (Vercel previews without a database).
  */
+/** File id -> the verified reviewer's answer, for one case. */
+export async function loadRecordChecks(
+  caseId: string,
+): Promise<Map<string, RecordCheckAnswer>> {
+  const payload = await getPayloadClient()
+  const result = await payload.find({
+    collection: "record-checks",
+    where: { case: { equals: caseId } },
+    depth: 0,
+    limit: 100,
+    overrideAccess: false,
+  })
+  return new Map(
+    result.docs.map((doc) => [
+      String(typeof doc.file === "object" ? doc.file.id : doc.file),
+      doc.answer,
+    ]),
+  )
+}
+
+/** Mark each customer-signed file with the reviewer's answer, if any. */
+export function withRecordChecks(
+  item: CaseFile,
+  checks: Map<string, RecordCheckAnswer>,
+): CaseFile {
+  if (!checks.size) return item
+  return {
+    ...item,
+    evidence: item.evidence.map((record) => {
+      const answer =
+        record.source === "customer" && record.file
+          ? checks.get(record.file.id)
+          : undefined
+      return answer ? { ...record, check: answer } : record
+    }),
+  }
+}
+
 export async function loadPublicCase(slug: string): Promise<CaseFile | null> {
   try {
     const doc = await findBySlug("cases", slug, { depth: 1 })
-    return doc ? toCaseFile(doc as Case) : null
+    if (!doc) return null
+    const item = toCaseFile(doc as Case)
+    return withRecordChecks(item, await loadRecordChecks(item.id))
   } catch (error) {
     if (isPayloadUnavailable(error)) return null
     throw error
