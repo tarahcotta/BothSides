@@ -15,6 +15,8 @@ export const EVIDENCE_ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp"
 export const EVIDENCE_MAX_BYTES = 4 * 1024 * 1024
 export const EVIDENCE_MAX_RECORDS = 20
 export const EVIDENCE_MAX_FILES = 10
+/** Room for a few sentences: enough to describe a receipt or a photo. */
+export const EVIDENCE_DESCRIPTION_MAX = 1000
 
 /**
  * Describes what the business shared, not whether it's true: BothSides

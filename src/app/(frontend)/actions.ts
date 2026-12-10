@@ -15,7 +15,11 @@ import type {
   OwnerSession,
 } from "@/lib/case-types"
 import { toCaseFile } from "@/lib/cases"
-import { EVIDENCE_MAX_FILES, EVIDENCE_MAX_RECORDS } from "@/lib/evidence-rules"
+import {
+  EVIDENCE_DESCRIPTION_MAX,
+  EVIDENCE_MAX_FILES,
+  EVIDENCE_MAX_RECORDS,
+} from "@/lib/evidence-rules"
 import { getPayloadClient } from "@/lib/payload"
 import type {
   BusinessProfile as BusinessProfileDoc,
@@ -220,16 +224,29 @@ export async function saveBusinessProfile(
 function ownerSide(input: Record<string, unknown>, errors: FieldErrors) {
   const statement = text(input, "statement", 5000)
   const evidence = (Array.isArray(input.evidence) ? input.evidence : [])
-    .flatMap((item): { label: string; file?: string }[] => {
-      if (!item || typeof item !== "object") return []
-      const { label, fileId } = item as { label?: unknown; fileId?: unknown }
-      const cleanLabel = typeof label === "string" ? label.trim().slice(0, 200) : ""
-      const file =
-        typeof fileId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(fileId)
-          ? fileId
-          : undefined
-      return cleanLabel ? [{ label: cleanLabel, file }] : []
-    })
+    .flatMap(
+      (item): { label: string; description?: string; file?: string }[] => {
+        if (!item || typeof item !== "object") return []
+        const { label, description, fileId } = item as {
+          label?: unknown
+          description?: unknown
+          fileId?: unknown
+        }
+        const cleanLabel =
+          typeof label === "string" ? label.trim().slice(0, 200) : ""
+        const cleanDescription =
+          typeof description === "string"
+            ? description.trim().slice(0, EVIDENCE_DESCRIPTION_MAX)
+            : ""
+        const file =
+          typeof fileId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(fileId)
+            ? fileId
+            : undefined
+        return cleanLabel
+          ? [{ label: cleanLabel, description: cleanDescription || undefined, file }]
+          : []
+      },
+    )
   if (evidence.length > EVIDENCE_MAX_RECORDS) {
     errors.evidence = `A case can list up to ${EVIDENCE_MAX_RECORDS} records.`
   }
