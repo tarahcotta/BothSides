@@ -11,7 +11,10 @@ import {
   safeRevalidate,
   validateOptionalUrl,
 } from "../lib/case-utils"
-import { EVIDENCE_MAX_RECORDS } from "../lib/evidence-rules"
+import {
+  EVIDENCE_DESCRIPTION_MAX,
+  EVIDENCE_MAX_RECORDS,
+} from "../lib/evidence-rules"
 
 export const REVIEW_PLATFORMS = ["Google", "Yelp", "Other"] as const
 
@@ -95,11 +98,16 @@ const ownerOrAdminUpdate: Access = async ({ req }) => {
   return profileId ? { business: { equals: profileId } } : false
 }
 
-type EvidenceRow = { label?: string | null; file?: unknown }
+type EvidenceRow = {
+  label?: string | null
+  description?: string | null
+  file?: unknown
+}
 
 const normalizeEvidence = (rows: unknown) =>
   (Array.isArray(rows) ? (rows as EvidenceRow[]) : []).map((row) => ({
     label: row.label ?? "",
+    description: row.description || null,
     file: idOf(row.file) ?? null,
   }))
 
@@ -306,6 +314,15 @@ export const Cases: CollectionConfig = {
       fields: [
         { name: "label", type: "text", required: true, maxLength: 200 },
         {
+          // What the file shows, in words. Shown on the case page next to
+          // the file, so screen reader users (and anyone who can't open a
+          // flattened PDF) get its content. Edits count as changes readers
+          // can see, so they land in the public history.
+          name: "description",
+          type: "textarea",
+          maxLength: EVIDENCE_DESCRIPTION_MAX,
+        },
+        {
           // Optional: a record without a file still shows, but the case only
           // counts as verified when every record has one.
           name: "file",
@@ -348,6 +365,7 @@ export const Cases: CollectionConfig = {
           type: "array",
           fields: [
             { name: "label", type: "text" },
+            { name: "description", type: "textarea" },
             { name: "file", type: "upload", relationTo: "evidence-files" },
           ],
         },
