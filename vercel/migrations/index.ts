@@ -1,5 +1,6 @@
 import * as migration_20261209_230806_initial from './20261209_230806_initial';
 import * as migration_20261209_235305_case_edits_and_revisions from './20261209_235305_case_edits_and_revisions';
+import * as migration_20261210_004325_reports_moderation_reviewer_privacy from './20261210_004325_reports_moderation_reviewer_privacy';
 
 export const migrations = [
   {
@@ -10,6 +11,11 @@ export const migrations = [
   {
     up: migration_20261209_235305_case_edits_and_revisions.up,
     down: migration_20261209_235305_case_edits_and_revisions.down,
-    name: '20261209_235305_case_edits_and_revisions'
+    name: '20261209_235305_case_edits_and_revisions',
+  },
+  {
+    up: migration_20261210_004325_reports_moderation_reviewer_privacy.up,
+    down: migration_20261210_004325_reports_moderation_reviewer_privacy.down,
+    name: '20261210_004325_reports_moderation_reviewer_privacy'
   },
 ];
