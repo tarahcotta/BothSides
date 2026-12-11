@@ -168,6 +168,7 @@ export interface Config {
     'reviewer-responses': ReviewerResponse;
     'case-reports': CaseReport;
     'record-checks': RecordCheck;
+    'date-checks': DateCheck;
     'email-login-codes': EmailLoginCode;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -188,6 +189,7 @@ export interface Config {
     'reviewer-responses': ReviewerResponsesSelect<false> | ReviewerResponsesSelect<true>;
     'case-reports': CaseReportsSelect<false> | CaseReportsSelect<true>;
     'record-checks': RecordChecksSelect<false> | RecordChecksSelect<true>;
+    'date-checks': DateChecksSelect<false> | DateChecksSelect<true>;
     'email-login-codes': EmailLoginCodesSelect<false> | EmailLoginCodesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -557,6 +559,15 @@ export interface Case {
       }[]
     | null;
   timeline?: string | null;
+  events?:
+    | {
+        type: 'service' | 'contact' | 'review' | 'reply' | 'refund' | 'resolution' | 'other';
+        date: string;
+        note?: string | null;
+        file?: (string | null) | EvidenceFile;
+        id?: string | null;
+      }[]
+    | null;
   moderationStatus?: ('visible' | 'hidden') | null;
   /**
    * Internal. Why the case was hidden or restored.
@@ -575,6 +586,15 @@ export interface Case {
         reviewUrl?: string | null;
         statement?: string | null;
         timeline?: string | null;
+        events?:
+          | {
+              type?: ('service' | 'contact' | 'review' | 'reply' | 'refund' | 'resolution' | 'other') | null;
+              date?: string | null;
+              note?: string | null;
+              file?: (string | null) | EvidenceFile;
+              id?: string | null;
+            }[]
+          | null;
         evidence?:
           | {
               label?: string | null;
@@ -803,6 +823,41 @@ export interface RecordCheck {
   createdAt: string;
 }
 /**
+ * Reviewers' answers to whether a date on the case timeline is right. Shown on the case page.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "date-checks".
+ */
+export interface DateCheck {
+  id: string;
+  case: string | Case;
+  eventId: string;
+  date: string;
+  answer: 'confirmed' | 'disputed';
+  reviewerResponse?: (string | null) | ReviewerResponse;
+  checkedAt: string;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "email-login-codes".
  */
@@ -901,6 +956,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'record-checks';
         value: string | RecordCheck;
+      } | null)
+    | ({
+        relationTo: 'date-checks';
+        value: string | DateCheck;
       } | null)
     | ({
         relationTo: 'email-login-codes';
@@ -1166,6 +1225,15 @@ export interface CasesSelect<T extends boolean = true> {
         id?: T;
       };
   timeline?: T;
+  events?:
+    | T
+    | {
+        type?: T;
+        date?: T;
+        note?: T;
+        file?: T;
+        id?: T;
+      };
   moderationStatus?: T;
   moderationNote?: T;
   hiddenAt?: T;
@@ -1182,6 +1250,15 @@ export interface CasesSelect<T extends boolean = true> {
         reviewUrl?: T;
         statement?: T;
         timeline?: T;
+        events?:
+          | T
+          | {
+              type?: T;
+              date?: T;
+              note?: T;
+              file?: T;
+              id?: T;
+            };
         evidence?:
           | T
           | {
@@ -1304,6 +1381,22 @@ export interface RecordChecksSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "date-checks_select".
+ */
+export interface DateChecksSelect<T extends boolean = true> {
+  case?: T;
+  eventId?: T;
+  date?: T;
+  answer?: T;
+  reviewerResponse?: T;
+  checkedAt?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "email-login-codes_select".
  */
 export interface EmailLoginCodesSelect<T extends boolean = true> {
@@ -1411,7 +1504,8 @@ export interface CollectionQueryWidget {
       | 'evidence-files'
       | 'reviewer-responses'
       | 'case-reports'
-      | 'record-checks';
+      | 'record-checks'
+      | 'date-checks';
     where?:
       | {
           [k: string]: unknown;
@@ -1446,6 +1540,7 @@ export interface ActivityWidget {
           | 'reviewer-responses'
           | 'case-reports'
           | 'record-checks'
+          | 'date-checks'
         )[]
       | null;
   };

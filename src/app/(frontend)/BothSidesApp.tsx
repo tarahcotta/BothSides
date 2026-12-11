@@ -101,6 +101,8 @@ import { ReviewerSide } from "./ReviewerSide"
 import { EmailCodeSignIn, SignInDivider } from "./EmailCodeSignIn"
 import { trackEvent, visitSourceOf } from "@/lib/analytics"
 import { EDIT_REASON_MAX } from "@/lib/case-types"
+import { LocalDateTime } from "./LocalDateTime"
+import { CaseTimeline, TimelineEditor, type TimelineDraft, draftsFromEvents, timelineDraftsKey, timelinePayload, validateTimelineDrafts, anchorDrafts } from "./CaseTimeline"
 
 /** Payload endpoint that starts Google sign-in (see src/lib/google-oauth.ts). */
 const GOOGLE_SIGN_IN = "/api/users/oauth/google"
@@ -1273,6 +1275,18 @@ function NewCase({
   const [needsSignIn, setNeedsSignIn] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [editReason, setEditReason] = useState("")
+  // New cases need the service and review dates. Older cases had no dates,
+  // so adding them on an edit is optional, until the case has some.
+  const timelineRequired = !existing || Boolean(existing.events?.length)
+  const [timeline, setTimeline] = useState<TimelineDraft[]>(() =>
+    existing
+      ? draftsFromEvents(existing.events, (fileId) => {
+          const record = existing.evidence.find((item) => item.file?.id === fileId)
+          return record ? `published-${record.id}` : undefined
+        })
+      : anchorDrafts(),
+  )
+  const [timelineErrors, setTimelineErrors] = useState<Record<string, string>>({})
   const previewUrls = useRef(new Set<string>())
 
   const startCounted = useRef(false)
@@ -1491,9 +1505,40 @@ function NewCase({
         fileId: item.file?.id,
       }))
 
+  // Uploaded records a date can point at.
+  const timelineRecords = evidence.flatMap((item) =>
+    item.status === "done" && item.file
+      ? [{ key: item.key, label: item.label.trim() || item.localName || "Record", fileId: item.file.id }]
+      : [],
+  )
+  const updateTimeline = (drafts: TimelineDraft[]) => {
+    setTimeline(drafts)
+    // After a failed submit, clear each error as soon as it's fixed.
+    if (Object.keys(timelineErrors).length) {
+      setTimelineErrors(validateTimelineDrafts(drafts, timelineRecords, timelineRequired))
+    }
+  }
+  const timelineRows = () => timelinePayload(timeline, timelineRecords, timelineRequired)
+  /** False (and shows the problems) when a date needs fixing. */
+  const checkTimeline = () => {
+    const errors = validateTimelineDrafts(timeline, timelineRecords, timelineRequired)
+    setTimelineErrors(errors)
+    if (!Object.keys(errors).length) return true
+    setFailure({ ok: false, error: "Check the dates in the timeline." })
+    const firstRow = timeline.find((draft) => errors[draft.key])
+    const target = firstRow
+      ? document.getElementById(`timeline-date-${firstRow.key}`)
+      : document.getElementById("timeline-title")
+    target?.scrollIntoView({ block: "center" })
+    target?.focus()
+    return false
+  }
+
   const unchanged =
     existing !== undefined &&
     notes.trim() === existing.statement.trim() &&
+    timelineDraftsKey(timelineRows()) ===
+      timelineDraftsKey(existing.events ?? []) &&
     evidenceKey(evidencePayload()) ===
       evidenceKey(
         existing.evidence.map((item) => ({
@@ -1517,6 +1562,7 @@ function NewCase({
         setFailure({ ok: false, error: "Nothing has changed yet." })
         return
       }
+      if (!checkTimeline()) return
       setPending(true)
       setFailure(null)
       const result = await onPublish({
@@ -1524,12 +1570,14 @@ function NewCase({
         statement: notes,
         toneEdited: fixesInText,
         evidence: evidencePayload(),
+        events: timelineRows(),
         editReason,
       })
       setPending(false)
       setFailure(result)
       return
     }
+    if (!checkTimeline()) return
     setPending(true)
     setFailure(null)
     const result = await onPublish({
@@ -1541,6 +1589,7 @@ function NewCase({
       statement: notes,
       toneEdited: fixesInText,
       evidence: evidencePayload(),
+      events: timelineRows(),
       timeline: `Published ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`,
     })
     // On success the page navigates away, so only failures land here.
@@ -2158,6 +2207,26 @@ function NewCase({
               </div>
             </div>
 </section>
+          <section className="form-section" aria-labelledby="timeline-title">
+            <div className="section-number">4</div>
+            <div className="section-content">
+              <h2 id="timeline-title" tabIndex={-1}>When it happened</h2>
+              <p>
+                {timelineRequired
+                  ? "Add the date of the service and the date the review was posted. If you don’t remember the exact day, choose the month. A month that’s right is better than a day that’s wrong."
+                  : "This case was published before BothSides asked for dates. Adding them is optional. Once you add one, the service and review dates are both needed."}{" "}
+                BothSides adds the date you publish, so readers see when you
+                responded.
+              </p>
+              <TimelineEditor
+                drafts={timeline}
+                onChange={updateTimeline}
+                records={timelineRecords}
+                errors={timelineErrors}
+                required={timelineRequired}
+              />
+            </div>
+          </section>
           {editing && (
             <section className="edit-reason">
               <label className="field">
@@ -2297,11 +2366,19 @@ function provenanceSummary(evidence: EvidenceItem[]) {
   return `${parts.join(". ")}.`
 }
 
-function EvidenceRecord({ record }: { record: EvidenceItem }) {
+function EvidenceRecord({
+  record,
+  anchored = false,
+}: {
+  record: EvidenceItem
+  /** Give the row an id, so a timeline date can link to it. */
+  anchored?: boolean
+}) {
   const file = record.file
+  const anchorId = anchored ? `record-${record.id}` : undefined
   if (!file && record.removed) {
     return (
-      <li className="record-row no-file removed">
+      <li className="record-row no-file removed" id={anchorId}>
         <div className="evidence-thumb" aria-hidden="true">
           <EyeOff size={iconSize.md} />
         </div>
@@ -2315,7 +2392,7 @@ function EvidenceRecord({ record }: { record: EvidenceItem }) {
   }
   if (!file) {
     return (
-      <li className="record-row no-file">
+      <li className="record-row no-file" id={anchorId}>
         <div className="evidence-thumb" aria-hidden="true">
           <FileText size={iconSize.md} />
         </div>
@@ -2334,7 +2411,7 @@ function EvidenceRecord({ record }: { record: EvidenceItem }) {
   // and screen readers don't hear it twice.
   const descriptionId = `record-desc-${record.id}`
   return (
-    <li className="record-row has-file">
+    <li className="record-row has-file" id={anchorId}>
       <div className="evidence-thumb" aria-hidden="true">
         {isImage ? (
           <Image src={file.url} alt="" width={96} height={96} />
@@ -2562,7 +2639,7 @@ function OwnerShareCard({
   )
 }
 
-type VersionField = "review" | "statement" | "records"
+type VersionField = "review" | "statement" | "timeline" | "records"
 
 /** Which parts a reader would see differ between two versions. */
 function changedParts(
@@ -2580,6 +2657,12 @@ function changedParts(
     parts.push("review")
   }
   if (older.statement !== newer.statement) parts.push("statement")
+  if (
+    timelineDraftsKey(older.events ?? []) !==
+    timelineDraftsKey(newer.events ?? [])
+  ) {
+    parts.push("timeline")
+  }
   const records = (items: EvidenceItem[]) =>
     JSON.stringify(
       items.map((item) => [
@@ -2595,50 +2678,8 @@ function changedParts(
 const partLabels: Record<VersionField, string> = {
   review: "Customer review (changed by BothSides)",
   statement: "Statement",
+  timeline: "Dates",
   records: "Records",
-}
-
-const dateTimeFormat = (timeZone: string | undefined, withTime: boolean) =>
-  new Intl.DateTimeFormat("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-    ...(withTime
-      ? { hour: "numeric", minute: "2-digit", timeZoneName: "short" }
-      : {}),
-    timeZone,
-  })
-
-/**
- * A date and time in the reader's own time zone. The server renders UTC (it
- * can't know the reader's zone), then the browser swaps in local time.
- */
-function LocalDateTime({
-  iso,
-  fallback,
-  withTime = true,
-}: {
-  iso?: string
-  fallback: string
-  /** False for a date alone, still in the reader's zone so it lines up. */
-  withTime?: boolean
-}) {
-  const date = iso ? new Date(iso) : null
-  const valid = date && !Number.isNaN(date.getTime())
-  const format = (zone?: string) =>
-    dateTimeFormat(zone, withTime).format(date!).replace(" at ", ", ")
-  const [text, setText] = useState(() => (valid ? format("UTC") : fallback))
-  useEffect(() => {
-    if (valid) setText(format())
-    // Recompute only when the timestamp changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [iso])
-  if (!valid) return <>{fallback}</>
-  return (
-    <time dateTime={iso} suppressHydrationWarning>
-      {text}
-    </time>
-  )
 }
 
 /**
@@ -2706,6 +2747,18 @@ function CaseHistory({ item }: { item: CaseFile }) {
                     <span>OWNER’S STATEMENT</span>
                     <p>{revision.statement}</p>
                   </div>
+                  {parts.includes("timeline") &&
+                    (revision.events.length ? (
+                      <CaseTimeline
+                        events={revision.events}
+                        evidence={revision.evidence}
+                      />
+                    ) : (
+                      <div className="timeline">
+                        <span>TIMELINE</span>
+                        <p className="attachments-empty">No dates in this version.</p>
+                      </div>
+                    ))}
                   <div className="attachments">
                     <span>SUPPORTING RECORDS</span>
                     {revision.evidence.length === 0 ? (
@@ -2869,10 +2922,14 @@ function CaseDetail({
                 describes what the business shared.
               </p>
             </div>
-            <div className="timeline">
-              <span>TIMELINE</span>
-              <p>{item.timeline}</p>
-            </div>
+            <CaseTimeline
+              events={item.events}
+              evidence={item.evidence}
+              publishedAt={item.publishedAt}
+              editedAt={(item.revisions ?? []).map((revision) => revision.replacedAt).reverse()}
+              reviewerRepliedAt={reviewerReply?.publishedAt}
+              legacyText={item.timeline}
+            />
             <div className="statement">
               <span>OWNER’S STATEMENT</span>
               {item.toneEdited && (
@@ -2894,7 +2951,7 @@ function CaseDetail({
               ) : (
                 <ul>
                   {item.evidence.map((record) => (
-                    <EvidenceRecord key={record.id} record={record} />
+                    <EvidenceRecord key={record.id} record={record} anchored />
                   ))}
                 </ul>
               )}
@@ -3095,7 +3152,6 @@ export function PublicCasePage({
         canEdit={ownsCase}
         reviewerReply={reviewerReply}
       />
-      <CaseDetail item={item} ownerView={ownerView} canEdit={ownsCase} />
       <SiteFooter />
     </div>
   )

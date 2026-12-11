@@ -14,6 +14,7 @@ export function toReviewerReply(doc: ReviewerResponse): ReviewerReply {
   return {
     response: doc.response,
     published: dateFormat.format(new Date(doc.publishedAt ?? doc.updatedAt)),
+    publishedAt: doc.publishedAt ?? doc.updatedAt,
     updated: doc.editedAt
       ? dateFormat.format(new Date(doc.editedAt))
       : undefined,

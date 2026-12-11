@@ -9,9 +9,11 @@ import type {
   EvidenceFile,
   EvidenceItem,
   ReviewPlatform,
+  TimelineEvent,
 } from "./case-types"
 import { isEvidenceSource, type RecordCheckAnswer } from "./evidence-rules"
 import { maskReviewerName } from "./moderation"
+import { isTimelineDate, isTimelineEventType } from "./timeline-rules"
 import { findBySlug, getPayloadClient } from "./payload"
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
@@ -69,6 +71,35 @@ function toEvidenceItems(
   }))
 }
 
+function toTimelineEvents(
+  rows:
+    | {
+        id?: string | null
+        type?: string | null
+        date?: string | null
+        note?: string | null
+        file?: string | EvidenceFileDoc | null
+      }[]
+    | null
+    | undefined,
+  prefix: string,
+): TimelineEvent[] {
+  return (rows ?? []).flatMap((row, index) => {
+    if (!isTimelineEventType(row.type) || !isTimelineDate(row.date)) return []
+    // A taken-down file can't back a date any more.
+    const file = toEvidenceFile(row.file)
+    return [
+      {
+        id: row.id ?? `${prefix}-e${index}`,
+        type: row.type,
+        date: row.date,
+        note: row.note?.trim() || undefined,
+        fileId: file?.id,
+      },
+    ]
+  })
+}
+
 /** Map a Payload case (with `business` populated) to the shape the UI renders. */
 export function toCaseFile(doc: Case): CaseFile {
   const business =
@@ -95,6 +126,9 @@ export function toCaseFile(doc: Case): CaseFile {
     date: dateFormat.format(new Date(doc.createdAt)),
     publishedAt: doc.createdAt,
     timeline: doc.timeline ?? "",
+    events: doc.events?.length
+      ? toTimelineEvents(doc.events, String(doc.id))
+      : undefined,
     updated: doc.editedAt
       ? dateFormat.format(new Date(doc.editedAt))
       : undefined,
@@ -114,6 +148,7 @@ export function toCaseFile(doc: Case): CaseFile {
           reviewUrl: row.reviewUrl || undefined,
           statement: row.statement ?? "",
           timeline: row.timeline ?? "",
+          events: toTimelineEvents(row.events, `${doc.id}-v${index}`),
           evidence: toEvidenceItems(row.evidence, `${doc.id}-v${index}`),
         }),
       )
@@ -199,12 +234,52 @@ export function withRecordChecks(
   }
 }
 
+/** "eventId date" -> the verified reviewer's answer, for one case. */
+export async function loadDateChecks(
+  caseId: string,
+): Promise<Map<string, RecordCheckAnswer>> {
+  const payload = await getPayloadClient()
+  const result = await payload.find({
+    collection: "date-checks",
+    where: { case: { equals: caseId } },
+    depth: 0,
+    limit: 100,
+    overrideAccess: false,
+  })
+  return new Map(
+    result.docs.map((doc) => [`${doc.eventId} ${doc.date}`, doc.answer]),
+  )
+}
+
+/**
+ * Mark each timeline date with the reviewer's answer. An answer only counts
+ * for the date it was given about: a date the business changed afterwards is
+ * unchecked again.
+ */
+export function withDateChecks(
+  item: CaseFile,
+  checks: Map<string, RecordCheckAnswer>,
+): CaseFile {
+  if (!checks.size || !item.events) return item
+  return {
+    ...item,
+    events: item.events.map((event) => {
+      const answer = checks.get(`${event.id} ${event.date}`)
+      return answer ? { ...event, check: answer } : event
+    }),
+  }
+}
+
 export async function loadPublicCase(slug: string): Promise<CaseFile | null> {
   try {
     const doc = await findBySlug("cases", slug, { depth: 1 })
     if (!doc) return null
     const item = toCaseFile(doc as Case)
-    return withRecordChecks(item, await loadRecordChecks(item.id))
+    const [records, dates] = await Promise.all([
+      loadRecordChecks(item.id),
+      loadDateChecks(item.id),
+    ])
+    return withDateChecks(withRecordChecks(item, records), dates)
   } catch (error) {
     if (isPayloadUnavailable(error)) return null
     throw error

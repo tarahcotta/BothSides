@@ -12,6 +12,7 @@ import {
 } from "lucide-react"
 import type {
   CaseFile,
+  DateToCheck,
   OwnReviewerReply,
   RecordToCheck,
   ReviewerState,
@@ -22,8 +23,11 @@ import {
   claimLine,
   editReviewSteps,
 } from "@/lib/reviewer-rules"
+import { TIMELINE_EVENT_LABELS, formatTimelineDate } from "@/lib/timeline-rules"
 import {
+  checkDate,
   checkRecord,
+  getDatesToCheck,
   getRecordsToCheck,
   getReviewerState,
   markClaimCodeAdded,
@@ -341,6 +345,104 @@ function RecordChecks({ slug }: { slug: string }) {
   )
 }
 
+/**
+ * The verified reviewer says whether each date the business put on the
+ * timeline is right. A "no" shows as disputed next to the date; the business
+ * changing the date afterwards clears it, because the answer was about the
+ * old date.
+ */
+function DateChecks({ slug }: { slug: string }) {
+  const [dates, setDates] = useState<DateToCheck[] | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    void getDatesToCheck(slug).then((result) =>
+      setDates(result.ok ? result.dates : []),
+    )
+  }, [slug])
+  if (!dates?.length) return null
+  const answer = async (eventId: string, value: "confirmed" | "disputed") => {
+    setBusy(eventId)
+    setError(null)
+    const result = await checkDate(slug, eventId, value)
+    setBusy(null)
+    if (!result.ok) return setError(result.error)
+    setDates((current) =>
+      (current ?? []).map((date) =>
+        date.eventId === eventId ? { ...date, answer: value } : date,
+      ),
+    )
+  }
+  return (
+    <section className="grid gap-4 border-t border-border pt-6" aria-labelledby="date-checks-title">
+      <div className="grid gap-1">
+        <h3 id="date-checks-title" className="text-base font-bold">
+          Are these dates right?
+        </h3>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          These are the dates the business put on the case timeline. Readers
+          see your answer next to each date. Skip any you don’t remember.
+        </p>
+      </div>
+      <ul className="grid gap-3">
+        {dates.map((date) => {
+          const label = TIMELINE_EVENT_LABELS[date.type].title
+          const when = formatTimelineDate(date.date)
+          return (
+            <li
+              key={date.eventId}
+              className="grid gap-3 rounded-[var(--radius-card)] border border-border p-4"
+            >
+              <div className="grid gap-0.5">
+                <strong>
+                  {label}: {when}
+                </strong>
+                {date.note && (
+                  <span className="text-sm text-muted-foreground">
+                    The business wrote: “{date.note}”
+                  </span>
+                )}
+              </div>
+              <div
+                className="flex flex-wrap gap-2"
+                role="group"
+                aria-label={`Is “${label}, ${when}” right?`}
+              >
+                <button
+                  type="button"
+                  className={`btn btn-small ${date.answer === "confirmed" ? "btn-primary" : "btn-secondary"}`}
+                  aria-pressed={date.answer === "confirmed"}
+                  disabled={busy === date.eventId}
+                  onClick={() => answer(date.eventId, "confirmed")}
+                >
+                  Yes, that’s right
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-small ${date.answer === "disputed" ? "btn-primary" : "btn-secondary"}`}
+                  aria-pressed={date.answer === "disputed"}
+                  disabled={busy === date.eventId}
+                  onClick={() => answer(date.eventId, "disputed")}
+                >
+                  No, that’s wrong
+                </button>
+              </div>
+              <span className="text-sm text-muted-foreground" aria-live="polite">
+                {date.answer === "confirmed"
+                  ? "Readers see: confirmed by the reviewer."
+                  : date.answer === "disputed"
+                    ? "Readers see: disputed by the reviewer."
+                    : "Not answered. Readers see only where the date came from."}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    </section>
+  )
+}
+
 function Withdraw({ slug, onDone }: { slug: string; onDone: () => void }) {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -519,6 +621,7 @@ export function ReviewerRespond({ item }: { item: CaseSummary }) {
           </div>
         )}
         {reply?.status === "published" && <RecordChecks slug={item.slug} />}
+        {reply?.status === "published" && <DateChecks slug={item.slug} />}
         {reply && (
           <div className="grid gap-3 border-t border-border pt-6">
             {editing ? (

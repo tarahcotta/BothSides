@@ -5,11 +5,12 @@ import config from "@payload-config"
 import { APIError, Forbidden, ValidationError, getPayload } from "payload"
 import type {
   ActionResult,
+  DateToCheck,
   OwnReviewerReply,
   RecordToCheck,
   ReviewerState,
 } from "@/lib/case-types"
-import { loadRecordChecks, toCaseFile } from "@/lib/cases"
+import { loadDateChecks, loadRecordChecks, toCaseFile } from "@/lib/cases"
 import {
   RECORD_CHECK_ANSWERS,
   type RecordCheckAnswer,
@@ -339,6 +340,95 @@ export async function checkRecord(
     } else {
       await payload.create({
         collection: "record-checks",
+        data,
+        overrideAccess: true,
+      })
+    }
+    return { ok: true }
+  } catch (error) {
+    return toFailure(error)
+  }
+}
+
+/** Dates the business put on the timeline, with the reviewer's answers. */
+export async function getDatesToCheck(
+  slug: string,
+): Promise<ActionResult<{ dates: DateToCheck[] }>> {
+  const { user, caseDoc, reply } = await verifiedReviewer(slug)
+  if (!user) return SIGN_IN_REQUIRED
+  if (!caseDoc || !reply) return { ok: true, dates: [] }
+  const checks = await loadDateChecks(String(caseDoc.id))
+  const dates = (toCaseFile(caseDoc).events ?? []).map((event) => ({
+    eventId: event.id,
+    type: event.type,
+    date: event.date,
+    note: event.note,
+    answer: checks.get(`${event.id} ${event.date}`),
+  }))
+  return { ok: true, dates }
+}
+
+/**
+ * The verified reviewer says whether a timeline date is right. The answer is
+ * stored with the date it was about, so a later change by the business
+ * doesn't inherit it.
+ */
+export async function checkDate(
+  slug: string,
+  eventId: string,
+  answer: string,
+): Promise<ActionResult<object>> {
+  if (!(RECORD_CHECK_ANSWERS as readonly string[]).includes(answer)) {
+    return { ok: false, error: "Choose yes or no." }
+  }
+  const { payload, user, caseDoc, reply } = await verifiedReviewer(slug)
+  if (!user) return SIGN_IN_REQUIRED
+  if (!caseDoc || !reply) {
+    return {
+      ok: false,
+      error: "Only the reviewer, once BothSides has checked their reply, can answer this.",
+    }
+  }
+  const event = (toCaseFile(caseDoc).events ?? []).find(
+    (item) => item.id === eventId,
+  )
+  if (!event) {
+    return { ok: false, error: "That date isn’t on this case any more." }
+  }
+  try {
+    // Date checks are admin-only over the API; this action is the one path
+    // for reviewers, after the checks above.
+    const existing = await payload.find({
+      collection: "date-checks",
+      where: {
+        and: [
+          { case: { equals: caseDoc.id } },
+          { eventId: { equals: event.id } },
+          { date: { equals: event.date } },
+        ],
+      },
+      depth: 0,
+      limit: 1,
+      overrideAccess: true,
+    })
+    const data = {
+      case: caseDoc.id,
+      eventId: event.id,
+      date: event.date,
+      answer: answer as RecordCheckAnswer,
+      reviewerResponse: reply.id,
+      checkedAt: new Date().toISOString(),
+    }
+    if (existing.docs[0]) {
+      await payload.update({
+        collection: "date-checks",
+        id: existing.docs[0].id,
+        data,
+        overrideAccess: true,
+      })
+    } else {
+      await payload.create({
+        collection: "date-checks",
         data,
         overrideAccess: true,
       })

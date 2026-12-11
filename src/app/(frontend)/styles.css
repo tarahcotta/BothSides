@@ -421,7 +421,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
 .record-heading span { font-size: var(--type-caption); }
 .timeline, .statement, .attachments { margin-top: calc(var(--spacing) * 7); }
 .timeline > span, .statement > span, .attachments > span { color: var(--muted-foreground); font-size: var(--type-micro); font-weight: var(--weight-bold); letter-spacing: var(--tracking-record); }
-.timeline p { margin-top: calc(var(--spacing) * 3); padding: calc(var(--spacing) * 3); border-left: calc(var(--spacing) * .5) solid var(--success); background: var(--success-soft); color: var(--success); font-size: var(--type-small); line-height: var(--leading-body); }
+.timeline .timeline-legacy { margin-top: calc(var(--spacing) * 3); padding: calc(var(--spacing) * 3); border-left: calc(var(--spacing) * .5) solid var(--success); background: var(--success-soft); color: var(--success); font-size: var(--type-small); line-height: var(--leading-body); }
 .statement p { max-width: var(--measure-body); margin-top: calc(var(--spacing) * 3); color: var(--foreground); font-size: var(--type-body); line-height: var(--leading-record); }
 .statement p:not(.tone-note) { white-space: pre-line; }
 .statement p.tone-note { color: var(--muted-foreground); font-size: var(--type-small); line-height: var(--leading-body); }
@@ -945,3 +945,43 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
 .record-row .source-chip.source-confirmed { border-color: var(--success); background: var(--success-soft); color: var(--success); font-weight: var(--weight-semibold); }
 .record-row .source-chip.source-disputed { border-color: var(--warning-foreground); color: var(--warning-foreground); }
 .record-verification > .provenance-summary { flex-basis: 100%; color: var(--foreground); }
+
+/* Case timeline: each date says who vouches for it; gaps are a plain measurement. */
+.timeline .timeline-intro { margin-top: calc(var(--spacing) * 2); color: var(--muted-foreground); font-size: var(--type-small); line-height: var(--leading-body); }
+.timeline-list { margin-top: calc(var(--spacing) * 3); list-style: none; padding: 0; }
+.timeline-entry { position: relative; padding: 0 0 calc(var(--spacing) * 4) calc(var(--spacing) * 6); display: grid; gap: calc(var(--spacing) * 1); border-left: var(--border-medium, 2px) solid var(--border); margin-left: calc(var(--spacing) * 1.5); }
+.timeline-entry:last-child { padding-bottom: 0; border-left-color: transparent; }
+.timeline-entry::before { content: ""; position: absolute; left: calc(var(--spacing) * -1.75); top: calc(var(--spacing) * .75); width: calc(var(--spacing) * 3); height: calc(var(--spacing) * 3); border-radius: 50%; border: var(--border-medium, 2px) solid var(--primary); background: var(--card); }
+.timeline-entry.timeline-system::before { border-color: var(--muted-foreground); background: var(--muted); }
+.timeline-when { color: var(--muted-foreground); font-size: var(--type-caption); font-weight: var(--weight-semibold); }
+.timeline-month-note { font-weight: var(--weight-regular); }
+.timeline-entry > strong { color: var(--foreground); font-size: var(--type-body-sm); }
+.timeline-entry .timeline-note { color: var(--foreground); font-size: var(--type-small); line-height: var(--leading-body); }
+.timeline-gap { margin-left: calc(var(--spacing) * 1.5); padding: calc(var(--spacing) * 1) 0 calc(var(--spacing) * 4) calc(var(--spacing) * 6); border-left: var(--border-medium, 2px) dashed var(--border); }
+.timeline-gap span { display: inline-block; padding: calc(var(--spacing) * .5) calc(var(--spacing) * 2); border-radius: var(--radius-pill); background: var(--surface-subtle); color: var(--muted-foreground); font-size: var(--type-caption); }
+.date-source { justify-self: start; padding: calc(var(--spacing) * .5) calc(var(--spacing) * 2); border: var(--border-thin) solid var(--border); border-radius: var(--radius-pill); color: var(--foreground); font-size: var(--type-caption); }
+.date-source a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+.date-source-business { border-style: dashed; }
+.date-source-system { border-color: transparent; background: var(--muted); color: var(--muted-foreground); }
+.date-source-confirmed { border-color: var(--success); background: var(--success-soft); color: var(--success); font-weight: var(--weight-semibold); }
+.date-source-disputed { border-color: var(--warning-foreground); color: var(--warning-foreground); }
+.record-row:target { outline: calc(var(--spacing) * .5) solid var(--ring); outline-offset: 2px; }
+
+/* Timeline in the case form */
+.timeline-editor { margin-top: calc(var(--spacing) * 5); display: grid; gap: calc(var(--spacing) * 3); justify-items: start; }
+.timeline-rows { width: 100%; list-style: none; padding: 0; display: grid; gap: calc(var(--spacing) * 3); }
+.timeline-row { padding: calc(var(--spacing) * 4); border: var(--border-thin) solid var(--border); border-radius: var(--radius-card); background: var(--card); display: grid; gap: calc(var(--spacing) * 3); }
+.timeline-row.has-error { border-color: var(--destructive); }
+.timeline-row-head { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 3); }
+.timeline-row-head > strong { font-size: var(--type-body-sm); }
+.timeline-type { flex: 1 1 auto; max-width: calc(var(--spacing) * 72); }
+.timeline-remove { width: var(--hit-area); height: var(--hit-area); flex: 0 0 auto; display: grid; place-items: center; border-radius: var(--radius-button); color: var(--muted-foreground); }
+.timeline-remove:hover { background: var(--muted); color: var(--foreground); }
+.timeline-optional { color: var(--muted-foreground); font-weight: var(--weight-regular); }
+.timeline-row-fields { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) minmax(0, 1fr); gap: calc(var(--spacing) * 4); align-items: start; }
+.timeline-month-only { min-height: var(--hit-area-compact); display: inline-flex; align-items: center; gap: calc(var(--spacing) * 2); color: var(--foreground); font-size: var(--type-small); cursor: pointer; }
+.timeline-month-only input { width: auto; min-height: 0; accent-color: var(--primary); }
+.timeline-row-error, .timeline-list-error { color: var(--destructive); font-size: var(--type-small); font-weight: var(--weight-semibold); }
+@media (max-width: 760px) {
+  .timeline-row-fields { grid-template-columns: 1fr; }
+}

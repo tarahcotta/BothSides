@@ -24,6 +24,13 @@ import {
   type EvidenceSource,
 } from "@/lib/evidence-rules"
 import { getPayloadClient } from "@/lib/payload"
+import {
+  TIMELINE_MAX_EVENTS,
+  TIMELINE_NOTE_MAX,
+  isTimelineEventType,
+  timelineProblems,
+  type TimelineEventInput,
+} from "@/lib/timeline-rules"
 import { aiDescriptionsEnabled } from "./describe-actions"
 import type {
   BusinessProfile as BusinessProfileDoc,
@@ -225,6 +232,61 @@ export async function saveBusinessProfile(
   }
 }
 
+/**
+ * Timeline dates from the form, allowlisted. Row ids are kept so the
+ * reviewer's answer about a date survives edits to other dates.
+ */
+function timelineEvents(
+  input: Record<string, unknown>,
+  fileIds: string[],
+  requireAnchors: boolean,
+  errors: FieldErrors,
+) {
+  const rows = Array.isArray(input.events) ? input.events : []
+  const events = rows
+    .slice(0, TIMELINE_MAX_EVENTS + 1)
+    .flatMap((row): (TimelineEventInput & { id?: string })[] => {
+      if (!row || typeof row !== "object") return []
+      const { id, type, date, note, fileId } = row as Record<string, unknown>
+      if (!isTimelineEventType(type)) return []
+      return [
+        {
+          id:
+            typeof id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(id)
+              ? id
+              : undefined,
+          type,
+          date: typeof date === "string" ? date.trim() : "",
+          note:
+            typeof note === "string"
+              ? note.replace(/\s+/g, " ").trim().slice(0, TIMELINE_NOTE_MAX)
+              : undefined,
+          file:
+            typeof fileId === "string" && fileIds.includes(fileId)
+              ? fileId
+              : undefined,
+        },
+      ]
+    })
+  // An older case can stay without dates, but a timeline, once it has any
+  // date, needs its anchors.
+  const problems = timelineProblems(events, {
+    requireAnchors: requireAnchors || events.length > 0,
+    fileIds,
+  })
+  if (Object.keys(problems).length) {
+    Object.assign(errors, problems)
+    errors.timeline = problems.events ?? "Check the dates marked below."
+  }
+  return events.map(({ id, type, date, note, file }) => ({
+    ...(id ? { id } : {}),
+    type,
+    date,
+    note: note || undefined,
+    file: typeof file === "string" ? file : null,
+  }))
+}
+
 /** Statement and records, validated the same way for publishing and edits. */
 function ownerSide(input: Record<string, unknown>, errors: FieldErrors) {
   const statement = text(input, "statement", 5000)
@@ -332,10 +394,33 @@ export async function updateCaseFile(
     if (!profile || businessId !== profile.id) {
       return { ok: false, error: "You can only edit cases your business published." }
     }
+    // Older cases have no timeline; adding one is optional, but once a
+    // case has dates the two anchors have to stay.
+    const timelineErrors: FieldErrors = {}
+    const editEvents = Array.isArray(input.events)
+      ? timelineEvents(
+          input,
+          evidence.flatMap((item) => (item.file ? [item.file] : [])),
+          Boolean(doc.events?.length),
+          timelineErrors,
+        )
+      : undefined
+    if (Object.keys(timelineErrors).length) {
+      return {
+        ok: false,
+        error: "Some fields need attention.",
+        fieldErrors: timelineErrors,
+      }
+    }
     const updated = await payload.update({
       collection: "cases",
       id: doc.id,
-      data: { statement, evidence, ...(toneEdited ? { toneEdited } : {}) },
+      data: {
+        statement,
+        evidence,
+        ...(editEvents ? { events: editEvents } : {}),
+        ...(toneEdited ? { toneEdited } : {}),
+      },
       overrideAccess: false,
       user,
       depth: 1,
@@ -359,6 +444,12 @@ export async function publishCaseFile(
   const reviewUrl = text(input, "reviewUrl", 500)
   const timeline = text(input, "timeline", 500)
   const { statement, evidence, toneEdited } = ownerSide(input, errors)
+  const events = timelineEvents(
+    input,
+    evidence.flatMap((item) => (item.file ? [item.file] : [])),
+    true,
+    errors,
+  )
 
   if (!(REVIEW_PLATFORMS as readonly string[]).includes(platform)) {
     errors.platform = "Choose where the review was posted."
@@ -399,6 +490,7 @@ export async function publishCaseFile(
         statement,
         toneEdited,
         timeline: timeline || undefined,
+        events,
         // Ownership of each file is checked by the Cases collection.
         evidence,
       },
