@@ -192,6 +192,12 @@
 /* Keep app components unlayered: the kit hoists its components layer before
    base, which would otherwise let Preflight reset component spacing. */
 .app { min-height: 100vh; background: var(--background); }
+/* The server renders home for every hash route. Until the app switches to the
+   view in the URL (see hash-route.ts), hide home so it doesn't flash. If the
+   app's JavaScript never runs, show home after 4s rather than a blank page. */
+html[data-hash-route] [data-home-view],
+html[data-hash-route] [data-home-view] ~ footer { visibility: hidden; animation: hash-route-fallback 0s linear 4s forwards; }
+@keyframes hash-route-fallback { to { visibility: visible; } }
 .site-header { position: sticky; top: 0; z-index: 50; border-bottom: var(--border-thin) solid var(--border); background: var(--muted); }
 .nav-wrap { max-width: var(--layout-max); min-height: calc(var(--spacing) * 18); margin: 0 auto; padding: 0 calc(var(--spacing) * 6); display: flex; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 6); }
 .logo { min-height: var(--hit-area); display: inline-flex; align-items: center; gap: calc(var(--spacing) * 2.5); color: var(--foreground); font-weight: var(--weight-bold); font-size: var(--text-lg); letter-spacing: var(--tracking-logo); text-decoration: none; }

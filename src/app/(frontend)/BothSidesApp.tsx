@@ -8,8 +8,10 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react"
 import Image from "next/image"
+import { clearHashRoutePending, parseHashRoute } from "./hash-route"
 import {
   allToneFixes,
   changeCount,
@@ -351,12 +353,27 @@ function SignInGate({
 type Failure = Extract<ActionResult<object>, { ok: false }>
 
 function routeFromHash() {
-  if (typeof window === "undefined") {
-    return { path: "home", params: new URLSearchParams() }
-  }
-  const hash = window.location.hash || "#home"
-  const [path, query = ""] = hash.slice(1).split("?")
-  return { path: path || "home", params: new URLSearchParams(query) }
+  return parseHashRoute(window.location.hash)
+}
+
+function subscribeToHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange)
+  return () => window.removeEventListener("hashchange", onChange)
+}
+
+const readHash = () => window.location.hash
+// The server never sees the hash, so it renders home. Hydrating with the same
+// value avoids a mismatch; React then re-renders with the real hash.
+const readServerHash = () => ""
+
+/** The current hash route. Matches the server on hydration, then follows the URL. */
+function useHashRoute() {
+  const hash = useSyncExternalStore(subscribeToHash, readHash, readServerHash)
+  // Once the rendered view matches the URL, stop hiding the server's home view.
+  useEffect(() => {
+    if (hash === window.location.hash) clearHashRoutePending()
+  }, [hash])
+  return useMemo(() => parseHashRoute(hash), [hash])
 }
 
 function Button({
@@ -663,7 +680,7 @@ function Home({
 
   return (
     <>
-      <main>
+      <main data-home-view>
         <section className="hero">
           <div className="hero-inner">
             <div className="eyebrow">
@@ -3167,7 +3184,7 @@ export default function App({
 }: {
   serverCases?: CaseFile[]
 }) {
-  const [route, setRoute] = useState(routeFromHash)
+  const route = useHashRoute()
   const { session, loaded, refresh, setSession } = useOwnerSession()
   const profile = session?.profile ?? null
   const [profileNotice, setProfileNotice] = useState(false)
@@ -3182,13 +3199,9 @@ export default function App({
   }, [serverCases, session])
 
   useEffect(() => {
-    const onHashChange = () => {
-      setRoute(routeFromHash())
-      window.scrollTo({ top: 0 })
-    }
+    const onHashChange = () => window.scrollTo({ top: 0 })
     window.addEventListener("hashchange", onHashChange)
     if (!window.location.hash) window.location.hash = "#home"
-    else onHashChange()
     return () => window.removeEventListener("hashchange", onHashChange)
   }, [])
 
