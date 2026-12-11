@@ -51,11 +51,24 @@ const adminOnly: FieldAccess = ({ req }) => isPayloadAdmin({ req })
  */
 const reviewerNameAccess = { read: adminOnly, update: adminOnly }
 
-/** Cases readers can see: everything moderators haven't hidden. */
+/**
+ * Cases readers can see: everything moderators haven't hidden and the
+ * business hasn't unpublished.
+ */
 const VISIBLE_CASES: Where = {
-  or: [
-    { moderationStatus: { equals: "visible" } },
-    { moderationStatus: { exists: false } },
+  and: [
+    {
+      or: [
+        { moderationStatus: { equals: "visible" } },
+        { moderationStatus: { exists: false } },
+      ],
+    },
+    {
+      or: [
+        { ownerStatus: { equals: "published" } },
+        { ownerStatus: { exists: false } },
+      ],
+    },
   ],
 }
 
@@ -292,6 +305,7 @@ export const Cases: CollectionConfig = {
       "business",
       "platform",
       "moderationStatus",
+      "ownerStatus",
       "createdAt",
     ],
     group: "BothSides",
@@ -373,6 +387,11 @@ export const Cases: CollectionConfig = {
           reviewerDisplay,
           ...(hiding ? { hiddenAt: new Date().toISOString() } : {}),
           ...(data.moderationStatus === "visible" ? { hiddenAt: null } : {}),
+          ...(data.ownerStatus === "unpublished" &&
+          originalDoc?.ownerStatus !== "unpublished"
+            ? { unpublishedAt: new Date().toISOString() }
+            : {}),
+          ...(data.ownerStatus === "published" ? { unpublishedAt: null } : {}),
         }
       },
       ({ data, operation, originalDoc, req }) => {
@@ -646,6 +665,29 @@ export const Cases: CollectionConfig = {
       ],
       access: { create: adminOnly, update: adminOnly },
       admin: { position: "sidebar" },
+    },
+    {
+      // The business can take its own case down and put it back. Readers
+      // then get "page not found"; the business and admins still see it.
+      // Separate from moderation: publishing again doesn't undo a moderator's
+      // hide. Not an edit, so it adds no revision.
+      name: "ownerStatus",
+      label: "Business visibility",
+      type: "select",
+      defaultValue: "published",
+      index: true,
+      options: [
+        { label: "Published by the business", value: "published" },
+        { label: "Unpublished by the business", value: "unpublished" },
+      ],
+      access: { create: adminOnly },
+      admin: { position: "sidebar" },
+    },
+    {
+      name: "unpublishedAt",
+      type: "date",
+      access: serverOwned,
+      admin: { readOnly: true, position: "sidebar" },
     },
     {
       name: "moderationNote",

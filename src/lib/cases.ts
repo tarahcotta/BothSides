@@ -154,6 +154,7 @@ export function toCaseFile(doc: Case): CaseFile {
       )
       .reverse(),
     hidden: doc.moderationStatus === "hidden" || undefined,
+    unpublished: doc.ownerStatus === "unpublished" || undefined,
   }
 }
 
