@@ -11,18 +11,23 @@ export function ReviewerSide({
   reviewer,
   platform,
   slug,
+  idSuffix = "",
 }: {
   reply: ReviewerReply | null | undefined
   reviewer: string
   platform: ReviewPlatform
   /** Unset for sample cases, which nobody can reply to. */
   slug?: string
+  /** Keeps heading ids unique when the case page renders this twice. */
+  idSuffix?: string
 }) {
+  const titleId = `reviewer-side-title${idSuffix ? `-${idSuffix}` : ""}`
   if (!reply) {
     return (
       <section
         id="reviewer-side"
         aria-labelledby="reviewer-side-title"
+        aria-labelledby={titleId}
         className="mt-6 rounded-[var(--radius-card)] border border-dashed border-border bg-card p-5"
       >
         <div className="flex items-start gap-3">
@@ -31,7 +36,7 @@ export function ReviewerSide({
             className="mt-0.5 size-5 flex-none text-muted-foreground"
           />
           <div className="grid gap-1.5">
-            <h2 id="reviewer-side-title" className="text-sm font-bold">
+            <h2 id={titleId} className="text-sm font-bold">
               {reviewer} hasn’t replied here
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
@@ -41,11 +46,19 @@ export function ReviewerSide({
             {slug && (
               <a
                 href={`/cases/${slug}/respond`}
-                className="mt-1 inline-flex min-h-[var(--hit-area)] items-center gap-2 self-start text-sm font-bold text-primary underline-offset-4 hover:underline"
+                className="mt-1 inline-flex min-h-[var(--hit-area)] items-center gap-2 self-start text-sm font-bold text-primary underline underline-offset-4"
               >
                 Wrote this review? Add your side
                 <ArrowRight aria-hidden="true" className="size-4" />
               </a>
+            )}
+            {slug && (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                To reply, you’ll add a short code to your{" "}
+                {platform === "Other" ? "" : `${platform} `}review to
+                show it’s yours. We check it, usually within two working days,
+                before your reply goes public.
+              </p>
             )}
           </div>
         </div>
@@ -57,10 +70,11 @@ export function ReviewerSide({
     <section
       id="reviewer-side"
       aria-labelledby="reviewer-side-title"
+      aria-labelledby={titleId}
       className="mt-6 rounded-[var(--radius-card)] border border-border bg-card p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="reviewer-side-title" className="text-sm font-bold">
+        <h2 id={titleId} className="text-sm font-bold">
           {reviewer}’s reply
         </h2>
         <span className="text-xs text-muted-foreground">

@@ -153,7 +153,8 @@ export const EvidenceFiles: CollectionConfig = {
       admin: { readOnly: true, position: "sidebar" },
     },
     {
-      // Set by the Cases collection when a published case uses this file.
+      // Set by the Cases collection: true only while a case readers can see
+      // uses this file (see refreshFileVisibility in src/lib/case-files.ts).
       name: "attached",
       type: "checkbox",
       defaultValue: false,

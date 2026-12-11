@@ -17,6 +17,13 @@ import {
 import { EDIT_REASON_MAX } from "../lib/case-types"
 import { maskReviewerName } from "../lib/moderation"
 import {
+  VISIBLE_CASES,
+  deleteCaseFiles,
+  deleteCaseRows,
+  fileIdsOfCase,
+  refreshFileVisibility,
+} from "../lib/case-files"
+import {
   EVIDENCE_DESCRIPTION_MAX,
   EVIDENCE_MAX_RECORDS,
   EVIDENCE_SOURCE_LABELS,
@@ -51,27 +58,6 @@ const adminOnly: FieldAccess = ({ req }) => isPayloadAdmin({ req })
  * (and the API) get `reviewerDisplay`, e.g. "Dana K.".
  */
 const reviewerNameAccess = { read: adminOnly, update: adminOnly }
-
-/**
- * Cases readers can see: everything moderators haven't hidden and the
- * business hasn't unpublished.
- */
-const VISIBLE_CASES: Where = {
-  and: [
-    {
-      or: [
-        { moderationStatus: { equals: "visible" } },
-        { moderationStatus: { exists: false } },
-      ],
-    },
-    {
-      or: [
-        { ownerStatus: { equals: "published" } },
-        { ownerStatus: { exists: false } },
-      ],
-    },
-  ],
-}
 
 /** The fields a revision snapshot keeps, in display order. */
 const SNAPSHOT_FIELDS = [
@@ -423,21 +409,14 @@ export const Cases: CollectionConfig = {
       },
     ],
     afterChange: [
-      async ({ doc, req }) => {
-        // Publishing makes the attached files public (see EvidenceFiles).
-        const fileIds = (doc.evidence ?? [])
-          .map((row: { file?: unknown }) => idOf(row.file))
-          .filter((id: unknown): id is string | number => id != null)
-        if (fileIds.length) {
-          await req.payload.update({
-            collection: "evidence-files",
-            where: { id: { in: fileIds } },
-            data: { attached: true },
-            overrideAccess: true,
-            depth: 0,
-            req,
-          })
-        }
+      async ({ doc, previousDoc, req }) => {
+        // A file is public only while a case readers can see uses it, so
+        // publishing shows the files and unpublishing or hiding stops them
+        // being served (see EvidenceFiles).
+        await refreshFileVisibility(
+          [...fileIdsOfCase(doc), ...fileIdsOfCase(previousDoc)],
+          req,
+        )
         return doc
       },
       ({ doc, previousDoc, operation, req }) => {
@@ -493,7 +472,16 @@ export const Cases: CollectionConfig = {
         return doc
       },
     ],
+    beforeDelete: [
+      async ({ id, req }) => {
+        await deleteCaseRows(id, req)
+      },
+    ],
     afterDelete: [
+      async ({ doc, req }) => {
+        // Deleting a case erases its files too, unless another case uses them.
+        await deleteCaseFiles(doc, req)
+      },
       async ({ doc }) => {
         await safeRevalidate([
           "/",

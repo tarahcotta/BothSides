@@ -1,6 +1,7 @@
 'use client'
 
 import { EmailCodeSignIn, SignInDivider } from "./EmailCodeSignIn"
+import { GoogleMark } from "./GoogleMark"
 import { FormEvent, useEffect, useState } from "react"
 import {
   ArrowLeft,
@@ -51,11 +52,21 @@ const AUTH_ERRORS: Record<string, string> = {
 const card =
   "rounded-[var(--radius-card)] border border-border bg-card p-6 sm:p-8"
 
-function Steps({ current }: { current: 1 | 2 | 3 | 4 }) {
-  const steps = ["Write your side", "Prove it’s your review", "We check, then publish"]
+const STEPS = [
+  "Write your side",
+  "Prove it’s your review",
+  "We check, then publish",
+] as const
+
+/**
+ * Where the reviewer is. A status indicator, not navigation: numbered
+ * circles joined by a line, with no filled pill that looks tappable.
+ * `current` 0 previews the steps before sign-in; 4 means all done.
+ */
+function Steps({ current }: { current: 0 | 1 | 2 | 3 | 4 }) {
   return (
-    <ol className="mt-6 grid gap-2 sm:grid-cols-3" aria-label="Steps">
-      {steps.map((label, index) => {
+    <ol className="reply-steps" aria-label="Steps">
+      {STEPS.map((label, index) => {
         const step = index + 1
         const done = step < current
         const active = step === current
@@ -63,23 +74,53 @@ function Steps({ current }: { current: 1 | 2 | 3 | 4 }) {
           <li
             key={label}
             aria-current={active ? "step" : undefined}
-            className={`flex items-center gap-2 rounded-[var(--radius-card)] px-3 py-2 text-sm ${
-              active
-                ? "bg-primary text-primary-foreground"
-                : done
-                  ? "bg-success-soft text-success-foreground"
-                  : "bg-surface-subtle text-muted-foreground"
-            }`}
+            data-state={done ? "done" : active ? "active" : "todo"}
           >
-            <span className="grid size-6 flex-none place-items-center rounded-full bg-card/20 text-xs font-bold">
-              {done ? <Check aria-hidden="true" className="size-4" /> : step}
+            <span className="reply-step-marker" aria-hidden="true">
+              {done ? <Check className="size-4" /> : step}
             </span>
-            {label}
-            {done && <span className="sr-only">(done)</span>}
+            <span className="reply-step-label">
+              <span className="sr-only">Step {step}: </span>
+              {label}
+              {done && <span className="sr-only"> (done)</span>}
+              {active && <span className="sr-only"> (current step)</span>}
+            </span>
           </li>
         )
       })}
     </ol>
+  )
+}
+
+/**
+ * What replying costs, said before anyone signs in: editing their public
+ * review and a wait of up to two working days. A cost revealed after sign-in
+ * reads as a bait-and-switch.
+ */
+function WhatReplyingInvolves({ platform }: { platform: CaseSummary["platform"] }) {
+  const where = platform === "Other" ? "the site where you posted it" : platform
+  return (
+    <section aria-labelledby="reply-cost-title" className="reply-cost">
+      <h2 id="reply-cost-title" className="text-xl font-bold">
+        What replying involves
+      </h2>
+      <ol className="reply-cost-list">
+        <li>
+          <strong>Write your side.</strong> A few sentences about what
+          happened. Nothing is public yet.
+        </li>
+        <li>
+          <strong>Edit your review on {where}.</strong> You’ll add a short
+          line with a code to the end of it. Only the person who posted a
+          review can edit it, so this proves it’s you. You can take the line
+          out once your reply is public.
+        </li>
+        <li>
+          <strong>Wait for our check.</strong> We look for the line, usually
+          within two working days. Your reply goes public after that.
+        </li>
+      </ol>
+    </section>
   )
 }
 
@@ -521,31 +562,38 @@ export function ReviewerRespond({ item }: { item: CaseSummary }) {
   const caseLink = `/cases/${item.slug}`
   let body: React.ReactNode
   if (!state) {
+    // The cost is in the first HTML, before we know who's signed in.
     body = (
-      <p className="flex items-center gap-2 text-muted-foreground" role="status">
-        <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> Loading…
-      </p>
+      <div className="grid gap-6">
+        <WhatReplyingInvolves platform={item.platform} />
+        <p className="flex items-center gap-2 border-t border-border pt-6 text-muted-foreground" role="status">
+          <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> Loading…
+        </p>
+      </div>
     )
   } else if (!state.signedIn) {
     body = (
-      <div className="grid gap-4">
-        <h2 className="text-xl font-bold">Sign in to reply</h2>
-        <p className="leading-relaxed text-muted-foreground">
-          Signing in lets you come back to edit or remove your reply. Readers
-          see your reply under the name on your review, not your account name
-          or email.
-        </p>
+      <div className="grid gap-6">
         {authError && (
           <p role="alert" className="rounded-[var(--radius-card)] bg-review-soft p-3 text-sm">
             {authError}
           </p>
         )}
+        <WhatReplyingInvolves platform={item.platform} />
+        <div className="grid gap-4 border-t border-border pt-6">
+        <h2 className="text-xl font-bold">Sign in to start</h2>
+        <p className="leading-relaxed text-muted-foreground">
+          Signing in lets you come back to edit or remove your reply. Readers
+          see your reply under the name on your review, not your account name
+          or email.
+        </p>
         <div className="grid max-w-md justify-items-start">
           <a className="btn btn-google btn-large" href={signInHref}>
-            Continue with Google
+            <GoogleMark /> Continue with Google
           </a>
           <SignInDivider />
           <EmailCodeSignIn next={`respond:${item.slug}`} />
+        </div>
         </div>
       </div>
     )
@@ -662,7 +710,7 @@ export function ReviewerRespond({ item }: { item: CaseSummary }) {
         </a>
         <header className="mt-6">
           <span className="text-xs font-bold tracking-wide text-muted-foreground">
-            REPLY AS THE REVIEWER
+            Reply as the reviewer
           </span>
           <h1 className="mt-2 text-3xl font-bold">
             Add your side to {item.businessName}’s case
