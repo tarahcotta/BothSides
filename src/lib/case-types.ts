@@ -81,6 +81,10 @@ export type CaseFile = {
    */
   toneEdited?: boolean
   evidence: EvidenceItem[]
+  /**
+   * When the case was published on BothSides, formatted. Not when the review
+   * was posted: that's the "review" row in `events`.
+   */
   date: string
   /** ISO publish time, so the page can show the date in the reader's zone. */
   publishedAt?: string

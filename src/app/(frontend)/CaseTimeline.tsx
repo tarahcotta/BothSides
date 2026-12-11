@@ -503,7 +503,10 @@ export function CaseTimeline({
                     <span>{gap}</span>
                   </li>
                 )}
-                <li className={`timeline-entry timeline-${entry.provenance.tone}`}>
+                <li
+                  id={`timeline-${entry.key}`}
+                  className={`timeline-entry timeline-${entry.provenance.tone}`}
+                >
                   <span className="timeline-when">
                     {entry.when}
                     {entry.monthOnly && (

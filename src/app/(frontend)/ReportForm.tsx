@@ -163,7 +163,7 @@ export function ReportForm({ item }: { item: CaseFile }) {
           <div>
             <strong>{item.businessName}</strong>
             <span>
-              {item.platform} review by {item.reviewer} · Published {item.date}
+              {item.platform} review by {item.reviewer} · Case published {item.date}
             </span>
           </div>
           <span className="report-case-id">
