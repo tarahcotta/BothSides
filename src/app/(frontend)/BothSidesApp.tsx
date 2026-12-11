@@ -311,11 +311,15 @@ function SignInGate({
   next,
   authError,
   title = "Sign in to set up your business",
+  pageTitle = false,
 }: {
   next: string
   authError: string | null
   title?: string
+  /** The gate is the whole page (/#sign-in), so its title is the h1. */
+  pageTitle?: boolean
 }) {
+  const Heading = pageTitle ? "h1" : "h2"
   const error = authError
     ? (AUTH_ERRORS[authError] ?? AUTH_ERRORS.failed)
     : null
@@ -324,7 +328,7 @@ function SignInGate({
       <div className="signin-icon">
         <BadgeCheck size={iconSize.xl} />
       </div>
-      <h2 id="signin-title">{title}</h2>
+      <Heading id="signin-title">{title}</Heading>
       <p>
         Signing in is how BothSides knows a case really comes from you. Only
         you can edit your profile or publish cases for your business. No
@@ -458,7 +462,7 @@ function Stars({
   showNumber?: boolean
 }) {
   return (
-    <span className="stars" aria-label={`${rating} out of 5 stars`}>
+    <span className="stars" role="img" aria-label={`${rating} out of 5 stars`}>
       <span className="star-row">
         {[1, 2, 3, 4, 5].map((star) => (
           <Star
@@ -518,6 +522,18 @@ function Header({
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
   const profile = session?.profile ?? null
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  // Escape closes the open menu and puts focus back on the toggle.
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      setOpen(false)
+      toggleRef.current?.focus()
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+  }, [open])
   return (
     <header className="site-header">
       <div className="nav-wrap">
@@ -545,7 +561,9 @@ function Header({
                 onClick={close}
               >
                 <Store size={iconSize.sm} aria-hidden="true" />
-                {profile.name}
+                <span className="business-badge-name" title={profile.name}>
+                  {profile.name}
+                </span>
               </a>
               <a
                 className="btn btn-primary btn-small"
@@ -604,6 +622,8 @@ function Header({
           )}
         </nav>
         <button
+          ref={toggleRef}
+          type="button"
           className="mobile-toggle"
           onClick={() => setOpen(!open)}
           aria-label={open ? "Close navigation" : "Open navigation"}
@@ -1331,6 +1351,7 @@ function NewCase({
   const [rating, setRating] = useState(1)
   const [notes, setNotes] = useState(existing?.statement ?? "")
   const [checked, setChecked] = useState(false)
+  const checkSummaryRef = useRef<HTMLElement>(null)
   // The statement just before and just after the owner applied tone fixes.
   // Kept while they go on editing, so Undo still works and the case page
   // label can follow what's actually published.
@@ -1509,6 +1530,13 @@ function NewCase({
     [notes, evidence.length],
   )
   const mustFix = issues.filter((issue) => issue.severity === "fix").length
+  const checkSummary = !notes.trim()
+    ? "Write your statement to check it."
+    : issues.length === 0
+      ? "Nothing to flag."
+      : mustFix
+        ? `${mustFix} ${mustFix === 1 ? "thing" : "things"} to fix before publishing`
+        : `${issues.length} ${issues.length === 1 ? "suggestion" : "suggestions"}`
 
   // The owner's own wording: the statement with any applied tone fixes
   // taken back out, keeping everything they typed since.
@@ -1869,12 +1897,23 @@ function NewCase({
                   }
                 />
               </Field>
+              {/* Always mounted, so screen readers hear the count when the
+                  check opens and whenever it changes, not the whole list on
+                  every keystroke. */}
+              <p className="visually-hidden" role="status">
+                {checked ? checkSummary : ""}
+              </p>
               {!checked ? (
                 <div className="ai-row">
                   <button
                     type="button"
                     className="soft-button"
-                    onClick={() => setChecked(true)}
+                    onClick={() => {
+                      setChecked(true)
+                      // The button is replaced by the results, so move focus
+                      // to their summary instead of losing it to the page.
+                      requestAnimationFrame(() => checkSummaryRef.current?.focus())
+                    }}
                     disabled={!notes.trim()}
                   >
                     <ListChecks size={iconSize.sm} /> Check my statement
@@ -1885,16 +1924,10 @@ function NewCase({
                   </span>
                 </div>
               ) : (
-                <div className="statement-check" aria-live="polite">
+                <div className="statement-check">
                   <div className="check-summary">
-                    <strong>
-                      {!notes.trim()
-                        ? "Write your statement to check it."
-                        : issues.length === 0
-                          ? "Nothing to flag."
-                          : mustFix
-                            ? `${mustFix} ${mustFix === 1 ? "thing" : "things"} to fix before publishing`
-                            : `${issues.length} ${issues.length === 1 ? "suggestion" : "suggestions"}`}
+                    <strong ref={checkSummaryRef} tabIndex={-1}>
+                      {checkSummary}
                     </strong>
                     <span>
                       {issues.length === 0 && notes.trim()
@@ -3452,6 +3485,7 @@ export default function App({
           ) : (
             <SignInGate
               title="Sign in to BothSides"
+              pageTitle
               next={route.params.get("next") ?? ""}
               authError={route.params.get("auth_error")}
             />
