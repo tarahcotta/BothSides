@@ -145,7 +145,13 @@ export type ActionResult<T> =
 
 /** The signed-in business owner as the app sees them. */
 export type OwnerSession = {
-  user: { name: string; email: string; avatarUrl?: string }
+  user: {
+    name: string
+    email: string
+    avatarUrl?: string
+    /** Emails when the reviewer replies or answers (users.reviewerEmails). */
+    reviewerEmails: boolean
+  }
   profile: BusinessProfile | null
   cases: CaseFile[]
   /** "Suggest a description" (AI drafts of file descriptions) can run here. */

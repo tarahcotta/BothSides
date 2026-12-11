@@ -25,6 +25,8 @@ export function ReviewerSide({
   if (!reply) {
     return (
       <section
+        id="reviewer-side"
+        aria-labelledby="reviewer-side-title"
         aria-labelledby={titleId}
         className="mt-6 rounded-[var(--radius-card)] border border-dashed border-border bg-card p-5"
       >
@@ -66,6 +68,8 @@ export function ReviewerSide({
 
   return (
     <section
+      id="reviewer-side"
+      aria-labelledby="reviewer-side-title"
       aria-labelledby={titleId}
       className="mt-6 rounded-[var(--radius-card)] border border-border bg-card p-5"
     >

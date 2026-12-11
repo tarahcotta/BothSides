@@ -82,6 +82,9 @@ Set these in the Vercel project. Never commit their values.
 | `GOOGLE_REDIRECT_URI` | Optional. Overrides the redirect URI worked out from the request host. |
 | `RESEND_API_KEY` | Sends sign-in code emails. Added by the Resend integration from the Vercel Marketplace. Without it, production refuses email sign-in ("isn't switched on yet") and other environments write the code to the server log instead of sending it. |
 | `EMAIL_FROM` | Sender for those emails, e.g. `BothSides <sign-in@bothsides.business>`. Its domain must be verified in Resend. |
+| `NOTICES_FROM` | Optional. Sender for emails to owners about their cases (reviewer replies, reports, moderation). Defaults to `EMAIL_FROM` with the mailbox swapped for `notices@`, on the same verified domain. |
+| `SITE_URL` | Optional. Origin used in email links, e.g. `https://bothsides.business`. On Vercel production it defaults to the project's production domain. |
+| `NOTICE_DAILY_CAP`, `NOTICE_MONTHLY_CAP` | Optional. Most owner notices sent per 24 hours / 30 days (defaults 60 and 2000). Resend's free plan allows 100 a day and 3,000 a month in total, so the rest is left for sign-in codes. Reviewer-reply emails stop at two-thirds of the cap; report and moderation emails use all of it. |
 | `AI_GATEWAY_API_KEY` | Optional on Vercel, where the AI Gateway signs in with the deployment's OIDC token. Needed anywhere else for **Suggest a description**. |
 | `AI_DESCRIPTION_MODEL` | Optional. AI Gateway model for file descriptions (default `anthropic/claude-sonnet-5.5`). It must read images and PDFs and have zero-data-retention providers. |
 | `AI_DESCRIPTIONS` | Optional. Set to `off` to hide **Suggest a description**. |

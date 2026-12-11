@@ -17,6 +17,7 @@ import { CaseReports } from './collections/CaseReports'
 import { RecordChecks } from './collections/RecordChecks'
 import { DateChecks } from './collections/DateChecks'
 import { EmailLoginCodes } from './collections/EmailLoginCodes'
+import { OwnerNotices } from './collections/OwnerNotices'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -41,7 +42,7 @@ const appConfig = {
     fallbackLanguage: 'en',
     supportedLanguages: { 'en': adminLanguage },
   },
-  collections: [Admins, Users, Media, Folders, Tags, BusinessProfiles, Cases, EvidenceFiles, ReviewerResponses, CaseReports, RecordChecks, DateChecks, EmailLoginCodes],
+  collections: [Admins, Users, Media, Folders, Tags, BusinessProfiles, Cases, EvidenceFiles, ReviewerResponses, CaseReports, RecordChecks, DateChecks, EmailLoginCodes, OwnerNotices],
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },

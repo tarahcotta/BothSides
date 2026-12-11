@@ -115,6 +115,7 @@ import { ReviewerSide } from "./ReviewerSide"
 import { ErrorSummary } from "./ErrorSummary"
 import { GoogleMark } from "./GoogleMark"
 import { EmailCodeSignIn, SignInDivider } from "./EmailCodeSignIn"
+import { EmailNoticeSettings } from "./EmailNotices"
 import { trackEvent, visitSourceOf } from "@/lib/analytics"
 import { EDIT_REASON_MAX } from "@/lib/case-types"
 import { formatTimelineDate, rangeOf } from "@/lib/timeline-rules"
@@ -3484,9 +3485,13 @@ function CaseDetail({
 function BusinessProfilePage({
   profile,
   cases,
+  session,
+  onReviewerEmailsChange,
 }: {
   profile: BusinessProfile
   cases: CaseFile[]
+  session: OwnerSession
+  onReviewerEmailsChange: (on: boolean) => void
 }) {
   const ownCases = cases
   const socialLinks = [
@@ -3578,6 +3583,11 @@ function BusinessProfilePage({
             </a>
           </div>
         )}
+        <EmailNoticeSettings
+          email={session.user.email}
+          reviewerEmails={session.user.reviewerEmails}
+          onChange={onReviewerEmailsChange}
+        />
       </div>
     </main>
   )
@@ -3854,7 +3864,16 @@ export default function App({
       <Home profile={profile} cases={allCases} />
     )
   } else if (route.path === "business-profile" && profile && session) {
-    view = <BusinessProfilePage profile={profile} cases={session.cases} />
+    view = (
+      <BusinessProfilePage
+        profile={profile}
+        cases={session.cases}
+        session={session}
+        onReviewerEmailsChange={(on) =>
+          setSession({ ...session, user: { ...session.user, reviewerEmails: on } })
+        }
+      />
+    )
   } else if (route.path === "about") {
     view = <About />
   } else if (
