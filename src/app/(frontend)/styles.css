@@ -206,6 +206,12 @@ html[data-hash-route] [data-home-view] ~ footer { visibility: hidden; animation:
 .logo-side { fill: var(--primary-foreground); }
 .main-nav { display: flex; align-items: center; gap: calc(var(--spacing) * 6); color: var(--muted-foreground); font-size: var(--type-label); font-weight: var(--weight-semibold); }
 .main-nav > a:not(.btn) { min-height: var(--hit-area-compact); display: inline-flex; align-items: center; }
+/* Nav labels stay on one line; a long business name is cut short instead of
+   squeezing them (the full name is on the profile page). */
+.main-nav > a, .main-nav > button { white-space: nowrap; flex-shrink: 0; }
+.main-nav > .business-badge { flex-shrink: 1; min-width: 0; max-width: calc(var(--spacing) * 72); }
+.business-badge-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.business-badge svg, .business-card p svg, .business-title p svg { flex-shrink: 0; }
 .main-nav a:not(.btn):hover, .text-link:hover, .back-link:hover { color: var(--foreground); }
 .business-badge { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3); border-radius: var(--radius-pill); background: var(--success-soft); color: var(--success-foreground); font-size: var(--type-small); }
 .mobile-toggle { display: none; width: var(--hit-area); height: var(--hit-area); padding: calc(var(--spacing) * 2); color: var(--foreground); }
@@ -311,7 +317,10 @@ input, select, textarea, .rating-picker { width: 100%; border: var(--border-thin
 input, select, .rating-picker { min-height: calc(var(--spacing) * 11); }
 textarea { line-height: var(--leading-body); }
 input::placeholder, textarea::placeholder { color: var(--muted-foreground); opacity: 1; }
-input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: calc(var(--spacing) * .5) solid color-mix(in srgb, var(--ring) 22%, transparent); }
+/* Text fields get the same solid ring as buttons and links, not a faint
+   tint, so the focused field is obvious at a glance (WCAG 2.4.7, 2.4.13). */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus, select:focus, textarea:focus { border-color: var(--ring); outline: calc(var(--spacing) * .5) solid var(--ring); outline-offset: calc(var(--spacing) * .5); }
+input[aria-invalid="true"], textarea[aria-invalid="true"], .rating-picker[aria-invalid="true"] { border-color: var(--review); }
 .select-wrap, .input-with-icon { position: relative; }
 .select-wrap select { appearance: none; padding-right: calc(var(--spacing) * 10); }
 .select-wrap > svg { position: absolute; right: calc(var(--spacing) * 3); top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted-foreground); }
@@ -344,7 +353,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
 .story-callout svg { flex: 0 0 auto; }
 .story-callout p { color: var(--foreground); font-size: var(--type-body-sm); font-weight: var(--weight-semibold); line-height: var(--leading-body); }
 .about-principles { padding: calc(var(--spacing) * 7); border-radius: var(--radius-card); background: var(--surface-raised); display: flex; flex-direction: column; gap: calc(var(--spacing) * 2); }
-.about-principles > .section-kicker { margin-bottom: calc(var(--spacing) * 3); }
+.about-principles > .section-kicker { margin-bottom: calc(var(--spacing) * 3); color: var(--success-foreground); }
 .principle { padding: calc(var(--spacing) * 5) 0; border-top: var(--border-thin) solid var(--border); display: flex; align-items: flex-start; gap: calc(var(--spacing) * 4); }
 .principle svg { flex: 0 0 auto; color: var(--success); }
 .principle strong { font-size: var(--type-label); font-weight: var(--weight-bold); }
@@ -398,7 +407,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
 .publish-bar strong { color: var(--foreground); font-size: var(--type-body); }
 
 .detail-shell { max-width: calc(var(--spacing) * 250); }
-.case-status { margin-top: calc(var(--spacing) * 8); display: flex; justify-content: space-between; color: var(--muted-foreground); font-size: var(--type-caption); letter-spacing: var(--tracking-status); }
+.case-status { margin-top: calc(var(--spacing) * 8); display: flex; flex-wrap: wrap; gap: calc(var(--spacing) * 2) calc(var(--spacing) * 4); justify-content: space-between; color: var(--muted-foreground); font-size: var(--type-caption); letter-spacing: var(--tracking-status); }
 .case-status > span:first-child { display: flex; gap: calc(var(--spacing) * 2); align-items: center; color: var(--success); font-weight: var(--weight-bold); }
 .live-dot { width: calc(var(--spacing) * 2); height: calc(var(--spacing) * 2); border-radius: var(--radius-round); background: var(--success); }
 .business-card { margin: calc(var(--spacing) * 4) 0; padding: calc(var(--spacing) * 7); border: var(--border-thin) solid var(--border); border-radius: var(--radius-card); background: var(--card); display: flex; gap: calc(var(--spacing) * 5); align-items: center; }
@@ -476,7 +485,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
 .share-where { margin-top: calc(var(--spacing) * 3); color: var(--muted-foreground); font-size: var(--type-caption); }
 .case-dates { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: calc(var(--spacing) * 3); }
 .case-dates a { color: var(--foreground); font-weight: var(--weight-semibold); text-decoration: underline; text-underline-offset: calc(var(--spacing) * 1); }
-.edit-case-link { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1); }
+.edit-case-link { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1); min-height: calc(var(--spacing) * 6); }
 .case-history { margin-top: calc(var(--spacing) * 6); padding: calc(var(--spacing) * 6); border: var(--border-thin) solid var(--border); border-radius: var(--radius-panel); background: var(--card); }
 .case-history-heading { display: flex; gap: calc(var(--spacing) * 3); align-items: flex-start; }
 .case-history-heading svg { flex: none; color: var(--muted-foreground); stroke-width: 1.5; }
@@ -535,13 +544,34 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
 .statement p, .case-id, .business-title h1,
 .evidence-list > span, .attachments > div > span { overflow-wrap: anywhere; }
 
+/* Reviews, names, places and record labels are typed by people, so one long
+   word or pasted URL must wrap instead of widening the page (WCAG 1.4.10). */
+.claim-side blockquote, .detail-claim blockquote, .case-card h3, .case-card p,
+.reviewer, .reviewer-card, .business-card h1, .business-card p, .business-title p, .timeline-entry > *,
+.record-row strong { overflow-wrap: anywhere; min-width: 0; }
+.business-card p, .business-title p { flex-wrap: wrap; }
+.profile-actions { flex-shrink: 0; }
+.profile-actions .btn { white-space: nowrap; }
+/* The hidden file input sits inside the drop zone instead of past the page edge. */
+.evidence-dropzone { position: relative; }
+.evidence-dropzone > input[type="file"] { top: 0; left: 0; }
+.record-row { min-width: 0; }
+
+/* Feed cards are previews; the full review and statement are one tap away. */
+.case-card .claim-side blockquote, .case-card .record-side > p {
+  display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; -webkit-line-clamp: 6;
+}
+.case-card .record-side > p { -webkit-line-clamp: 4; }
+
+.check-summary strong:focus { outline: none; }
+
 /* Google sign-in and account */
 .btn-google { border: var(--border-thin) solid var(--border); background: var(--card); color: var(--foreground); }
 .btn-google:hover { background: var(--surface-subtle); }
 .google-mark { flex: none; }
 .signin-card { max-width: calc(var(--spacing) * 130); margin-top: calc(var(--spacing) * 8); padding: calc(var(--spacing) * 8); border: var(--border-thin) solid var(--border); border-radius: var(--radius-card); background: var(--card); display: flex; flex-direction: column; align-items: flex-start; }
 .signin-icon { width: calc(var(--spacing) * 12); height: calc(var(--spacing) * 12); border-radius: var(--radius-round); display: grid; place-items: center; background: var(--success-soft); color: var(--success-foreground); }
-.signin-card h2 { margin-top: calc(var(--spacing) * 5); font-size: var(--type-title); font-weight: var(--weight-bold); }
+.signin-card h1, .signin-card h2 { margin-top: calc(var(--spacing) * 5); font-size: var(--type-title); font-weight: var(--weight-bold); }
 .signin-card > p { margin: calc(var(--spacing) * 2) 0 calc(var(--spacing) * 6); color: var(--muted-foreground); line-height: var(--leading-body); }
 .signin-card .notice { margin-top: 0; width: 100%; }
 .signin-fineprint { margin-top: calc(var(--spacing) * 4); color: var(--muted-foreground); font-size: var(--type-small); line-height: var(--leading-body); }
@@ -664,6 +694,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
   .main-nav { display: none; position: absolute; top: 100%; left: calc(var(--spacing) * 4); right: calc(var(--spacing) * 4); padding: calc(var(--spacing) * 5); border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--shadow-float); align-items: stretch; flex-direction: column; }
   .main-nav > a:not(.btn) { min-height: var(--hit-area); }
   .main-nav.is-open { display: flex; }
+  .main-nav > .business-badge { max-width: none; white-space: normal; }
+  .business-badge-name { overflow-wrap: anywhere; }
   .mobile-toggle { display: block; }
   .detail-comparison { grid-template-columns: 1fr; }
   .detail-record { border-left: 0; border-top: var(--border-thin) solid var(--border); }

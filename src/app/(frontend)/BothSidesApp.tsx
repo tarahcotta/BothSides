@@ -311,11 +311,15 @@ function SignInGate({
   next,
   authError,
   title = "Sign in to set up your business",
+  pageTitle = false,
 }: {
   next: string
   authError: string | null
   title?: string
+  /** The gate is the whole page (/#sign-in), so its title is the h1. */
+  pageTitle?: boolean
 }) {
+  const Heading = pageTitle ? "h1" : "h2"
   const error = authError
     ? (AUTH_ERRORS[authError] ?? AUTH_ERRORS.failed)
     : null
@@ -324,7 +328,7 @@ function SignInGate({
       <div className="signin-icon">
         <BadgeCheck size={iconSize.xl} />
       </div>
-      <h2 id="signin-title">{title}</h2>
+      <Heading id="signin-title">{title}</Heading>
       <p>
         Signing in is how BothSides knows a case really comes from you. Only
         you can edit your profile or publish cases for your business. No
@@ -458,7 +462,7 @@ function Stars({
   showNumber?: boolean
 }) {
   return (
-    <span className="stars" aria-label={`${rating} out of 5 stars`}>
+    <span className="stars" role="img" aria-label={`${rating} out of 5 stars`}>
       <span className="star-row">
         {[1, 2, 3, 4, 5].map((star) => (
           <Star
@@ -518,6 +522,18 @@ function Header({
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
   const profile = session?.profile ?? null
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  // Escape closes the open menu and puts focus back on the toggle.
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      setOpen(false)
+      toggleRef.current?.focus()
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+  }, [open])
   return (
     <header className="site-header">
       <div className="nav-wrap">
@@ -535,7 +551,7 @@ function Header({
           aria-label="Main navigation"
         >
           <a href="/#home?section=cases" onClick={close}>
-            Explore Cases
+            Explore cases
           </a>
           {!loaded ? null : profile ? (
             <>
@@ -545,14 +561,16 @@ function Header({
                 onClick={close}
               >
                 <Store size={iconSize.sm} aria-hidden="true" />
-                {profile.name}
+                <span className="business-badge-name" title={profile.name}>
+                  {profile.name}
+                </span>
               </a>
               <a
                 className="btn btn-primary btn-small"
                 href="/#new-case"
                 onClick={close}
               >
-                <Plus size={iconSize.sm} /> New Case
+                <Plus size={iconSize.sm} /> New case
               </a>
             </>
           ) : session ? (
@@ -573,7 +591,7 @@ function Header({
                 href="/#setup-profile"
                 onClick={close}
               >
-                Set Up Business Profile
+                Set up business profile
               </a>
             </>
           )}
@@ -604,6 +622,8 @@ function Header({
           )}
         </nav>
         <button
+          ref={toggleRef}
+          type="button"
           className="mobile-toggle"
           onClick={() => setOpen(!open)}
           aria-label={open ? "Close navigation" : "Open navigation"}
@@ -744,16 +764,16 @@ function Home({
               >
                 {profile ? (
                   <>
-                    <Plus size={iconSize.md} /> Create New Case
+                    <Plus size={iconSize.md} /> Create new case
                   </>
                 ) : (
                   <>
-                    Set Up Business Profile <ArrowRight size={iconSize.md} />
+                    Set up business profile <ArrowRight size={iconSize.md} />
                   </>
                 )}
               </a>
               <a className="browse-link" href="/#home?section=cases">
-                Browse Public Cases <ArrowDown size={iconSize.sm} />
+                Browse public cases <ArrowDown size={iconSize.sm} />
               </a>
             </div>
           </div>
@@ -1181,8 +1201,8 @@ function ProfileForm({
                 {pending
                   ? "Saving…"
                   : existing
-                    ? "Save Profile"
-                    : "Save Profile & Continue to New Case"}{" "}
+                    ? "Save profile"
+                    : "Save profile and continue to new case"}{" "}
                 <ArrowRight size={iconSize.sm} />
               </Button>
             </div>
@@ -1197,12 +1217,24 @@ function ProfileForm({
 function RatingPicker({
   value,
   onChange,
+  labelledBy,
+  error,
 }: {
+  /** 0 until the owner picks one: a default would publish a guess. */
   value: number
   onChange: (value: number) => void
+  labelledBy: string
+  error?: string
 }) {
   return (
-    <div className="rating-picker" role="radiogroup" aria-label="Star rating">
+    <div
+      className="rating-picker"
+      role="radiogroup"
+      aria-labelledby={labelledBy}
+      aria-required="true"
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? "rating-error" : undefined}
+    >
       {[1, 2, 3, 4, 5].map((star) => (
         <button
           key={star}
@@ -1219,10 +1251,33 @@ function RatingPicker({
         </button>
       ))}
       <span>
-        {value} star{value === 1 ? "" : "s"}
+        {value ? `${value} star${value === 1 ? "" : "s"}` : "Not chosen"}
       </span>
     </div>
   )
+}
+
+/** An inline error under a case-form field, tied to it by aria-describedby. */
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null
+  return (
+    <span className="field-error" id={id}>
+      {message}
+    </span>
+  )
+}
+
+type CaseFieldErrors = Partial<
+  Record<"reviewUrl" | "reviewer" | "rating" | "review" | "statement", string>
+>
+
+function isWebLink(value: string) {
+  try {
+    const url = new URL(value)
+    return url.protocol === "https:" || url.protocol === "http:"
+  } catch {
+    return false
+  }
 }
 
 type DraftEvidence = {
@@ -1328,9 +1383,25 @@ function NewCase({
     return () => window.removeEventListener("pageshow", onPageShow)
   }, [])
   const [platform, setPlatform] = useState<ReviewPlatform>("Google")
-  const [rating, setRating] = useState(1)
+  const [rating, setRating] = useState(0)
+  const [fieldErrors, setFieldErrors] = useState<CaseFieldErrors>({})
+  const clearFieldError = (name: string) =>
+    setFieldErrors((current) => {
+      if (!(name in current)) return current
+      const next = { ...current }
+      delete next[name as keyof CaseFieldErrors]
+      return next
+    })
+  const invalid = (name: keyof CaseFieldErrors, hintId?: string) => ({
+    "aria-invalid": fieldErrors[name] ? true : undefined,
+    "aria-describedby":
+      [fieldErrors[name] ? `${name}-error` : "", hintId ?? ""]
+        .filter(Boolean)
+        .join(" ") || undefined,
+  })
   const [notes, setNotes] = useState(existing?.statement ?? "")
   const [checked, setChecked] = useState(false)
+  const checkSummaryRef = useRef<HTMLElement>(null)
   // The statement just before and just after the owner applied tone fixes.
   // Kept while they go on editing, so Undo still works and the case page
   // label can follow what's actually published.
@@ -1509,6 +1580,13 @@ function NewCase({
     [notes, evidence.length],
   )
   const mustFix = issues.filter((issue) => issue.severity === "fix").length
+  const checkSummary = !notes.trim()
+    ? "Write your statement to check it."
+    : issues.length === 0
+      ? "Nothing to flag."
+      : mustFix
+        ? `${mustFix} ${mustFix === 1 ? "thing" : "things"} to fix before publishing`
+        : `${issues.length} ${issues.length === 1 ? "suggestion" : "suggestions"}`
 
   // The owner's own wording: the statement with any applied tone fixes
   // taken back out, keeping everything they typed since.
@@ -1628,6 +1706,31 @@ function NewCase({
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     if (uploading) return
+    // Inline errors instead of the browser's bubbles: they stay on screen,
+    // match the report form, and are tied to their fields for screen readers.
+    const errors: CaseFieldErrors = {}
+    if (!existing) {
+      const reviewUrl = String(data.get("reviewUrl") ?? "").trim()
+      if (!reviewUrl) errors.reviewUrl = "Paste the link to the review."
+      else if (!isWebLink(reviewUrl))
+        errors.reviewUrl = "Paste the full link, starting with https://"
+      if (!String(data.get("reviewer") ?? "").trim())
+        errors.reviewer = `Add the reviewer’s name or username as it shows on ${platform}.`
+      if (!rating) errors.rating = "Choose the star rating the customer gave."
+      if (!String(data.get("review") ?? "").trim())
+        errors.review = "Paste the review text."
+    }
+    if (!notes.trim()) errors.statement = "Write your side of what happened."
+    setFieldErrors(errors)
+    if (Object.keys(errors).length) {
+      setFailure(null)
+      requestAnimationFrame(() => {
+        document
+          .querySelector<HTMLElement>(".builder-form [aria-invalid='true']")
+          ?.focus()
+      })
+      return
+    }
     if (toCheck.length) {
       setReviewingKey(toCheck[0].key)
       return
@@ -1719,7 +1822,12 @@ function NewCase({
             </div>
           )}
         </div>
-        <form onSubmit={handleSubmit} className="builder-form">
+        <form
+          onSubmit={handleSubmit}
+          className="builder-form"
+          noValidate
+          onInput={(e) => clearFieldError((e.target as HTMLInputElement).name)}
+        >
           {existing ? (
             <section className="form-section">
               <div className="section-number">1</div>
@@ -1812,8 +1920,10 @@ function NewCase({
                         type="url"
                         autoComplete="url"
                         placeholder="https://…"
+                        {...invalid("reviewUrl")}
                       />
                     </div>
+                    <FieldError id="reviewUrl-error" message={fieldErrors.reviewUrl} />
                   </Field>
                 </div>
                 <Field
@@ -1825,11 +1935,27 @@ function NewCase({
                     required
                     autoComplete="off"
                     placeholder="J. Daniels"
+                    {...invalid("reviewer")}
                   />
+                  <FieldError id="reviewer-error" message={fieldErrors.reviewer} />
                 </Field>
-                <Field label="Star rating">
-                  <RatingPicker value={rating} onChange={setRating} />
-                </Field>
+                {/* Not a <label>: clicking a label's text would pick the
+                    first star for the owner. */}
+                <div className="field">
+                  <span className="field-label" id="rating-label">
+                    Star rating
+                  </span>
+                  <RatingPicker
+                    value={rating}
+                    onChange={(value) => {
+                      setRating(value)
+                      clearFieldError("rating")
+                    }}
+                    labelledBy="rating-label"
+                    error={fieldErrors.rating}
+                  />
+                  <FieldError id="rating-error" message={fieldErrors.rating} />
+                </div>
                 <div className="full-span">
                   <Field label="Full review">
                     <textarea
@@ -1838,7 +1964,9 @@ function NewCase({
                       autoComplete="off"
                       rows={5}
                       placeholder="Paste the full review..."
+                      {...invalid("review")}
                     />
+                    <FieldError id="review-error" message={fieldErrors.review} />
                   </Field>
                 </div>
               </div>
@@ -1867,14 +1995,27 @@ function NewCase({
                   placeholder={
                     "Write rough notes here.\n\nWhat did the customer agree to?\nWhat did your team do?\nWhich records back this up?"
                   }
+                  {...invalid("statement")}
                 />
+                <FieldError id="statement-error" message={fieldErrors.statement} />
               </Field>
+              {/* Always mounted, so screen readers hear the count when the
+                  check opens and whenever it changes, not the whole list on
+                  every keystroke. */}
+              <p className="visually-hidden" role="status">
+                {checked ? checkSummary : ""}
+              </p>
               {!checked ? (
                 <div className="ai-row">
                   <button
                     type="button"
                     className="soft-button"
-                    onClick={() => setChecked(true)}
+                    onClick={() => {
+                      setChecked(true)
+                      // The button is replaced by the results, so move focus
+                      // to their summary instead of losing it to the page.
+                      requestAnimationFrame(() => checkSummaryRef.current?.focus())
+                    }}
                     disabled={!notes.trim()}
                   >
                     <ListChecks size={iconSize.sm} /> Check my statement
@@ -1885,16 +2026,10 @@ function NewCase({
                   </span>
                 </div>
               ) : (
-                <div className="statement-check" aria-live="polite">
+                <div className="statement-check">
                   <div className="check-summary">
-                    <strong>
-                      {!notes.trim()
-                        ? "Write your statement to check it."
-                        : issues.length === 0
-                          ? "Nothing to flag."
-                          : mustFix
-                            ? `${mustFix} ${mustFix === 1 ? "thing" : "things"} to fix before publishing`
-                            : `${issues.length} ${issues.length === 1 ? "suggestion" : "suggestions"}`}
+                    <strong ref={checkSummaryRef} tabIndex={-1}>
+                      {checkSummary}
                     </strong>
                     <span>
                       {issues.length === 0 && notes.trim()
@@ -2388,6 +2523,19 @@ function NewCase({
                 : ""}
             </span>
           </div>
+          {Object.keys(fieldErrors).length > 0 && (
+            <div className="notice" role="alert">
+              <ShieldCheck size={iconSize.lg} aria-hidden="true" />
+              <div>
+                <strong>
+                  {Object.keys(fieldErrors).length === 1
+                    ? "One answer needs attention."
+                    : `${Object.keys(fieldErrors).length} answers need attention.`}
+                </strong>
+                <span>Each one is marked above, next to its field.</span>
+              </div>
+            </div>
+          )}
           <FormError
             result={failure}
             next={editing ? "business-profile" : "new-case"}
@@ -3452,6 +3600,7 @@ export default function App({
           ) : (
             <SignInGate
               title="Sign in to BothSides"
+              pageTitle
               next={route.params.get("next") ?? ""}
               authError={route.params.get("auth_error")}
             />

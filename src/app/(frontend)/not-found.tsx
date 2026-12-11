@@ -1,24 +1,29 @@
-import Link from "next/link"
+import { ArrowRight } from "lucide-react"
+import { SitePage } from "./BothSidesApp"
 
 /**
- * Custom not-found page for the frontend.
- * This renders when `notFound()` is called from any page in the (frontend) route group.
- *
- * Customize this component to match your app's design and provide helpful navigation.
+ * Shown for a case link that no longer works (notFound() in a page) and, via
+ * [...missing], for any other unknown address, so a mistyped or removed link
+ * still lands inside the site with its header, footer and lang attribute.
  */
 export default function NotFound() {
   return (
-    <main className="mx-auto flex min-h-[50vh] max-w-2xl flex-col items-center justify-center px-8 py-16 text-center">
-      <h1 className="text-3xl font-semibold tracking-tight">Page Not Found</h1>
-      <p className="mt-4 text-zinc-600">
-        The page you&apos;re looking for doesn&apos;t exist or has been moved.
-      </p>
-      <Link
-        className="mt-6 font-medium text-blue-600 underline-offset-4 hover:underline"
-        href="/"
-      >
-        &larr; Back to Home
-      </Link>
-    </main>
+    <SitePage>
+      <main className="form-page">
+        <div className="form-shell">
+          <div className="form-heading">
+            <span className="section-kicker">Page not found</span>
+            <h1>We can’t find that page.</h1>
+            <p>
+              The link may be mistyped, or the case may have been removed by
+              the business or taken down after a report.
+            </p>
+          </div>
+          <a className="text-link" href="/#home?section=cases">
+            Browse public cases <ArrowRight size={16} aria-hidden="true" />
+          </a>
+        </div>
+      </main>
+    </SitePage>
   )
 }
