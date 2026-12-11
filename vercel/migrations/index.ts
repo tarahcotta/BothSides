@@ -9,6 +9,7 @@ import * as migration_20261210_181029_evidence_source from './20261210_181029_ev
 import * as migration_20261210_183325_record_checks from './20261210_183325_record_checks';
 import * as migration_20261210_185445_email_login_codes from './20261210_185445_email_login_codes';
 import * as migration_20261211_185018_case_timeline_and_date_checks from './20261211_185018_case_timeline_and_date_checks';
+import * as migration_20261211_212314_case_owner_unpublish from './20261211_212314_case_owner_unpublish';
 
 export const migrations = [
   {
@@ -64,6 +65,11 @@ export const migrations = [
   {
     up: migration_20261211_185018_case_timeline_and_date_checks.up,
     down: migration_20261211_185018_case_timeline_and_date_checks.down,
-    name: '20261211_185018_case_timeline_and_date_checks'
+    name: '20261211_185018_case_timeline_and_date_checks',
+  },
+  {
+    up: migration_20261211_212314_case_owner_unpublish.up,
+    down: migration_20261211_212314_case_owner_unpublish.down,
+    name: '20261211_212314_case_owner_unpublish'
   },
 ];

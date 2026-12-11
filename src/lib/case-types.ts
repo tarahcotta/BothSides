@@ -104,6 +104,8 @@ export type CaseFile = {
    * published it can still load it.
    */
   hidden?: boolean
+  /** The business took this case down; readers get "page not found". */
+  unpublished?: boolean
 }
 
 /** What a case said before an edit replaced it. */

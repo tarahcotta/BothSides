@@ -569,6 +569,8 @@ export interface Case {
       }[]
     | null;
   moderationStatus?: ('visible' | 'hidden') | null;
+  ownerStatus?: ('published' | 'unpublished') | null;
+  unpublishedAt?: string | null;
   /**
    * Internal. Why the case was hidden or restored.
    */
@@ -1235,6 +1237,8 @@ export interface CasesSelect<T extends boolean = true> {
         id?: T;
       };
   moderationStatus?: T;
+  ownerStatus?: T;
+  unpublishedAt?: T;
   moderationNote?: T;
   hiddenAt?: T;
   editedAt?: T;

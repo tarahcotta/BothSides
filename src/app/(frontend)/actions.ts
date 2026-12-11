@@ -438,6 +438,56 @@ export async function updateCaseFile(
   }
 }
 
+/**
+ * The business takes its own case down, or puts it back. Readers who open
+ * the link get "page not found" while it's down. Moderation is separate:
+ * publishing again doesn't undo a moderator's hide.
+ */
+export async function setCaseUnpublished(
+  input: Record<string, unknown>,
+): Promise<ActionResult<{ caseFile: CaseFile }>> {
+  const slug = text(input, "slug", 80)
+  if (typeof input.unpublished !== "boolean") {
+    return { ok: false, error: "Choose whether to unpublish or publish again." }
+  }
+  const { payload, user } = await currentOwner()
+  if (!user) return SIGN_IN_REQUIRED
+  try {
+    const profile = await findOwnProfile(payload, user)
+    if (!profile) {
+      return { ok: false, error: "You can only change cases your business published." }
+    }
+    // Owner access only matches the business's own cases, so a stranger's
+    // slug finds nothing.
+    const existing = await payload.find({
+      collection: "cases",
+      where: {
+        and: [
+          { slug: { equals: slug } },
+          { business: { equals: profile.id } },
+        ],
+      },
+      depth: 0,
+      limit: 1,
+      overrideAccess: false,
+      user,
+    })
+    const doc = existing.docs[0]
+    if (!doc) return { ok: false, error: "This case no longer exists." }
+    const updated = await payload.update({
+      collection: "cases",
+      id: doc.id,
+      data: { ownerStatus: input.unpublished ? "unpublished" : "published" },
+      overrideAccess: false,
+      user,
+      depth: 1,
+    })
+    return { ok: true, caseFile: toCaseFile(updated) }
+  } catch (error) {
+    return toFailure(error)
+  }
+}
+
 export async function publishCaseFile(
   input: Record<string, unknown>,
 ): Promise<ActionResult<{ caseFile: CaseFile }>> {

@@ -13,6 +13,13 @@ import {
 import Image from "next/image"
 import { clearHashRoutePending, parseHashRoute } from "./hash-route"
 import {
+  caseDraftKey,
+  clearCaseDrafts,
+  readCaseDraft,
+  removeCaseDraft,
+  writeCaseDraft,
+} from "./case-draft"
+import {
   allToneFixes,
   changeCount,
   checkStatement,
@@ -36,6 +43,7 @@ import {
   EyeOff,
   LoaderCircle,
   FileCheck2,
+  Paperclip,
   FileText,
   Flag,
   Link2,
@@ -73,6 +81,7 @@ import {
   saveBusinessProfile,
   signOut,
   updateCaseFile,
+  setCaseUnpublished,
 } from "./actions"
 import {
   EVIDENCE_ACCEPT,
@@ -165,82 +174,9 @@ const iconSize = {
   xxl: "var(--icon-size-xxl)",
 } as const
 
-type SampleCase = Omit<CaseFile, "evidence"> & { evidence: string[] }
-
-// Sample cases name their records but have no files, so they show as
-// "named, not shown". That's deliberate: the label only says what was shared.
-const rawSampleCases: SampleCase[] = [
-  {
-    id: "harbor-1042",
-    businessName: "Harbor Street Auto",
-    category: "Auto Services",
-    location: "Portland, ME",
-    platform: "Google",
-    reviewUrl: "https://www.google.com/maps",
-    reviewer: "J. Daniels",
-    rating: 1,
-    review:
-      "They charged me for a repair I never approved and kept my car for nearly a week. No one would return my calls.",
-    statement:
-      "The vehicle arrived with an intermittent electrical fault. The customer approved a two-hour diagnostic in writing. We paused all work after identifying a failed control module and sent an estimate the same afternoon. No repair charge was added.",
-    evidence: ["Signed diagnostic authorization", "Call log", "Estimate #1042"],
-    date: "May 14, 2025",
-    timeline:
-      "May 8 · Vehicle received   /   May 9 · Estimate sent   /   May 10 · Vehicle collected",
-  },
-  {
-    id: "marlow-228",
-    businessName: "Marlow & Pine",
-    category: "Restaurant",
-    location: "Austin, TX",
-    platform: "Yelp",
-    reviewUrl: "https://www.yelp.com/",
-    reviewer: "FoodieAlex",
-    rating: 2,
-    review:
-      "Our reservation was given away and we waited over an hour. The manager did nothing to make it right.",
-    statement:
-      "The party arrived 38 minutes after the reservation grace period. We seated them at the next available table 22 minutes later and removed two entrées from the bill as a courtesy.",
-    evidence: [
-      "Reservation activity",
-      "Itemized receipt",
-      "Manager incident note",
-    ],
-    date: "April 26, 2025",
-    timeline:
-      "7:00 PM · Reservation   /   7:38 PM · Arrival   /   8:00 PM · Party seated",
-  },
-  {
-    id: "northline-77",
-    businessName: "Northline Electric",
-    category: "Home Services",
-    location: "Boise, ID",
-    platform: "Google",
-    reviewUrl: "https://www.google.com/maps",
-    reviewer: "Morgan R.",
-    rating: 1,
-    review:
-      "The electrician never showed up, then billed a cancellation fee. Completely unprofessional.",
-    statement:
-      "Our technician arrived inside the confirmed service window and waited for 24 minutes. Three calls and one text went unanswered. The invoice reflects the disclosed dispatch fee, not a cancellation charge.",
-    evidence: ["GPS arrival record", "Call attempts", "Service agreement"],
-    date: "March 8, 2025",
-    timeline:
-      "10:12 AM · Arrival   /   10:15–10:31 AM · Contact attempts   /   10:36 AM · Departure",
-  },
-]
-
-const sampleCases: CaseFile[] = rawSampleCases.map((item) => ({
-  ...item,
-  evidence: item.evidence.map((label, index) => ({
-    id: `${item.id}-${index}`,
-    label,
-  })),
-}))
-
 function caseHref(item: CaseFile) {
   // A hidden case 404s for everyone, so send its owner to the editor.
-  if (item.hidden && item.slug) {
+  if ((item.hidden || item.unpublished) && item.slug) {
     return `/#edit-case?slug=${encodeURIComponent(item.slug)}`
   }
   return item.slug ? `/cases/${item.slug}` : `/#case-detail?id=${item.id}`
@@ -639,7 +575,7 @@ function Header({
 // These labels describe what the business shared. BothSides doesn't review
 // the files, so never call a case "verified".
 const evidenceCopy = {
-  attached: { title: "Records attached", icon: FileCheck2 },
+  attached: { title: "Records attached", icon: Paperclip },
   named: { title: "Records named, not shown", icon: FileText },
   statement: { title: "Owner statement only", icon: FileText },
 } as const
@@ -699,6 +635,12 @@ function CaseCard({ item }: { item: CaseFile }) {
         <span className="reviewer">— {item.reviewer}</span>
       </div>
       <div className="record-side">
+        {item.unpublished && (
+          <span className="moderation-flag unpublished-flag">
+            <EyeOff size={iconSize.xs} aria-hidden="true" /> Unpublished by you.
+            Readers can’t see it. Open it to publish again.
+          </span>
+        )}
         {item.hidden && (
           <span className="moderation-flag">
             <EyeOff size={iconSize.xs} aria-hidden="true" /> Hidden by
@@ -710,7 +652,11 @@ function CaseCard({ item }: { item: CaseFile }) {
         <h3>{item.businessName}</h3>
         <p>{item.statement}</p>
         <div className={`receipt-line ${evidenceStatusOf(item.evidence).level}`}>
-          <FileCheck2 size={iconSize.sm} aria-hidden="true" />
+          {evidenceStatusOf(item.evidence).level === "attached" ? (
+            <Paperclip size={iconSize.sm} aria-hidden="true" />
+          ) : (
+            <FileCheck2 size={iconSize.sm} aria-hidden="true" />
+          )}
           {evidenceSummary(item.evidence)}
         </div>
         <span className="text-link">
@@ -780,8 +726,8 @@ function Home({
           <div className="hero-preview" aria-label="Example case file">
             <div className="preview-top">
               <LogoMark className="mini-logo" />
-              <span>PUBLIC CASE FILE</span>
-              <span className="case-number">#1042</span>
+              <span>CASE FILE</span>
+              <span className="example-badge">Example</span>
             </div>
             <div className="preview-business">
               <div className="business-avatar">HA</div>
@@ -800,7 +746,8 @@ function Home({
                 <span className="micro-label accent">OWNER RECORD</span>
                 <p>Signed authorization and itemized estimate provided.</p>
                 <span className="evidence-stamp">
-                  <Check size={iconSize.xs} /> 3 records attached
+                  <Paperclip size={iconSize.xs} aria-hidden="true" /> 3 records
+                  attached
                 </span>
               </div>
             </div>
@@ -840,11 +787,21 @@ function Home({
               </p>
             </div>
           </div>
-          <div className="case-list">
-            {cases.map((item) => (
-              <CaseCard item={item} key={item.id} />
-            ))}
-          </div>
+          {cases.length ? (
+            <div className="case-list">
+              {cases.map((item) => (
+                <CaseCard item={item} key={item.id} />
+              ))}
+            </div>
+          ) : (
+            <div className="empty-feed">
+              <h3>No public cases yet</h3>
+              <p>
+                When a business publishes a case, it shows up here with the
+                original review and the records the business shared.
+              </p>
+            </div>
+          )}
         </section>
       </main>
       <SiteFooter />
@@ -1358,9 +1315,12 @@ function NewCase({
   onPublish,
   existing,
   aiDescriptions = false,
+  onSetUnpublished,
 }: {
   profile: BusinessProfile
   onPublish: (input: Record<string, unknown>) => Promise<Failure | null>
+  /** Edits only: take the case down, or put it back. */
+  onSetUnpublished?: (unpublished: boolean) => Promise<Failure | null>
   /** Set when editing a published case instead of writing a new one. */
   existing?: CaseFile
   /** Offer "Suggest a description" on uploaded files. */
@@ -1429,6 +1389,72 @@ function NewCase({
   )
   const [timelineErrors, setTimelineErrors] = useState<Record<string, string>>({})
   const previewUrls = useRef(new Set<string>())
+
+  // Drafts: kept in this browser as the owner types, restored on return.
+  const formRef = useRef<HTMLFormElement>(null)
+  const draftKey = caseDraftKey(profile.id, existing?.slug)
+  // For edits: which published version the draft started from. A draft of
+  // an older version is dropped rather than quietly undoing a later edit.
+  const draftBase = existing
+    ? `${existing.publishedAt ?? ""}|${existing.revisions?.length ?? 0}`
+    : undefined
+  const [inputTick, setInputTick] = useState(0)
+  const [restoredAt, setRestoredAt] = useState<string | null>(null)
+  const [savedAt, setSavedAt] = useState<string | null>(null)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const draftReady = useRef(false)
+  useEffect(() => {
+    const draft = readCaseDraft<DraftEvidence>(draftKey)
+    if (draft && (!existing || draft.base === draftBase)) {
+      if (!existing) {
+        if (draft.platform) setPlatform(draft.platform as ReviewPlatform)
+        setRating(draft.rating ?? 0)
+        // Uncontrolled fields: fill them once they're on the page.
+        requestAnimationFrame(() => {
+          const form = formRef.current
+          for (const name of ["reviewUrl", "reviewer", "review"] as const) {
+            const field = form?.elements.namedItem(name)
+            if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+              field.value = draft[name] ?? ""
+            }
+          }
+        })
+      }
+      setNotes(draft.statement)
+      setEvidence(draft.evidence)
+      setTimeline(draft.timeline)
+      setEditReason(draft.editReason ?? "")
+      setRestoredAt(draft.savedAt)
+      setSavedAt(draft.savedAt)
+    } else if (draft) {
+      removeCaseDraft(draftKey)
+    }
+    draftReady.current = true
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const timeOf = (iso: string) =>
+    new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+  const [confirmUnpublish, setConfirmUnpublish] = useState(false)
+  const [visibilityPending, setVisibilityPending] = useState(false)
+  const [visibilityFailure, setVisibilityFailure] = useState<Failure | null>(null)
+  const setUnpublished = async (unpublished: boolean) => {
+    if (!onSetUnpublished) return
+    setVisibilityPending(true)
+    setVisibilityFailure(null)
+    const result = await onSetUnpublished(unpublished)
+    setVisibilityPending(false)
+    setConfirmUnpublish(false)
+    setVisibilityFailure(result)
+  }
+  // Set when the owner chose to throw work away, so the leave warning
+  // doesn't ask them again.
+  const skipLeaveWarning = useRef(false)
+  const discardDraft = () => {
+    skipLeaveWarning.current = true
+    removeCaseDraft(draftKey)
+    // Simplest honest reset: load the form again from scratch.
+    window.location.reload()
+  }
 
   const startCounted = useRef(false)
   useEffect(() => {
@@ -1753,6 +1779,7 @@ function NewCase({
       })
       // On success the page navigates away; stay locked until it does.
       if (!result) {
+        removeCaseDraft(draftKey)
         setOpening(true)
         return
       }
@@ -1777,6 +1804,7 @@ function NewCase({
     })
     // On success the page navigates away; stay locked until it does.
     if (!result) {
+      removeCaseDraft(draftKey)
       setOpening(true)
       return
     }
@@ -1784,16 +1812,106 @@ function NewCase({
     setFailure(result)
   }
 
+  // Save as the owner types (debounced). Files still waiting for their
+  // privacy check can't be kept, so only finished uploads and named records go
+  // in. An empty new form, or an edit with no changes, keeps no draft.
+  useEffect(() => {
+    if (!draftReady.current || pending || opening) return
+    const timer = window.setTimeout(() => {
+      const form = formRef.current
+      const value = (name: string) => {
+        const field = form?.elements.namedItem(name)
+        return field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement
+          ? field.value
+          : ""
+      }
+      const keptEvidence = evidence
+        .filter((item) => !item.status || (item.status === "done" && item.file))
+        .map(({ source: _source, previewUrl: _preview, error: _error, ...item }) => ({
+          ...item,
+          previewUrl: item.file?.type.startsWith("image/") ? item.file.url : undefined,
+        }))
+      const draft = {
+        base: draftBase,
+        platform,
+        rating,
+        reviewUrl: value("reviewUrl"),
+        reviewer: value("reviewer"),
+        review: value("review"),
+        statement: notes,
+        evidence: keptEvidence,
+        timeline,
+        editReason,
+      }
+      const empty = existing
+        ? unchanged && !editReason.trim()
+        : !draft.reviewUrl.trim() &&
+          !draft.reviewer.trim() &&
+          !draft.review.trim() &&
+          !notes.trim() &&
+          !rating &&
+          !keptEvidence.length &&
+          timeline.every((row) => !row.date && !row.note.trim())
+      if (empty) {
+        removeCaseDraft(draftKey)
+        setSavedAt(null)
+      } else {
+        setSavedAt(writeCaseDraft(draftKey, draft))
+      }
+    }, 600)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [platform, rating, notes, evidence, timeline, editReason, inputTick, pending, opening])
+
+  // Files picked but not yet checked live only in this tab. Warn before a
+  // link or a closed tab throws them away.
+  const unsavedFiles = toCheck.length > 0 || uploading
+  useEffect(() => {
+    if (!unsavedFiles || opening) return
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (skipLeaveWarning.current) return
+      event.preventDefault()
+      event.returnValue = ""
+    }
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.("a[href]")
+      if (!(link instanceof HTMLAnchorElement) || link.target === "_blank") return
+      const leave = window.confirm(
+        "Leave this page? Files you haven’t checked yet aren’t kept in your draft.",
+      )
+      if (!leave) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }
+    window.addEventListener("beforeunload", onBeforeUnload)
+    document.addEventListener("click", onClick, true)
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload)
+      document.removeEventListener("click", onClick, true)
+    }
+  }, [unsavedFiles, opening])
+
   return (
     <main className="builder-page">
       <div className="builder-shell">
         <div className="builder-top">
           <a
             className="back-link"
-            href={existing ? `/cases/${existing.slug}` : "/#home"}
+            href={
+              existing?.unpublished
+                ? "/#business-profile"
+                : existing
+                  ? `/cases/${existing.slug}`
+                  : "/#home"
+            }
           >
             <ArrowLeft size={iconSize.sm} />{" "}
-            {existing ? "Back to the case" : "Back to home"}
+            {existing?.unpublished
+              ? "Back to your cases"
+              : existing
+                ? "Back to the case"
+                : "Back to home"}
           </a>
           <div className="publishing-as">
             <span>{existing ? "Editing as" : "Publishing as"}</span>
@@ -1822,11 +1940,61 @@ function NewCase({
             </div>
           )}
         </div>
+        {existing?.unpublished && (
+          <div className="unpublished-banner" role="status">
+            <EyeOff size={iconSize.lg} aria-hidden="true" />
+            <div>
+              <strong>This case is unpublished.</strong>
+              <span>
+                Readers who open its link see “page not found”, and it isn’t
+                listed anywhere. Your edits are saved but stay private until you
+                publish again.
+              </span>
+              <Button
+                variant="secondary"
+                onClick={() => setUnpublished(false)}
+                disabled={visibilityPending}
+              >
+                {visibilityPending ? "Publishing…" : "Publish again"}
+              </Button>
+            </div>
+          </div>
+        )}
+        {restoredAt && (
+          <div className="draft-banner" role="status">
+            <div>
+              <strong>We kept your draft.</strong>{" "}
+              <span>
+                Last saved {timeOf(restoredAt)} on this device. Files you
+                hadn’t checked yet weren’t kept.
+              </span>
+            </div>
+            {confirmDiscard ? (
+              <div className="draft-actions">
+                <span>Throw this draft away?</span>
+                <Button variant="secondary" onClick={discardDraft}>
+                  Yes, start over
+                </Button>
+                <Button variant="ghost" onClick={() => setConfirmDiscard(false)}>
+                  Keep it
+                </Button>
+              </div>
+            ) : (
+              <Button variant="ghost" onClick={() => setConfirmDiscard(true)}>
+                Start over
+              </Button>
+            )}
+          </div>
+        )}
         <form
           onSubmit={handleSubmit}
           className="builder-form"
           noValidate
-          onInput={(e) => clearFieldError((e.target as HTMLInputElement).name)}
+          ref={formRef}
+          onInput={(e) => {
+            clearFieldError((e.target as HTMLInputElement).name)
+            setInputTick((tick) => tick + 1)
+          }}
         >
           {existing ? (
             <section className="form-section">
@@ -2515,6 +2683,11 @@ function NewCase({
                     : "Publish case and get link"}{" "}
               <ArrowRight size={iconSize.sm} />
             </Button>
+            <p className="draft-status">
+              {savedAt
+                ? `Draft saved on this device at ${timeOf(savedAt)}.`
+                : "Your draft saves on this device as you type."}
+            </p>
             <span className="sr-only" role="status">
               {opening
                 ? editing
@@ -2541,6 +2714,37 @@ function NewCase({
             next={editing ? "business-profile" : "new-case"}
           />
         </form>
+        {existing && onSetUnpublished && !existing.unpublished && (
+          <section className="takedown-section" aria-labelledby="takedown-title">
+            <h2 id="takedown-title">Take this case down</h2>
+            <p>
+              Unpublishing hides the case from everyone else: its link shows
+              “page not found” and it leaves the public list. You can publish it
+              again from here at any time, with the same link. BothSides keeps
+              a copy for moderation.
+            </p>
+            {confirmUnpublish ? (
+              <div className="draft-actions">
+                <span>Unpublish now? Anyone who follows your link will see “page not found”.</span>
+                <Button
+                  variant="secondary"
+                  onClick={() => setUnpublished(true)}
+                  disabled={visibilityPending}
+                >
+                  {visibilityPending ? "Unpublishing…" : "Yes, unpublish"}
+                </Button>
+                <Button variant="ghost" onClick={() => setConfirmUnpublish(false)}>
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              <Button variant="secondary" onClick={() => setConfirmUnpublish(true)}>
+                <EyeOff size={iconSize.sm} aria-hidden="true" /> Unpublish this case
+              </Button>
+            )}
+          </section>
+        )}
+        <FormError result={visibilityFailure} next="business-profile" />
         {reviewing?.source && (
           <EvidenceReview
             key={reviewing.key}
@@ -3186,7 +3390,8 @@ function CaseDetail({
           </div>
           <div className="detail-record">
             <div className="record-heading">
-              <ShieldCheck size={iconSize.lg} />
+              {/* A shop, not a shield: a shield reads as "verified". */}
+              <Store size={iconSize.lg} aria-hidden="true" />
               <div>
                 <strong>Owner’s record</strong>
                 <span>Published by {item.businessName}</span>
@@ -3423,6 +3628,7 @@ export function PublicCasePage({
   }, [loaded, ownsCase, item.platform])
   const ownerView = justPublished ? "published" : ownsCase ? "owner" : null
   const handleSignOut = async () => {
+    clearCaseDrafts()
     await signOut()
     setSession(null)
   }
@@ -3444,6 +3650,7 @@ export function PublicCasePage({
 export function SitePage({ children }: { children: ReactNode }) {
   const { session, loaded, setSession } = useOwnerSession()
   const handleSignOut = async () => {
+    clearCaseDrafts()
     await signOut()
     setSession(null)
   }
@@ -3472,7 +3679,7 @@ export default function App({
     const ownNewer = (session?.cases ?? []).filter(
       (item) => !serverSlugs.has(item.slug),
     )
-    return [...ownNewer, ...serverCases, ...sampleCases]
+    return [...ownNewer, ...serverCases]
   }, [serverCases, session])
 
   useEffect(() => {
@@ -3498,6 +3705,7 @@ export default function App({
   }, [loaded, profile, route.path])
 
   const handleSignOut = async () => {
+    clearCaseDrafts()
     await signOut()
     setSession(null)
     window.location.hash = "#home"
@@ -3531,6 +3739,12 @@ export default function App({
     if (!result.ok) return result
     // The case page reads the flag to count the edit, then removes it.
     const reason = String(input.editReason ?? "").trim() ? "reason" : "none"
+    // An unpublished case has no public page to open; go back to the list.
+    if (result.caseFile.unpublished) {
+      await refresh()
+      window.location.hash = "#business-profile"
+      return null
+    }
     window.location.assign(`/cases/${result.caseFile.slug}?edited=${reason}`)
     return null
   }
@@ -3566,6 +3780,15 @@ export default function App({
         profile={profile}
         existing={editing}
         onPublish={editCase}
+        onSetUnpublished={async (unpublished) => {
+          const result = await setCaseUnpublished({
+            slug: editing.slug,
+            unpublished,
+          })
+          if (!result.ok) return result
+          await refresh()
+          return null
+        }}
         aiDescriptions={session?.aiDescriptions}
       />
     )
@@ -3609,10 +3832,14 @@ export default function App({
       </main>
     )
   } else if (route.path === "case-detail") {
-    const item =
-      allCases.find((candidate) => candidate.id === route.params.get("id")) ||
-      allCases[0]
-    view = <CaseDetail item={item} />
+    const item = allCases.find(
+      (candidate) => candidate.id === route.params.get("id"),
+    )
+    view = item ? (
+      <CaseDetail item={item} />
+    ) : (
+      <Home profile={profile} cases={allCases} />
+    )
   } else if (route.path === "business-profile" && profile && session) {
     view = <BusinessProfilePage profile={profile} cases={session.cases} />
   } else if (route.path === "about") {
