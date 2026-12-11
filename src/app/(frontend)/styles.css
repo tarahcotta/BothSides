@@ -434,7 +434,7 @@ input[aria-invalid="true"], textarea[aria-invalid="true"], .rating-picker[aria-i
 .review-posted-disputed { color: var(--warning-foreground); }
 /* Clear the sticky header when "Review posted" jumps here. */
 .timeline-entry[id] { scroll-margin-top: calc(var(--spacing) * 28); }
-#reviewer-side { scroll-margin-top: calc(var(--spacing) * 28); }
+[data-reviewer-side] { scroll-margin-top: calc(var(--spacing) * 28); }
 .timeline-entry:target > strong { background: var(--state-selected); }
 .detail-claim > .stars { margin-top: calc(var(--spacing) * 6); }
 .detail-claim blockquote { margin-top: calc(var(--spacing) * 5); font-family: var(--font-display); font-size: var(--type-title); line-height: var(--leading-relaxed); }
