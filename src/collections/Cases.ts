@@ -1,6 +1,7 @@
 import type {
   Access,
   CollectionConfig,
+  Field,
   FieldAccess,
   PayloadRequest,
   Where,
@@ -20,6 +21,15 @@ import {
   EVIDENCE_SOURCE_LABELS,
   EVIDENCE_SOURCES,
 } from "../lib/evidence-rules"
+import {
+  TIMELINE_EVENT_LABELS,
+  TIMELINE_EVENT_TYPES,
+  TIMELINE_NOTE_MAX,
+  TIMELINE_MAX_EVENTS,
+  isTimelineDate,
+  timelineProblems,
+  type TimelineEventInput,
+} from "../lib/timeline-rules"
 
 export const REVIEW_PLATFORMS = ["Google", "Yelp", "Other"] as const
 
@@ -167,6 +177,51 @@ type EvidenceRow = {
   file?: unknown
 }
 
+type EventRow = {
+  type?: string | null
+  date?: string | null
+  note?: string | null
+  file?: unknown
+}
+
+const normalizeEvents = (rows: unknown) =>
+  (Array.isArray(rows) ? (rows as EventRow[]) : []).map((row) => ({
+    type: row.type ?? null,
+    date: row.date ?? null,
+    note: row.note || null,
+    file: idOf(row.file) ?? null,
+  }))
+
+/**
+ * Timeline rules at the collection boundary, so the API can't skip what the
+ * form checks. Anchors (service and review dates) are required for new cases
+ * and for any timeline with dates; older cases can be edited without adding
+ * one. Admins may fix data without the anchor rule.
+ */
+function assertTimeline(
+  data: Record<string, unknown>,
+  originalDoc: Record<string, unknown> | undefined,
+  req: PayloadRequest,
+) {
+  if (data.events === undefined) return
+  const events = normalizeEvents(data.events)
+  const evidence = data.evidence ?? originalDoc?.evidence
+  const fileIds = normalizeEvidence(evidence)
+    .map((row) => row.file)
+    .filter((id) => id != null)
+    .map(String)
+  const hadTimeline =
+    Array.isArray(originalDoc?.events) && originalDoc.events.length > 0
+  const problems = timelineProblems(events as TimelineEventInput[], {
+    requireAnchors:
+      !isPayloadAdmin({ req }) &&
+      (!originalDoc || hadTimeline || events.length > 0),
+    fileIds,
+  })
+  const first = Object.values(problems)[0]
+  if (first) throw new APIError(`Timeline: ${first}`, 400)
+}
+
 const normalizeEvidence = (rows: unknown) =>
   (Array.isArray(rows) ? (rows as EvidenceRow[]) : []).map((row) => ({
     label: row.label ?? "",
@@ -183,8 +238,44 @@ function snapshotOf(source: Record<string, unknown>) {
   const snapshot: Record<string, unknown> = {}
   for (const key of SNAPSHOT_FIELDS) snapshot[key] = source[key] ?? null
   snapshot.evidence = normalizeEvidence(source.evidence)
+  snapshot.events = normalizeEvents(source.events)
   return snapshot
 }
+
+const eventFields = (forRevision: boolean) =>
+  [
+    {
+      name: "type",
+      type: "select",
+      required: !forRevision,
+      options: TIMELINE_EVENT_TYPES.map((value) => ({
+        label: TIMELINE_EVENT_LABELS[value].option,
+        value,
+      })),
+    },
+    {
+      // "2026-03-14", or "2026-03" when the business only knows the month.
+      name: "date",
+      type: "text",
+      required: !forRevision,
+      maxLength: 10,
+      ...(forRevision
+        ? {}
+        : {
+            validate: (value: unknown) =>
+              isTimelineDate(value) ||
+              "Use YYYY-MM-DD, or YYYY-MM for a month.",
+          }),
+    },
+    { name: "note", type: "text", maxLength: TIMELINE_NOTE_MAX },
+    {
+      // The record the business says shows this date. Must be one of this
+      // case's files. Without one, readers see "Business says".
+      name: "file",
+      type: "upload",
+      relationTo: "evidence-files",
+    },
+  ] as const
 
 /**
  * A published case file: the customer's review next to the owner's response.
@@ -234,6 +325,7 @@ export const Cases: CollectionConfig = {
             req,
           })
           await assertOwnsEvidence(data.evidence, idOf(business?.owner), req)
+          assertTimeline(data, originalDoc, req)
           assertDescribedEvidence(data.evidence, req)
           return data
         }
@@ -260,6 +352,7 @@ export const Cases: CollectionConfig = {
           throw new APIError("You can't publish cases for this business.", 403)
         }
         await assertOwnsEvidence(data.evidence, ownerId, req)
+        assertTimeline({ events: [], ...data }, undefined, req)
         assertDescribedEvidence(data.evidence, req)
         return { ...data, slug: await uniqueSlug(business.name, req) }
       },
@@ -301,6 +394,7 @@ export const Cases: CollectionConfig = {
               evidence: normalizeEvidence(
                 (row as { evidence?: unknown }).evidence,
               ),
+              events: normalizeEvents((row as { events?: unknown }).events),
             })),
             // The reason belongs to the edit that replaced this version.
             { ...before, replacedAt: now, reason: editReasonFrom(req) },
@@ -519,7 +613,25 @@ export const Cases: CollectionConfig = {
         },
       ],
     },
-    { name: "timeline", type: "text", maxLength: 500 },
+    {
+      // Older cases only: free text, now just "Published <date>". New cases
+      // use `events`.
+      name: "timeline",
+      type: "text",
+      maxLength: 500,
+    },
+    {
+      // Dated events the business adds: service, review, contacts, refunds.
+      // Each date shows where it comes from: a record on this case, or the
+      // business's word. Dates BothSides records itself (published, edited,
+      // reviewer replied) come from their own fields, not from here. Edits
+      // land in the public history like any other change.
+      name: "events",
+      type: "array",
+      maxRows: TIMELINE_MAX_EVENTS,
+      labels: { singular: "Timeline date", plural: "Timeline" },
+      fields: [...eventFields(false)] as Field[],
+    },
     {
       // Moderators hide a case after a report; restoring sets it back.
       // Changing this doesn't count as an edit by the business.
@@ -586,6 +698,11 @@ export const Cases: CollectionConfig = {
         { name: "reviewUrl", type: "text" },
         { name: "statement", type: "textarea" },
         { name: "timeline", type: "text" },
+        {
+          name: "events",
+          type: "array",
+          fields: [...eventFields(true)] as Field[],
+        },
         {
           name: "evidence",
           type: "array",

@@ -1,4 +1,5 @@
 import type { EvidenceSource, RecordCheckAnswer } from "./evidence-rules"
+import type { TimelineEventType } from "./timeline-rules"
 export type ReviewPlatform = "Google" | "Yelp" | "Other"
 
 export type BusinessProfile = {
@@ -42,6 +43,20 @@ export type EvidenceItem = {
   check?: RecordCheckAnswer
 }
 
+/** A date the business put on the case timeline. */
+export type TimelineEvent = {
+  /** Row id; date checks are keyed by it. */
+  id: string
+  type: TimelineEventType
+  /** "2026-03-14", or "2026-03" when only the month is known. */
+  date: string
+  note?: string
+  /** Evidence file the business says shows this date. */
+  fileId?: string
+  /** The verified reviewer's answer about this exact date, if any. */
+  check?: RecordCheckAnswer
+}
+
 export type CaseFile = {
   id: string
   /** Public URL slug (/cases/[slug]) for cases saved on the server. */
@@ -65,6 +80,8 @@ export type CaseFile = {
   /** ISO publish time, so the page can show the date in the reader's zone. */
   publishedAt?: string
   timeline: string
+  /** Dated events from the business. Unset on cases from before timelines. */
+  events?: TimelineEvent[]
   /** Formatted date of the last edit readers can see; unset if never edited. */
   updated?: string
   /** ISO time of that edit, so the page can show it in the reader's time zone. */
@@ -96,6 +113,7 @@ export type CaseRevision = {
   reviewUrl?: string
   statement: string
   timeline: string
+  events: TimelineEvent[]
   evidence: EvidenceItem[]
 }
 
@@ -128,6 +146,8 @@ export type ReviewerReply = {
   response: string
   /** Formatted date it went public. */
   published: string
+  /** ISO time it went public, for the case timeline. */
+  publishedAt?: string
   /** Formatted date of the last edit after publishing; unset if never. */
   updated?: string
   /** Earlier wordings, newest first. */
@@ -150,6 +170,15 @@ export type RecordToCheck = {
   label: string
   url: string
   kind: "PDF" | "Image"
+  answer?: RecordCheckAnswer
+}
+
+/** A date on the timeline the verified reviewer can confirm or dispute. */
+export type DateToCheck = {
+  eventId: string
+  type: TimelineEventType
+  date: string
+  note?: string
   answer?: RecordCheckAnswer
 }
 
