@@ -335,6 +335,11 @@ function ownerSide(input: Record<string, unknown>, errors: FieldErrors) {
   if (evidence.filter((item) => item.file).length > EVIDENCE_MAX_FILES) {
     errors.evidence = `A case can have up to ${EVIDENCE_MAX_FILES} files.`
   }
+  if (evidence.some((item) => item.file && !item.description)) {
+    // The description is the file's only text alternative on the case page.
+    errors.evidenceDescription =
+      "Describe what each file shows. People using screen readers hear only the file's name without it."
+  }
   if (evidence.some((item) => !item.source)) {
     // Provenance is the reader's first question about any record.
     errors.evidence = "Say who made each record: your business, the customer, or someone else."

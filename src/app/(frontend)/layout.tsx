@@ -7,6 +7,7 @@ import {
   makeSiteSettings,
   sanitizeHtmlAttribute,
 } from "@/lib/make-site-settings"
+import { HASH_ROUTE_SCRIPT } from "./hash-route"
 import "./styles.css"
 
 const defaultTitle = "BothSides"
@@ -54,8 +55,11 @@ export default function RootLayout({
   const customScripts = makeSiteSettings.customScripts
 
   return (
-    <html lang={language}>
+    // The hash-route script may mark <html> before hydration; that attribute is
+    // expected to differ from the server render.
+    <html lang={language} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: HASH_ROUTE_SCRIPT }} />
         {renderHeadCustomCode(customScripts?.headStart, "head-start")}
         {renderHeadCustomCode(customScripts?.headEnd, "head-end")}
       </head>
