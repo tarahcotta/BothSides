@@ -369,9 +369,26 @@ const readHash = () => window.location.hash
 // value avoids a mismatch; React then re-renders with the real hash.
 const readServerHash = () => ""
 
+/**
+ * Next's router doesn't see hash changes made by links or `location.hash`, so
+ * it keeps the URL it last knew. When a server action revalidates "/", the
+ * router writes that stale URL back (e.g. "/#setup-profile" after the owner
+ * has moved on to "#new-case"), and the next render shows the wrong view.
+ * Telling the router about each hash change keeps the two in step. Its patched
+ * replaceState only updates its URL when the state has no `__NA` mark.
+ */
+function syncRouterWithHash() {
+  window.history.replaceState(null, "", window.location.href)
+}
+
 /** The current hash route. Matches the server on hydration, then follows the URL. */
 function useHashRoute() {
   const hash = useSyncExternalStore(subscribeToHash, readHash, readServerHash)
+  useEffect(() => {
+    syncRouterWithHash()
+    window.addEventListener("hashchange", syncRouterWithHash)
+    return () => window.removeEventListener("hashchange", syncRouterWithHash)
+  }, [])
   // Once the rendered view matches the URL, stop hiding the server's home view.
   useEffect(() => {
     if (hash === window.location.hash) clearHashRoutePending()
@@ -1296,7 +1313,20 @@ function NewCase({
 }) {
   const editing = Boolean(existing)
   const [pending, setPending] = useState(false)
+  // Saved, and the case page is loading. Keeps the form locked until it does.
+  const [opening, setOpening] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
+  // Back from the case page can restore this page from the browser's cache
+  // with the form still locked; unlock it.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return
+      setPending(false)
+      setOpening(false)
+    }
+    window.addEventListener("pageshow", onPageShow)
+    return () => window.removeEventListener("pageshow", onPageShow)
+  }, [])
   const [platform, setPlatform] = useState<ReviewPlatform>("Google")
   const [rating, setRating] = useState(1)
   const [notes, setNotes] = useState(existing?.statement ?? "")
@@ -1618,6 +1648,11 @@ function NewCase({
         events: timelineRows(),
         editReason,
       })
+      // On success the page navigates away; stay locked until it does.
+      if (!result) {
+        setOpening(true)
+        return
+      }
       setPending(false)
       setFailure(result)
       return
@@ -1637,7 +1672,11 @@ function NewCase({
       events: timelineRows(),
       timeline: `Published ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`,
     })
-    // On success the page navigates away, so only failures land here.
+    // On success the page navigates away; stay locked until it does.
+    if (!result) {
+      setOpening(true)
+      return
+    }
     setPending(false)
     setFailure(result)
   }
@@ -2328,7 +2367,11 @@ function NewCase({
                 ? `Check ${toCheck.length} ${toCheck.length === 1 ? "file" : "files"} first`
                 : uploading
                 ? "Waiting for uploads…"
-                : pending
+                : opening
+                  ? editing
+                    ? "Saved. Opening your case…"
+                    : "Published. Opening your case…"
+                  : pending
                   ? editing
                     ? "Saving…"
                     : "Publishing…"
@@ -2337,6 +2380,13 @@ function NewCase({
                     : "Publish case and get link"}{" "}
               <ArrowRight size={iconSize.sm} />
             </Button>
+            <span className="sr-only" role="status">
+              {opening
+                ? editing
+                  ? "Changes saved. Opening your case."
+                  : "Case published. Opening your case."
+                : ""}
+            </span>
           </div>
           <FormError
             result={failure}
