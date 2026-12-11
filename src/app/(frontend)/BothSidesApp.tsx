@@ -56,6 +56,8 @@ import {
   PencilLine,
   RotateCcw,
   ShieldCheck,
+  Columns2,
+  Info,
   Sparkles,
   Star,
   Store,
@@ -752,7 +754,7 @@ function Home({
               </div>
             </div>
             <div className="preview-seal">
-              <ShieldCheck size={iconSize.sm} /> The review, the response, and
+              <Columns2 size={iconSize.sm} aria-hidden="true" /> The review, the response, and
               the records.
             </div>
           </div>
@@ -3448,7 +3450,8 @@ function CaseDetail({
         </section>
         <CaseHistory item={item} />
         <div className="integrity-note">
-          <ShieldCheck size={iconSize.lg} />
+          {/* Info, not a shield: BothSides doesn't vouch for the records. */}
+          <Info size={iconSize.lg} aria-hidden="true" />
           <p>
             <strong>About this record</strong>BothSides displays records
             supplied by the business alongside the original review. It doesn’t
