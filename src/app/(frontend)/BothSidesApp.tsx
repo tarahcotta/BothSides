@@ -58,6 +58,7 @@ import {
   RotateCcw,
   ShieldCheck,
   Columns2,
+  Coffee,
   Info,
   Sparkles,
   Star,
@@ -118,6 +119,7 @@ import { EmailCodeSignIn, SignInDivider } from "./EmailCodeSignIn"
 import { EmailNoticeSettings } from "./EmailNotices"
 import { trackEvent, visitSourceOf } from "@/lib/analytics"
 import { EDIT_REASON_MAX } from "@/lib/case-types"
+import { supportUrl } from "@/lib/support"
 import { formatTimelineDate, rangeOf } from "@/lib/timeline-rules"
 import { LocalDateTime } from "./LocalDateTime"
 import { CaseTimeline, TimelineEditor, type TimelineDraft, draftsFromEvents, timelineDraftsKey, timelinePayload, validateTimelineDrafts, anchorDrafts } from "./CaseTimeline"
@@ -793,12 +795,17 @@ function Home({
         </section>
         <AdSlot placement="home" />
       </main>
-      <SiteFooter />
+      <SiteFooter showSupport />
     </>
   )
 }
 
-export function SiteFooter() {
+/**
+ * Site footer. `showSupport` adds the "Buy me a coffee" link: pass it only on
+ * Home, so the link never sits under a case page, form or policy page.
+ */
+export function SiteFooter({ showSupport = false }: { showSupport?: boolean }) {
+  const support = showSupport ? supportUrl() : null
   return (
     <footer>
       <a className="logo footer-logo" href="/#home">
@@ -806,14 +813,41 @@ export function SiteFooter() {
         BothSides
       </a>
       <p>Fair context, backed by records.</p>
-      <nav className="footer-links" aria-label="Site policies">
+      <nav className="footer-links" aria-label="Footer">
         <a href="/#about">About</a>
         <a href="/terms">Terms</a>
         <a href="/privacy">Privacy</a>
         <a href="/takedown">Takedown policy</a>
         <a href="/report">Report a case</a>
+        {support && (
+          <a className="footer-support" href={support} rel="noopener">
+            <Coffee size={iconSize.sm} aria-hidden="true" />
+            Buy me a coffee
+          </a>
+        )}
       </nav>
     </footer>
+  )
+}
+
+function AboutSupport() {
+  const support = supportUrl()
+  if (!support) return null
+  return (
+    <section className="about-support" aria-labelledby="about-support-title">
+      <div>
+        <h2 id="about-support-title">Help keep BothSides free</h2>
+        <p>
+          BothSides is free for business owners and readers, and I build it in
+          my spare time. If it helped you, you can buy me a coffee. Support
+          never changes which cases appear or how they are shown.
+        </p>
+      </div>
+      <a className="btn btn-secondary" href={support} rel="noopener">
+        <Coffee size={iconSize.sm} aria-hidden="true" />
+        Buy me a coffee
+      </a>
+    </section>
   )
 }
 
@@ -935,6 +969,8 @@ function About() {
             </p>
           </div>
         </section>
+
+        <AboutSupport />
       </div>
       <AdSlot placement="about" />
     </main>
