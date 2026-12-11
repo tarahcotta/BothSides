@@ -237,7 +237,8 @@ button:active, .btn:active { transform: scale(var(--press-scale)); }
 .hero-inner { max-width: calc(var(--spacing) * 154); }
 .eyebrow, .section-kicker { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); color: var(--success); font-size: var(--type-caption); font-weight: var(--weight-bold); letter-spacing: var(--tracking-label); text-transform: uppercase; }
 .hero h1 { margin-top: calc(var(--spacing) * 5); font-family: var(--font-display); font-size: var(--type-display); line-height: var(--leading-display); letter-spacing: var(--tracking-display); font-weight: var(--weight-semibold); }
-.hero h1 em { color: var(--review); font-style: normal; }
+/* Brand blue, not red: red reads as "the other side is wrong". */
+.hero h1 em { color: var(--primary); font-style: normal; }
 .hero-inner > p { max-width: calc(var(--spacing) * 135); margin-top: calc(var(--spacing) * 6); color: var(--muted-foreground); font-size: var(--text-lg); line-height: var(--leading-relaxed); }
 .hero-actions { margin-top: calc(var(--spacing) * 8); display: flex; align-items: center; gap: calc(var(--spacing) * 6); }
 .browse-link { min-height: var(--hit-area-compact); display: inline-flex; gap: calc(var(--spacing) * 2); align-items: center; color: var(--foreground); font-weight: var(--weight-semibold); font-size: var(--type-label); }
