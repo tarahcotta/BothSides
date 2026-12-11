@@ -7,8 +7,8 @@
  *
  * The link is a plain anchor. No Buy Me a Coffee widget or script is loaded,
  * so there are no third-party trackers and no layout shift. It only appears
- * on Home (footer) and About (end of page), never on case pages, forms or
- * policy pages, so support never sits next to a case.
+ * at the end of About (Tarah, Dec 11), never next to cases, forms or policy
+ * pages.
  */
 export function supportUrl(
   value: string | undefined = process.env.NEXT_PUBLIC_SUPPORT_URL,
