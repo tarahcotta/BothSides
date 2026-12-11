@@ -112,6 +112,8 @@ import {
 import { EvidenceReview } from "./EvidenceReview"
 import { EvidenceDescriptionField } from "./EvidenceDescriptionField"
 import { ReviewerSide } from "./ReviewerSide"
+import { ErrorSummary } from "./ErrorSummary"
+import { GoogleMark } from "./GoogleMark"
 import { EmailCodeSignIn, SignInDivider } from "./EmailCodeSignIn"
 import { trackEvent, visitSourceOf } from "@/lib/analytics"
 import { EDIT_REASON_MAX } from "@/lib/case-types"
@@ -213,35 +215,6 @@ function FormError({
         )}
       </div>
     </div>
-  )
-}
-
-function GoogleMark() {
-  return (
-    <svg
-      className="google-mark"
-      viewBox="0 0 18 18"
-      width="18"
-      height="18"
-      aria-hidden="true"
-    >
-      <path
-        fill="#4285F4"
-        d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"
-      />
-      <path
-        fill="#34A853"
-        d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M3.97 10.72A5.4 5.4 0 0 1 3.68 9c0-.6.1-1.18.29-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.05l3.01-2.33z"
-      />
-      <path
-        fill="#EA4335"
-        d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"
-      />
-    </svg>
   )
 }
 
@@ -518,7 +491,7 @@ function Header({
               href="/#setup-profile"
               onClick={close}
             >
-              Finish Business Profile
+              Finish business profile
             </a>
           ) : (
             <>
@@ -1071,7 +1044,7 @@ function ProfileForm({
                   required
                   autoComplete="address-level2"
                   defaultValue={existing?.city}
-                  placeholder="Portland"
+                  placeholder="e.g. Portland"
                 />
               </Field>
               <Field label="State">
@@ -1080,7 +1053,7 @@ function ProfileForm({
                   required
                   autoComplete="address-level1"
                   defaultValue={existing?.state}
-                  placeholder="ME"
+                  placeholder="e.g. ME"
                   maxLength={2}
                 />
               </Field>
@@ -1204,6 +1177,7 @@ function RatingPicker({
     <div
       className="rating-picker"
       role="radiogroup"
+      data-error-field="rating"
       aria-labelledby={labelledBy}
       aria-required="true"
       aria-invalid={error ? true : undefined}
@@ -1244,6 +1218,14 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 type CaseFieldErrors = Partial<
   Record<"reviewUrl" | "reviewer" | "rating" | "review" | "statement", string>
 >
+/** Form order, so the error summary lists problems top to bottom. */
+const CASE_FIELD_ORDER = [
+  "reviewUrl",
+  "reviewer",
+  "rating",
+  "review",
+  "statement",
+] as const
 
 function isWebLink(value: string) {
   try {
@@ -1362,6 +1344,7 @@ function NewCase({
   const [platform, setPlatform] = useState<ReviewPlatform>("Google")
   const [rating, setRating] = useState(0)
   const [fieldErrors, setFieldErrors] = useState<CaseFieldErrors>({})
+  const errorSummaryRef = useRef<HTMLDivElement>(null)
   const clearFieldError = (name: string) =>
     setFieldErrors((current) => {
       if (!(name in current)) return current
@@ -1767,10 +1750,11 @@ function NewCase({
     setFieldErrors(errors)
     if (Object.keys(errors).length) {
       setFailure(null)
+      // Focus the summary at the top: it says how many answers need
+      // attention and links to each one.
       requestAnimationFrame(() => {
-        document
-          .querySelector<HTMLElement>(".builder-form [aria-invalid='true']")
-          ?.focus()
+        errorSummaryRef.current?.scrollIntoView({ block: "start" })
+        errorSummaryRef.current?.focus({ preventScroll: true })
       })
       return
     }
@@ -2013,6 +1997,13 @@ function NewCase({
             setInputTick((tick) => tick + 1)
           }}
         >
+          <ErrorSummary
+            ref={errorSummaryRef}
+            formSelector=".builder-form"
+            items={CASE_FIELD_ORDER.filter((name) => fieldErrors[name]).map(
+              (name) => ({ name, message: fieldErrors[name] as string }),
+            )}
+          />
           {existing ? (
             <section className="form-section">
               <div className="section-number">1</div>
@@ -2119,7 +2110,7 @@ function NewCase({
                     name="reviewer"
                     required
                     autoComplete="off"
-                    placeholder="J. Daniels"
+                    placeholder="e.g. J. Daniels"
                     {...invalid("reviewer")}
                   />
                   <FieldError id="reviewer-error" message={fieldErrors.reviewer} />
@@ -2713,19 +2704,6 @@ function NewCase({
                 : ""}
             </span>
           </div>
-          {Object.keys(fieldErrors).length > 0 && (
-            <div className="notice" role="alert">
-              <ShieldCheck size={iconSize.lg} aria-hidden="true" />
-              <div>
-                <strong>
-                  {Object.keys(fieldErrors).length === 1
-                    ? "One answer needs attention."
-                    : `${Object.keys(fieldErrors).length} answers need attention.`}
-                </strong>
-                <span>Each one is marked above, next to its field.</span>
-              </div>
-            </div>
-          )}
           <FormError
             result={failure}
             next={editing ? "business-profile" : "new-case"}
@@ -3398,12 +3376,17 @@ function CaseDetail({
                 <Link2 size={iconSize.sm} /> View the original review
               </a>
             )}
-            <ReviewerSide
-              reply={reviewerReply}
-              reviewer={item.reviewer}
-              platform={item.platform}
-              slug={item.slug}
-            />
+            {/* Wide screens: under the review. Phones: after the owner's
+                statement (below), so the first screen holds both sides. */}
+            <div className="reviewer-side-wide">
+              <ReviewerSide
+                reply={reviewerReply}
+                reviewer={item.reviewer}
+                platform={item.platform}
+                slug={item.slug}
+                idSuffix="wide"
+              />
+            </div>
           </div>
           <div className="detail-record">
             <div className="record-heading">
@@ -3413,6 +3396,27 @@ function CaseDetail({
                 <strong>Owner’s record</strong>
                 <span>Published by {item.businessName}</span>
               </div>
+            </div>
+            <div className="statement">
+              <span>OWNER’S STATEMENT</span>
+              {item.toneEdited && (
+                <p className="tone-note">
+                  <strong>Edited for tone.</strong> The business used
+                  BothSides’ tone fixes, which change only capitals,
+                  punctuation, and line breaks. No words were added,
+                  removed, or reworded.
+                </p>
+              )}
+              <p>{item.statement}</p>
+            </div>
+            <div className="reviewer-side-narrow">
+              <ReviewerSide
+                reply={reviewerReply}
+                reviewer={item.reviewer}
+                platform={item.platform}
+                slug={item.slug}
+                idSuffix="narrow"
+              />
             </div>
             <div className="record-verification">
               <EvidenceBadge evidence={item.evidence} />
@@ -3426,26 +3430,6 @@ function CaseDetail({
                 BothSides hasn’t checked these records. This label only
                 describes what the business shared.
               </p>
-            </div>
-            <CaseTimeline
-              events={item.events}
-              evidence={item.evidence}
-              publishedAt={item.publishedAt}
-              editedAt={(item.revisions ?? []).map((revision) => revision.replacedAt).reverse()}
-              reviewerRepliedAt={reviewerReply?.publishedAt}
-              legacyText={item.timeline}
-            />
-            <div className="statement">
-              <span>OWNER’S STATEMENT</span>
-              {item.toneEdited && (
-                <p className="tone-note">
-                  <strong>Edited for tone.</strong> The business used
-                  BothSides’ tone fixes, which change only capitals,
-                  punctuation, and line breaks. No words were added,
-                  removed, or reworded.
-                </p>
-              )}
-              <p>{item.statement}</p>
             </div>
             <div className="attachments">
               <span>SUPPORTING RECORDS</span>
@@ -3461,6 +3445,14 @@ function CaseDetail({
                 </ul>
               )}
             </div>
+            <CaseTimeline
+              events={item.events}
+              evidence={item.evidence}
+              publishedAt={item.publishedAt}
+              editedAt={(item.revisions ?? []).map((revision) => revision.replacedAt).reverse()}
+              reviewerRepliedAt={reviewerReply?.publishedAt}
+              legacyText={item.timeline}
+            />
           </div>
         </section>
         <CaseHistory item={item} />
