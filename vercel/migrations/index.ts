@@ -10,6 +10,7 @@ import * as migration_20261210_183325_record_checks from './20261210_183325_reco
 import * as migration_20261210_185445_email_login_codes from './20261210_185445_email_login_codes';
 import * as migration_20261211_185018_case_timeline_and_date_checks from './20261211_185018_case_timeline_and_date_checks';
 import * as migration_20261211_212314_case_owner_unpublish from './20261211_212314_case_owner_unpublish';
+import * as migration_20261211_220000_file_visibility_follows_case from './20261211_220000_file_visibility_follows_case';
 
 export const migrations = [
   {
@@ -70,6 +71,11 @@ export const migrations = [
   {
     up: migration_20261211_212314_case_owner_unpublish.up,
     down: migration_20261211_212314_case_owner_unpublish.down,
-    name: '20261211_212314_case_owner_unpublish'
+    name: '20261211_212314_case_owner_unpublish',
+  },
+  {
+    up: migration_20261211_220000_file_visibility_follows_case.up,
+    down: migration_20261211_220000_file_visibility_follows_case.down,
+    name: '20261211_220000_file_visibility_follows_case',
   },
 ];

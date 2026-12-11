@@ -1129,3 +1129,18 @@ input[aria-invalid="true"], textarea[aria-invalid="true"], .rating-picker[aria-i
   .evidence-records li > .evidence-fields { order: 3; flex: 1 1 100%; }
   .evidence-fields .evidence-source select { width: 100%; }
 }
+/* Ads (src/app/(frontend)/AdSlot.tsx). Fixed sizes reserve the space before
+   the ad loads, so nothing below it moves. 300x250 on phones, 728x90 wider. */
+.ad-slot { max-width: var(--content-max); margin: 0 auto; padding: 0 calc(var(--spacing) * 6) calc(var(--spacing) * 16); display: flex; flex-direction: column; align-items: center; gap: calc(var(--spacing) * 2); }
+.about-page .ad-slot { padding-top: calc(var(--spacing) * 4); }
+.ad-label { align-self: center; color: var(--muted-foreground); font-size: var(--type-micro); font-weight: var(--weight-bold); letter-spacing: var(--tracking-label); text-transform: uppercase; }
+.ad-frame { width: 300px; max-width: 100%; height: 250px; border: var(--border-thin) solid var(--border); border-radius: var(--radius-control); background: var(--surface-subtle); overflow: hidden; }
+.ad-unit { display: block; width: 100%; height: 100%; }
+.ad-note { max-width: var(--measure-body); color: var(--muted-foreground); font-size: var(--type-caption); line-height: var(--leading-supporting); text-align: center; }
+@media (min-width: 800px) {
+  .ad-frame { width: 728px; height: 90px; }
+}
+/* Google had no ad to show: drop the empty box. It sits below all content, so
+   nothing a reader is looking at moves. */
+.ad-slot:has(ins[data-ad-status="unfilled"]) { display: none; }
+.ad-note a { text-decoration: underline; text-underline-offset: .15em; font-weight: var(--weight-semibold); }

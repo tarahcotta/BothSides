@@ -161,7 +161,17 @@ export default function TermsPage() {
         </section>
 
         <section>
-          <h2>9. Changes and contact</h2>
+          <h2>9. Ads</h2>
+          <p>
+            BothSides may show ads from Google on the home and About pages,
+            never on case pages. Advertisers don’t pay to affect what a case
+            says or how it’s shown, and an ad isn’t an endorsement. See{" "}
+            <a href="/privacy#ads">Privacy</a> for how ads use cookies.
+          </p>
+        </section>
+
+        <section>
+          <h2>10. Changes and contact</h2>
           <p>
             We’ll post changes to these terms here and update the date above.
             Questions: [contact email to be added].
