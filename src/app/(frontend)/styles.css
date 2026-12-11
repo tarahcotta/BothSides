@@ -317,7 +317,10 @@ input, select, textarea, .rating-picker { width: 100%; border: var(--border-thin
 input, select, .rating-picker { min-height: calc(var(--spacing) * 11); }
 textarea { line-height: var(--leading-body); }
 input::placeholder, textarea::placeholder { color: var(--muted-foreground); opacity: 1; }
-input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: calc(var(--spacing) * .5) solid color-mix(in srgb, var(--ring) 22%, transparent); }
+/* Text fields get the same solid ring as buttons and links, not a faint
+   tint, so the focused field is obvious at a glance (WCAG 2.4.7, 2.4.13). */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus, select:focus, textarea:focus { border-color: var(--ring); outline: calc(var(--spacing) * .5) solid var(--ring); outline-offset: calc(var(--spacing) * .5); }
+input[aria-invalid="true"], textarea[aria-invalid="true"], .rating-picker[aria-invalid="true"] { border-color: var(--review); }
 .select-wrap, .input-with-icon { position: relative; }
 .select-wrap select { appearance: none; padding-right: calc(var(--spacing) * 10); }
 .select-wrap > svg { position: absolute; right: calc(var(--spacing) * 3); top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted-foreground); }
