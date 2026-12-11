@@ -2,6 +2,7 @@
 
 import {
   FormEvent,
+  Fragment,
   ReactNode,
   useEffect,
   useMemo,
@@ -9,7 +10,16 @@ import {
   useState,
 } from "react"
 import Image from "next/image"
-import { checkStatement, tidyStatement } from "./statementCheck"
+import {
+  allToneFixes,
+  changeCount,
+  checkStatement,
+  tidyStatement,
+  toneDiff,
+  undoToneFixes,
+  type ToneFixKind,
+  type ToneFixOptions,
+} from "./statementCheck"
 import {
   AlertCircle,
   ArrowDown,
@@ -20,6 +30,7 @@ import {
   ChevronDown,
   Clipboard,
   ExternalLink,
+  Eye,
   EyeOff,
   LoaderCircle,
   FileCheck2,
@@ -1177,6 +1188,12 @@ type DraftEvidence = {
   published?: boolean
 }
 
+const toneFixKinds: { kind: ToneFixKind; label: string }[] = [
+  { kind: "capitals", label: "Shouted capitals" },
+  { kind: "punctuation", label: "Exclamation marks and spacing" },
+  { kind: "lists", label: "Bullet points into sentences" },
+]
+
 /** A published case's records as editable drafts. */
 function draftsFrom(evidence: EvidenceItem[]): DraftEvidence[] {
   return evidence.map((item) =>
@@ -1242,10 +1259,12 @@ function NewCase({
   const [rating, setRating] = useState(1)
   const [notes, setNotes] = useState(existing?.statement ?? "")
   const [checked, setChecked] = useState(false)
-  const [beforeFixes, setBeforeFixes] = useState<string | null>(null)
-  // Whether the tone fixes shaped this statement. Stays true after later
-  // typing; only Undo clears it. Published cases disclose it to readers.
-  const [toneFixed, setToneFixed] = useState(false)
+  // The statement just before and just after the owner applied tone fixes.
+  // Kept while they go on editing, so Undo still works and the case page
+  // label can follow what's actually published.
+  const [toneFix, setToneFix] = useState<{ original: string; fixed: string } | null>(null)
+  const [previewingFixes, setPreviewingFixes] = useState(false)
+  const [fixOptions, setFixOptions] = useState<ToneFixOptions>(allToneFixes)
   const [evidence, setEvidence] = useState<DraftEvidence[]>(() =>
     existing ? draftsFrom(existing.evidence) : [],
   )
@@ -1405,13 +1424,45 @@ function NewCase({
     () => checkStatement(notes, evidence.length),
     [notes, evidence.length],
   )
-  const tidied = useMemo(() => tidyStatement(notes), [notes])
   const mustFix = issues.filter((issue) => issue.severity === "fix").length
 
+  // The owner's own wording: the statement with any applied tone fixes
+  // taken back out, keeping everything they typed since.
+  const ownVersion = useMemo(
+    () => (toneFix ? undoToneFixes(toneFix.original, toneFix.fixed, notes) : notes),
+    [toneFix, notes],
+  )
+  // Only true while some applied fix is still in the text. This decides the
+  // "Edited for tone" label, so retyping the original drops it.
+  const fixesInText = toneFix !== null && ownVersion !== notes
+  const tidyAll = useMemo(() => tidyStatement(notes), [notes])
+  const fixKinds = useMemo(
+    () =>
+      toneFixKinds.filter(
+        ({ kind }) =>
+          tidyStatement(notes, { capitals: false, punctuation: false, lists: false, [kind]: true })
+            .text !== notes,
+      ),
+    [notes],
+  )
+  const proposal = useMemo(
+    () => tidyStatement(notes, fixOptions).text,
+    [notes, fixOptions],
+  )
+  const diff = useMemo(
+    () => (previewingFixes ? toneDiff(notes, proposal) : []),
+    [previewingFixes, notes, proposal],
+  )
+  const proposedChanges = changeCount(diff)
+
   const applyFixes = () => {
-    setBeforeFixes(notes)
-    setNotes(tidied)
-    setToneFixed(true)
+    setToneFix({ original: toneFix ? ownVersion : notes, fixed: proposal })
+    setNotes(proposal)
+    setPreviewingFixes(false)
+  }
+  const undoFixes = () => {
+    setNotes(ownVersion)
+    setToneFix(null)
   }
 
   const addEvidence = () => {
@@ -1471,7 +1522,7 @@ function NewCase({
       const result = await onPublish({
         slug: existing.slug,
         statement: notes,
-        toneEdited: toneFixed,
+        toneEdited: fixesInText,
         evidence: evidencePayload(),
         editReason,
       })
@@ -1488,7 +1539,7 @@ function NewCase({
       reviewer: String(data.get("reviewer") ?? ""),
       review: String(data.get("review") ?? ""),
       statement: notes,
-      toneEdited: toneFixed,
+      toneEdited: fixesInText,
       evidence: evidencePayload(),
       timeline: `Published ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`,
     })
@@ -1679,7 +1730,6 @@ function NewCase({
                   value={notes}
                   onChange={(e) => {
                     setNotes(e.target.value)
-                    setBeforeFixes(null)
                   }}
                   placeholder={
                     "Write rough notes here.\n\nWhat did the customer agree to?\nWhat did your team do?\nWhich records back this up?"
@@ -1690,7 +1740,7 @@ function NewCase({
                 <div className="ai-row">
                   <button
                     type="button"
-                    className="ai-button"
+                    className="soft-button"
                     onClick={() => setChecked(true)}
                     disabled={!notes.trim()}
                   >
@@ -1741,39 +1791,115 @@ function NewCase({
                       ))}
                     </ul>
                   )}
-                  <div className="check-actions">
-                    {beforeFixes !== null ? (
-                      <button
-                        type="button"
-                        className="ai-button"
-                        onClick={() => {
-                          setNotes(beforeFixes)
-                          setBeforeFixes(null)
-                          setToneFixed(false)
-                        }}
-                      >
-                        <RotateCcw size={iconSize.sm} /> Undo fixes
-                      </button>
-                    ) : (
-                      tidied !== notes &&
-                      notes.trim() && (
+                  {previewingFixes && notes.trim() ? (
+                    <div className="tone-preview" role="region" aria-labelledby="tone-preview-title">
+                      <div className="tone-preview-head">
+                        <strong id="tone-preview-title">Tone fixes, before you apply them</strong>
+                        <span>
+                          Struck through is what goes. Underlined is what
+                          replaces it. Your words stay the same.
+                        </span>
+                      </div>
+                      {fixKinds.length > 1 && (
+                        <fieldset className="tone-kinds">
+                          <legend className="visually-hidden">Which fixes to apply</legend>
+                          {fixKinds.map(({ kind, label }) => (
+                            <label key={kind}>
+                              <input
+                                type="checkbox"
+                                checked={fixOptions[kind]}
+                                onChange={(e) =>
+                                  setFixOptions((current) => ({ ...current, [kind]: e.target.checked }))
+                                }
+                              />
+                              {label}
+                            </label>
+                          ))}
+                        </fieldset>
+                      )}
+                      <p className="tone-diff" aria-live="polite">
+                        {proposedChanges === 0
+                          ? notes
+                          : diff.map((part, i) =>
+                              part.kind === "same" ? (
+                                <span key={i}>{part.text}</span>
+                              ) : part.kind === "removed" ? (
+                                <del key={i}>
+                                  <span className="visually-hidden">removed: </span>
+                                  {/* A removed line break has no width; show it. */}
+                                  {part.text.split("\n").map((piece, j) => (
+                                    <Fragment key={j}>
+                                      {j > 0 && (
+                                        <span className="tone-break" aria-label="line break">
+                                          ↵
+                                        </span>
+                                      )}
+                                      {piece}
+                                    </Fragment>
+                                  ))}
+                                </del>
+                              ) : (
+                                <ins key={i}>
+                                  <span className="visually-hidden">added: </span>
+                                  {part.text}
+                                </ins>
+                              ),
+                            )}
+                      </p>
+                      <div className="tone-preview-actions">
                         <button
                           type="button"
-                          className="ai-button"
+                          className="btn btn-primary btn-small"
                           onClick={applyFixes}
+                          disabled={proposedChanges === 0}
                         >
-                          <Sparkles size={iconSize.sm} /> Apply safe fixes
+                          {proposedChanges === 0
+                            ? "Nothing selected"
+                            : `Apply ${proposedChanges} ${proposedChanges === 1 ? "change" : "changes"}`}
                         </button>
-                      )
-                    )}
-                    <span>
-                      {beforeFixes !== null
-                        ? "Fixed capitals, punctuation, and line breaks. Your words are unchanged. Your case page will say the statement was edited for tone."
-                        : tidied !== notes && notes.trim()
-                          ? "Tones down capitals and exclamation marks and joins bullet points into sentences. Wording stays yours. If you use this, your case page will say the statement was edited for tone."
-                          : ""}
-                    </span>
-                  </div>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-small"
+                          onClick={() => setPreviewingFixes(false)}
+                        >
+                          Keep mine
+                        </button>
+                      </div>
+                      <span className="tone-preview-note">
+                        If you apply these, your case page will say the
+                        statement was edited for tone.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="check-actions">
+                      {fixesInText && (
+                        <button type="button" className="soft-button" onClick={undoFixes}>
+                          <RotateCcw size={iconSize.sm} /> Undo tone fixes
+                        </button>
+                      )}
+                      {tidyAll.text !== notes && notes.trim() && (
+                        <button
+                          type="button"
+                          className="soft-button"
+                          onClick={() => {
+                            setFixOptions(allToneFixes)
+                            setPreviewingFixes(true)
+                          }}
+                        >
+                          <Eye size={iconSize.sm} /> {fixesInText ? "Preview more fixes" : "Preview tone fixes"}
+                        </button>
+                      )}
+                      <span>
+                        {tidyAll.blocked
+                          ? "Nothing here can be fixed automatically without changing a word. Edit the flagged words yourself."
+                          : fixesInText
+                            ? "Capitals and punctuation fixed. Your words are unchanged. Undo still works while you keep editing. Your case page will say the statement was edited for tone."
+                            : tidyAll.text !== notes && notes.trim()
+                              ? "Tones down shouting and exclamation marks, and turns bullet points into sentences. You’ll see every change before anything is applied."
+                              : ""}
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
