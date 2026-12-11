@@ -77,7 +77,9 @@
   --secondary: var(--color-blue-100);
   --secondary-foreground: var(--color-blue-900);
   --muted: var(--color-blue-100);
-  --muted-foreground: var(--color-blue-800);
+  /* Neutral slate, so helper text never looks like a link (links use --primary). */
+  --muted-foreground: #475569;
+  --placeholder: #64748b;
   --accent: var(--color-amber-100);
   --accent-foreground: var(--color-amber-900);
   --destructive: var(--color-red-700);
@@ -295,7 +297,7 @@ button:active, .btn:active { transform: scale(var(--press-scale)); }
 .record-side h3 { margin-top: calc(var(--spacing) * 3); font-size: var(--type-title-sm); font-weight: var(--weight-bold); }
 .record-side > p { margin-top: calc(var(--spacing) * 3); color: var(--muted-foreground); line-height: var(--leading-body); font-size: var(--type-body); }
 .receipt-line { margin-top: calc(var(--spacing) * 5); display: flex; align-items: center; gap: calc(var(--spacing) * 2); color: var(--success); font-size: var(--type-small); font-weight: var(--weight-semibold); }
-.text-link { margin-top: calc(var(--spacing) * 5); display: inline-flex; align-items: center; gap: calc(var(--spacing) * 2); font-size: var(--type-body-sm); font-weight: var(--weight-bold); }
+.text-link { margin-top: calc(var(--spacing) * 5); min-height: var(--hit-area-compact); display: inline-flex; align-items: center; gap: calc(var(--spacing) * 2); color: var(--primary); font-size: var(--type-body-sm); font-weight: var(--weight-bold); text-decoration: underline; text-underline-offset: 3px; }
 footer { min-height: calc(var(--spacing) * 26); padding: 0 max(calc((100vw - var(--layout-max)) / 2), calc(var(--spacing) * 6)); border-top: var(--border-thin) solid var(--border); display: flex; align-items: center; gap: calc(var(--spacing) * 6); color: var(--muted-foreground); font-size: var(--type-small); }
 .footer-logo { font-size: var(--type-label); }
 .footer-logo .logo-mark { width: calc(var(--spacing) * 6); height: calc(var(--spacing) * 6); }
@@ -304,7 +306,7 @@ footer { min-height: calc(var(--spacing) * 26); padding: 0 max(calc((100vw - var
 .form-page, .builder-page, .detail-page, .business-page, .about-page { min-height: calc(100vh - calc(var(--spacing) * 18)); }
 .form-shell, .builder-shell, .detail-shell, .profile-content { max-width: var(--content-max); margin: 0 auto; padding: calc(var(--spacing) * 12) calc(var(--spacing) * 6) calc(var(--spacing) * 24); }
 .profile-shell { max-width: calc(var(--spacing) * 210); }
-.back-link { min-height: var(--hit-area-compact); display: inline-flex; align-items: center; gap: calc(var(--spacing) * 2); color: var(--muted-foreground); font-size: var(--type-body-sm); font-weight: var(--weight-semibold); text-decoration: none; }
+.back-link { min-height: var(--hit-area-compact); display: inline-flex; align-items: center; gap: calc(var(--spacing) * 2); color: var(--primary); font-size: var(--type-body-sm); font-weight: var(--weight-semibold); text-decoration: none; }
 .notice { margin: calc(var(--spacing) * 6) 0; padding: calc(var(--spacing) * 4); border-radius: var(--radius-card); background: var(--warning-soft); display: flex; gap: calc(var(--spacing) * 3); color: var(--warning-foreground); }
 .notice div { display: flex; flex-direction: column; font-size: var(--type-body-sm); }
 .notice span { margin-top: calc(var(--spacing) * 1); color: var(--warning-foreground); }
@@ -319,7 +321,7 @@ footer { min-height: calc(var(--spacing) * 26); padding: 0 max(calc((100vw - var
 input, select, textarea, .rating-picker { width: 100%; border: var(--border-thin) solid var(--input); border-radius: var(--radius-control); background: var(--input-background); color: var(--foreground); padding: calc(var(--spacing) * 3) calc(var(--spacing) * 3.5); font-size: var(--type-body); }
 input, select, .rating-picker { min-height: calc(var(--spacing) * 11); }
 textarea { line-height: var(--leading-body); }
-input::placeholder, textarea::placeholder { color: var(--muted-foreground); opacity: 1; }
+input::placeholder, textarea::placeholder { color: var(--placeholder); font-style: italic; opacity: 1; }
 /* Text fields get the same solid ring as buttons and links, not a faint
    tint, so the focused field is obvious at a glance (WCAG 2.4.7, 2.4.13). */
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus, select:focus, textarea:focus { border-color: var(--ring); outline: calc(var(--spacing) * .5) solid var(--ring); outline-offset: calc(var(--spacing) * .5); }
@@ -426,7 +428,7 @@ input[aria-invalid="true"], textarea[aria-invalid="true"], .rating-picker[aria-i
 .detail-record { border-left: var(--border-thin) solid var(--border); }
 .detail-meta { display: flex; justify-content: space-between; align-items: center; color: var(--muted-foreground); font-size: var(--type-caption); }
 .detail-meta { flex-wrap: wrap; gap: calc(var(--spacing) * 2) calc(var(--spacing) * 4); }
-.review-posted { display: grid; justify-items: end; color: var(--muted-foreground); text-decoration: none; text-align: right; }
+.review-posted { display: grid; justify-items: end; color: var(--primary); text-decoration: none; text-align: right; }
 .review-posted:hover, .review-posted:focus-visible { color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; }
 .review-posted time { color: var(--foreground); font-weight: var(--weight-medium); }
 .review-posted-disputed { color: var(--warning-foreground); }
@@ -884,7 +886,7 @@ input[aria-invalid="true"], textarea[aria-invalid="true"], .rating-picker[aria-i
 .choice strong { color: var(--foreground); font-size: var(--type-body-sm); font-weight: var(--weight-semibold); }
 .choice > span > span { color: var(--muted-foreground); font-size: var(--type-caption); line-height: var(--leading-compact); }
 .choice.confirm { border-style: dashed; }
-.field-error { margin-top: calc(var(--spacing) * 2); display: block; color: var(--review); font-size: var(--type-caption); font-weight: var(--weight-semibold); }
+.field-error { margin-top: calc(var(--spacing) * 2); display: block; color: var(--review); font-size: var(--type-body-sm); font-weight: var(--weight-semibold); }
 .report-question[aria-invalid="true"] .choice, .report-form [aria-invalid="true"]:is(input, textarea) { border-color: var(--review); }
 .report-done { margin-top: calc(var(--spacing) * 8); padding: calc(var(--spacing) * 10); border: var(--border-thin) solid var(--border); border-radius: var(--radius-card); background: var(--card); display: flex; flex-direction: column; align-items: flex-start; }
 .report-done-icon { margin-bottom: calc(var(--spacing) * 5); width: calc(var(--spacing) * 12); height: calc(var(--spacing) * 12); border-radius: var(--radius-round); display: grid; place-items: center; background: var(--success-soft); color: var(--success-foreground); }
@@ -1057,3 +1059,73 @@ input[aria-invalid="true"], textarea[aria-invalid="true"], .rating-picker[aria-i
 .takedown-section h2 { margin: 0; font-size: var(--type-title-sm); font-weight: var(--weight-bold); color: var(--foreground); }
 .takedown-section p { margin: 0; max-width: 65ch; color: var(--muted-foreground); }
 .unpublished-flag { background: var(--surface-subtle); color: var(--foreground); }
+
+/* One error summary pattern for every form: top of the form, focused, counted, linked. */
+.error-summary { scroll-margin-top: calc(var(--spacing) * 24); margin: 0 0 calc(var(--spacing) * 6); padding: calc(var(--spacing) * 4) calc(var(--spacing) * 5); border: 2px solid var(--destructive); border-radius: var(--radius-card); background: var(--card); display: flex; gap: calc(var(--spacing) * 3); color: var(--foreground); }
+.error-summary > svg { flex: none; color: var(--destructive); }
+.error-summary:focus-visible, .error-summary:focus { outline: 3px solid var(--ring); outline-offset: 2px; }
+.error-summary h2 { font-size: var(--type-body); font-weight: var(--weight-bold); line-height: var(--leading-compact); }
+.error-summary ul { margin-top: calc(var(--spacing) * 2); display: grid; gap: calc(var(--spacing) * 2); }
+.error-summary a { display: inline; padding: 2px 0; line-height: var(--leading-body); color: var(--destructive); font-size: var(--type-body-sm); font-weight: var(--weight-semibold); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Reviewer steps: a status indicator, not buttons. Circles joined by a line. */
+.reply-steps { display: grid; gap: calc(var(--spacing) * 3); list-style: none; padding: 0; }
+.reply-steps li { display: flex; align-items: center; gap: calc(var(--spacing) * 2.5); color: var(--muted-foreground); font-size: var(--type-body-sm); }
+.reply-step-marker { width: calc(var(--spacing) * 7); height: calc(var(--spacing) * 7); flex: none; display: grid; place-items: center; border: 2px solid var(--border); border-radius: 999px; background: var(--card); font-size: var(--type-caption); font-weight: var(--weight-bold); }
+.reply-steps li[data-state="active"] { color: var(--foreground); font-weight: var(--weight-bold); }
+.reply-steps li[data-state="active"] .reply-step-marker { border-color: var(--primary); color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.reply-steps li[data-state="done"] { color: var(--foreground); }
+.reply-steps li[data-state="done"] .reply-step-marker { border-color: var(--foreground); background: var(--foreground); color: var(--card); }
+@media (min-width: 640px) {
+  .reply-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--spacing) * 2); }
+  .reply-steps li:not(:last-child)::after { content: ""; flex: 1; min-width: calc(var(--spacing) * 3); height: 2px; background: var(--border); }
+  .reply-steps li[data-state="done"]:not(:last-child)::after { background: var(--foreground); }
+}
+
+/* The cost of replying, shown before sign-in. */
+.reply-cost-list { margin-top: calc(var(--spacing) * 3); padding-left: calc(var(--spacing) * 5); display: grid; gap: calc(var(--spacing) * 3); list-style: decimal; color: var(--muted-foreground); line-height: var(--leading-body); }
+.reply-cost-list strong { color: var(--foreground); }
+.reply-cost-list li::marker { color: var(--foreground); font-weight: var(--weight-bold); }
+
+/* Case page: the reviewer's side sits under the review on wide screens and
+   after the owner's statement on narrow ones, so a phone's first screens hold
+   the review and the statement. */
+.reviewer-side-narrow { display: none; }
+@media (max-width: 900px) {
+  .reviewer-side-wide { display: none; }
+  .reviewer-side-narrow { display: block; }
+}
+/* Phone: collapse the business card to a compact header and tighten the
+   review so the case itself starts on the first screen. */
+@media (max-width: 640px) {
+  .detail-shell { padding-top: calc(var(--spacing) * 1); }
+  .detail-shell > .back-link { min-height: var(--hit-area); }
+  .case-status { margin-top: calc(var(--spacing) * 1); gap: calc(var(--spacing) * 1) calc(var(--spacing) * 3); letter-spacing: normal; }
+  .business-card { margin: calc(var(--spacing) * 3) 0; padding: calc(var(--spacing) * 4); gap: calc(var(--spacing) * 1); }
+  .business-avatar.large { display: none; }
+  .business-card .verified-label.profile { font-size: var(--type-micro); }
+  .business-card h1 { margin-top: calc(var(--spacing) * 1); font-size: var(--type-title); line-height: 1.2; }
+  .business-card p { margin-top: calc(var(--spacing) * 1); }
+  .case-id { display: flex; gap: calc(var(--spacing) * 2); align-items: baseline; margin-top: calc(var(--spacing) * 1); }
+  .case-id strong { display: inline; margin-top: 0; font-size: var(--type-caption); }
+  .detail-claim > .stars { margin-top: calc(var(--spacing) * 3); }
+  .detail-claim, .detail-record { padding: calc(var(--spacing) * 4); }
+  .detail-claim blockquote { margin-top: calc(var(--spacing) * 3); font-size: var(--type-body); line-height: var(--leading-body); }
+  .reviewer-card { margin-top: calc(var(--spacing) * 3); padding-top: calc(var(--spacing) * 3); }
+  .original-review-link { margin-top: calc(var(--spacing) * 1); }
+  .detail-record .statement { margin-top: 0; }
+  /* The business card above already names who wrote this side. */
+  .detail-record > .record-heading { display: none; }
+  .reviewer-card > div { display: none; }
+  .original-review-link { min-height: var(--hit-area-compact); padding: 0; background: none; color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+}
+
+/* Evidence row on phones: thumbnail and remove button on top, the fields
+   (name, required description, who made it) full width below. */
+@media (max-width: 480px) {
+  .evidence-records li { flex-wrap: wrap; align-items: flex-start; }
+  .evidence-records li > .evidence-thumb { order: 1; width: calc(var(--spacing) * 16); height: calc(var(--spacing) * 16); }
+  .evidence-records li > button { order: 2; margin-left: auto; width: var(--hit-area); height: var(--hit-area); }
+  .evidence-records li > .evidence-fields { order: 3; flex: 1 1 100%; }
+  .evidence-fields .evidence-source select { width: 100%; }
+}
