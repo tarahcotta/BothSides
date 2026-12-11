@@ -248,9 +248,6 @@ button:active, .btn:active { transform: scale(var(--press-scale)); }
 .mini-logo .logo-tile { fill: var(--foreground); }
 .case-number { margin-left: auto; }
 .example-badge { margin-left: auto; padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 2.5); border: var(--border-thin) solid var(--border); border-radius: 999px; background: var(--card); color: var(--foreground); font-size: var(--type-caption); letter-spacing: normal; }
-.empty-feed { padding: calc(var(--spacing) * 8) calc(var(--spacing) * 6); border: var(--border-thin) dashed var(--border); border-radius: var(--radius-card, 16px); background: var(--card); }
-.empty-feed h3 { margin: 0 0 calc(var(--spacing) * 2); font-size: var(--type-title-sm); color: var(--foreground); }
-.empty-feed p { margin: 0; max-width: 60ch; color: var(--muted-foreground); }
 .preview-business { padding: calc(var(--spacing) * 7); display: flex; align-items: center; gap: calc(var(--spacing) * 3); }
 .business-avatar { width: calc(var(--spacing) * 12); height: calc(var(--spacing) * 12); flex: 0 0 auto; display: grid; place-items: center; border-radius: var(--radius-card); background: var(--secondary); color: var(--secondary-foreground); font-size: var(--type-body-sm); font-weight: var(--weight-bold); }
 .preview-business div:nth-child(2) { display: flex; flex-direction: column; }
