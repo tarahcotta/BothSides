@@ -85,6 +85,9 @@ Set these in the Vercel project. Never commit their values.
 | `AI_GATEWAY_API_KEY` | Optional on Vercel, where the AI Gateway signs in with the deployment's OIDC token. Needed anywhere else for **Suggest a description**. |
 | `AI_DESCRIPTION_MODEL` | Optional. AI Gateway model for file descriptions (default `anthropic/claude-sonnet-5.5`). It must read images and PDFs and have zero-data-retention providers. |
 | `AI_DESCRIPTIONS` | Optional. Set to `off` to hide **Suggest a description**. |
+| `NEXT_PUBLIC_ADSENSE_CLIENT` | Optional. Google AdSense publisher ID (`ca-pub-…`). Ads and `/ads.txt` stay off until it's set. Public by design. Read at build time, so redeploy after changing it. |
+| `NEXT_PUBLIC_ADSENSE_SLOT_HOME` | Ad unit ID for the slot under the case feed on Home. Leave unset to show no ad there. |
+| `NEXT_PUBLIC_ADSENSE_SLOT_ABOUT` | Ad unit ID for the slot at the end of About. |
 
 Without the database variables the public pages still build, but `/admin` and `/api` return errors.
 
@@ -105,6 +108,17 @@ Without the database variables the public pages still build, but `/admin` and `/
 ### Turning on AI descriptions
 
 The AI Gateway bills the Vercel team. In the Vercel dashboard, open **AI Gateway** for the team that owns the project and add a payment method or credits; without them the gateway refuses requests and the button says suggestions are paused. Set a monthly budget there too (**AI Gateway → Budgets**). Each suggestion is one image or short PDF, roughly half a cent with the default model. No key is needed on Vercel. Requests are tagged `feature:evidence-description` in the gateway's logs.
+
+### Turning on ads
+
+Ads appear only on Home and About, below the content, never on case pages, forms, sign-in or the reviewer reply page (`src/app/(frontend)/AdSlot.tsx`, `src/lib/ads.ts`). Every request is non-personalized (`npa=1`).
+
+1. Apply at [AdSense](https://adsense.google.com) with `bothsides.business`, and add your payment details there (never share them anywhere else).
+2. In **Ads → By ad unit**, create two **Display** ad units ("Home", "About"). Copy each `data-ad-slot` number.
+3. In Vercel, set `NEXT_PUBLIC_ADSENSE_CLIENT` and the two slot variables, then redeploy. Check `https://bothsides.business/ads.txt` shows the `google.com, pub-…` line.
+4. In **Ads → By site**, keep **Auto ads OFF**. The script stays loaded when a visitor moves from Home to a form, and Auto ads would place ads there.
+5. In **Privacy & messaging**, create the **European regulations** message (Google's certified consent tool for the EU, UK and Switzerland) and publish it for `bothsides.business`.
+6. In **Brand safety → Blocking controls**, block sensitive categories that could look like taking a side, and add the advertiser URLs of reputation-management and review-removal services as you spot them.
 
 ### Google redirect URIs
 
