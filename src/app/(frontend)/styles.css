@@ -847,6 +847,11 @@ input[aria-invalid="true"], textarea[aria-invalid="true"], .rating-picker[aria-i
 .footer-links { margin-left: auto; display: flex; gap: calc(var(--spacing) * 5); }
 .footer-links a { min-height: var(--hit-area-compact); display: inline-flex; align-items: center; color: var(--muted-foreground); font-weight: var(--weight-semibold); text-decoration: none; }
 .footer-links a:hover { color: var(--foreground); }
+.footer-links .footer-support { gap: calc(var(--spacing) * 1.5); color: var(--primary); }
+.about-support { margin-top: calc(var(--spacing) * 10); padding: calc(var(--spacing) * 8) 0 0; border-top: var(--border-thin) solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 8); }
+.about-support h2 { font-family: var(--font-display); font-size: var(--type-title-sm); font-weight: var(--weight-semibold); line-height: var(--leading-heading); }
+.about-support p { max-width: var(--measure-body); margin-top: calc(var(--spacing) * 2); color: var(--muted-foreground); font-size: var(--type-body); line-height: var(--leading-relaxed); overflow-wrap: anywhere; }
+.about-support .btn { flex-shrink: 0; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .report-strip { margin-top: calc(var(--spacing) * 8); padding: calc(var(--spacing) * 5); border: var(--border-thin) dashed var(--border); border-radius: var(--radius-card); display: flex; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 6); }
@@ -912,6 +917,7 @@ input[aria-invalid="true"], textarea[aria-invalid="true"], .rating-picker[aria-i
   .report-form, .report-done { padding: calc(var(--spacing) * 5); }
   .choice-list.compact { grid-template-columns: 1fr; }
   .footer-links { margin-left: 0; flex-wrap: wrap; column-gap: calc(var(--spacing) * 5); row-gap: 0; }
+  .about-support { align-items: stretch; flex-direction: column; gap: calc(var(--spacing) * 5); }
   .report-shell, .legal-shell { padding-left: calc(var(--spacing) * 4); padding-right: calc(var(--spacing) * 4); }
 }
 /* Automatic check: boxes the text scan suggests, and its list. */
