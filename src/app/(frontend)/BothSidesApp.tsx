@@ -103,6 +103,7 @@ import { ReviewerSide } from "./ReviewerSide"
 import { EmailCodeSignIn, SignInDivider } from "./EmailCodeSignIn"
 import { trackEvent, visitSourceOf } from "@/lib/analytics"
 import { EDIT_REASON_MAX } from "@/lib/case-types"
+import { formatTimelineDate, rangeOf } from "@/lib/timeline-rules"
 import { LocalDateTime } from "./LocalDateTime"
 import { CaseTimeline, TimelineEditor, type TimelineDraft, draftsFromEvents, timelineDraftsKey, timelinePayload, validateTimelineDrafts, anchorDrafts } from "./CaseTimeline"
 
@@ -624,6 +625,28 @@ function EvidenceBadge({ evidence }: { evidence: { file?: unknown }[] }) {
     <div className={`verified-label ${level}`}>
       <Icon size={iconSize.sm} aria-hidden="true" /> {title}
     </div>
+  )
+}
+
+/**
+ * When the review itself went up, taken from the timeline's "Review posted"
+ * date. Cases from before dated timelines don't have one, so nothing shows:
+ * the publish date at the top of the page is a different date, and putting it
+ * next to the review would read as when the review was posted.
+ */
+function ReviewPostedDate({ events }: { events?: CaseFile["events"] }) {
+  const event = events?.find((row) => row.type === "review")
+  if (!event) return null
+  const range = rangeOf(event.date)
+  if (!range) return null
+  return (
+    <a className="review-posted" href={`#timeline-${event.id}`}>
+      Review posted{" "}
+      <time dateTime={event.date}>{formatTimelineDate(event.date)}</time>
+      {event.check === "disputed" && (
+        <span className="review-posted-disputed">Disputed by the reviewer</span>
+      )}
+    </a>
   )
 }
 
@@ -2935,7 +2958,7 @@ function CaseDetail({
           <div className="detail-claim">
             <div className="detail-meta">
               <PlatformBadge platform={item.platform} />
-              <span>{item.date}</span>
+              <ReviewPostedDate events={item.events} />
             </div>
             <Stars rating={item.rating} showNumber />
             <blockquote>“{item.review}”</blockquote>
