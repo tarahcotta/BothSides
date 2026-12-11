@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
+import { SitePage } from "../../../BothSidesApp"
 import { ReviewerRespond } from "../../../ReviewerRespond"
 import { isPayloadUnavailable, toCaseFile } from "@/lib/cases"
 import { findBySlug } from "@/lib/payload"
@@ -32,7 +33,9 @@ export default async function RespondPage({ params }: Props) {
   }
   if (!item?.slug) notFound()
   return (
-    <div className="app">
+    // The site header matters most here: a wary reviewer arriving from a
+    // link should see the same brand as every other page.
+    <SitePage>
       <ReviewerRespond
         item={{
           slug: item.slug,
@@ -45,6 +48,6 @@ export default async function RespondPage({ params }: Props) {
           date: item.date,
         }}
       />
-    </div>
+    </SitePage>
   )
 }

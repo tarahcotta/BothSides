@@ -1,7 +1,7 @@
 "use client"
 
-import { FormEvent, useState } from "react"
-import { ArrowLeft, Check, Flag, LoaderCircle, ShieldCheck } from "lucide-react"
+import { FormEvent, useRef, useState } from "react"
+import { ArrowLeft, Check, Flag, LoaderCircle } from "lucide-react"
 import type { CaseFile, FieldErrors } from "@/lib/case-types"
 import {
   FILE_REASONS,
@@ -11,6 +11,7 @@ import {
   type ReportReason,
 } from "@/lib/moderation"
 import { reportCase } from "./report-actions"
+import { ErrorSummary } from "./ErrorSummary"
 
 type ReportFile = { id: string; label: string; name: string }
 
@@ -42,6 +43,15 @@ function ErrorText({ id, message }: { id: string; message?: string }) {
   )
 }
 
+/** Form order, so the error summary lists problems top to bottom. */
+const REPORT_FIELD_ORDER = [
+  "reason",
+  "reporterRole",
+  "details",
+  "reporterEmail",
+  "goodFaith",
+]
+
 export function ReportForm({ item }: { item: CaseFile }) {
   const files = filesOf(item)
   const caseHref = `/cases/${item.slug}`
@@ -51,6 +61,7 @@ export function ReportForm({ item }: { item: CaseFile }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const errorSummaryRef = useRef<HTMLDivElement>(null)
   const [reference, setReference] = useState<string | null>(null)
 
   const asksForFiles = reason !== "" && FILE_REASONS.includes(reason)
@@ -86,13 +97,11 @@ export function ReportForm({ item }: { item: CaseFile }) {
     }
     setError(result.error)
     setFieldErrors(result.fieldErrors ?? {})
-    // Move focus to the first problem so keyboard and screen reader users
-    // land on it.
+    // Same pattern as the case form: focus the summary at the top, which
+    // counts the problems and links to each field.
     requestAnimationFrame(() => {
-      const first = document.querySelector<HTMLElement>(
-        "[aria-invalid='true'], .report-form [role='alert']",
-      )
-      first?.focus()
+      errorSummaryRef.current?.scrollIntoView({ block: "start" })
+      errorSummaryRef.current?.focus({ preventScroll: true })
     })
   }
 
@@ -172,14 +181,14 @@ export function ReportForm({ item }: { item: CaseFile }) {
         </section>
 
         <form className="report-form" onSubmit={handleSubmit} noValidate>
-          {error && (
-            <div className="notice" role="alert" tabIndex={-1}>
-              <ShieldCheck size="var(--icon-size-lg)" aria-hidden="true" />
-              <div>
-                <strong>{error}</strong>
-              </div>
-            </div>
-          )}
+          <ErrorSummary
+            ref={errorSummaryRef}
+            formSelector=".report-form"
+            fallback={error}
+            items={REPORT_FIELD_ORDER.filter((name) => fieldErrors[name]).map(
+              (name) => ({ name, message: fieldErrors[name] }),
+            )}
+          />
 
           <fieldset
             className="report-question"

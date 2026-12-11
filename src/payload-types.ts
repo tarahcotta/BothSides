@@ -170,6 +170,7 @@ export interface Config {
     'record-checks': RecordCheck;
     'date-checks': DateCheck;
     'email-login-codes': EmailLoginCode;
+    'owner-notices': OwnerNotice;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -191,6 +192,7 @@ export interface Config {
     'record-checks': RecordChecksSelect<false> | RecordChecksSelect<true>;
     'date-checks': DateChecksSelect<false> | DateChecksSelect<true>;
     'email-login-codes': EmailLoginCodesSelect<false> | EmailLoginCodesSelect<true>;
+    'owner-notices': OwnerNoticesSelect<false> | OwnerNoticesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -318,6 +320,7 @@ export interface User {
   id: string;
   name?: string | null;
   avatarUrl?: string | null;
+  reviewerEmails?: boolean | null;
   googleSub?: string | null;
   createdBy?:
     | ({
@@ -892,6 +895,42 @@ export interface EmailLoginCode {
   createdAt: string;
 }
 /**
+ * Emails sent to business owners when the reviewer replies or a case is reported or moderated. Skipped rows say why (turned off, throttled, or the free-plan cap).
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "owner-notices".
+ */
+export interface OwnerNotice {
+  id: string;
+  subject?: string | null;
+  kind: 'reply-published' | 'reply-edited' | 'reviewer-answer' | 'case-reported' | 'moderation';
+  throttleGroup?: string | null;
+  status: 'sent' | 'skipped' | 'failed';
+  detail?: string | null;
+  owner?: (string | null) | User;
+  case?: (string | null) | Case;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -966,6 +1005,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'email-login-codes';
         value: string | EmailLoginCode;
+      } | null)
+    | ({
+        relationTo: 'owner-notices';
+        value: string | OwnerNotice;
       } | null);
   globalSlug?: string | null;
   user:
@@ -1088,6 +1131,7 @@ export interface AdminsSelect<T extends boolean = true> {
 export interface UsersSelect<T extends boolean = true> {
   name?: T;
   avatarUrl?: T;
+  reviewerEmails?: T;
   googleSub?: T;
   createdBy?: T;
   updatedBy?: T;
@@ -1416,6 +1460,23 @@ export interface EmailLoginCodesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "owner-notices_select".
+ */
+export interface OwnerNoticesSelect<T extends boolean = true> {
+  subject?: T;
+  kind?: T;
+  throttleGroup?: T;
+  status?: T;
+  detail?: T;
+  owner?: T;
+  case?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -1509,7 +1570,8 @@ export interface CollectionQueryWidget {
       | 'reviewer-responses'
       | 'case-reports'
       | 'record-checks'
-      | 'date-checks';
+      | 'date-checks'
+      | 'owner-notices';
     where?:
       | {
           [k: string]: unknown;
@@ -1545,6 +1607,7 @@ export interface ActivityWidget {
           | 'case-reports'
           | 'record-checks'
           | 'date-checks'
+          | 'owner-notices'
         )[]
       | null;
   };

@@ -24,6 +24,7 @@ import {
   type EvidenceSource,
 } from "@/lib/evidence-rules"
 import { getPayloadClient } from "@/lib/payload"
+import { validOffToken } from "@/lib/owner-notices"
 import {
   TIMELINE_MAX_EVENTS,
   TIMELINE_NOTE_MAX,
@@ -104,10 +105,63 @@ export async function getOwnerSession(): Promise<OwnerSession | null> {
       name: user.name ?? "",
       email: user.email,
       avatarUrl: user.avatarUrl ?? undefined,
+      reviewerEmails: user.reviewerEmails !== false,
     },
     profile: profileDoc ? toProfile(profileDoc) : null,
     cases: cases ? cases.docs.map(toCaseFile) : [],
     aiDescriptions: await aiDescriptionsEnabled(),
+  }
+}
+
+/** The owner turns emails about reviewer replies on or off. */
+export async function setReviewerEmails(
+  on: boolean,
+): Promise<ActionResult<{ reviewerEmails: boolean }>> {
+  const { payload, user } = await currentOwner()
+  if (!user) return SIGN_IN_REQUIRED
+  try {
+    // users.update is admin-only over the API; the id comes from the
+    // verified session and only this one field changes.
+    await payload.update({
+      collection: "users",
+      id: user.id,
+      data: { reviewerEmails: on === true },
+      overrideAccess: true,
+      depth: 0,
+    })
+    return { ok: true, reviewerEmails: on === true }
+  } catch (error) {
+    return toFailure(error)
+  }
+}
+
+/**
+ * The "turn off" link in a notice email: works without signing in, using
+ * the signed token in the link.
+ */
+export async function turnOffReviewerEmailsByLink(
+  userId: string,
+  token: string,
+): Promise<ActionResult<object>> {
+  const payload = await getPayloadClient()
+  if (
+    typeof userId !== "string" ||
+    typeof token !== "string" ||
+    !validOffToken(payload.secret, userId, token)
+  ) {
+    return { ok: false, error: "This link isn’t valid. Sign in and change it on your business page." }
+  }
+  try {
+    await payload.update({
+      collection: "users",
+      id: userId,
+      data: { reviewerEmails: false },
+      overrideAccess: true,
+      depth: 0,
+    })
+    return { ok: true }
+  } catch (error) {
+    return toFailure(error)
   }
 }
 
