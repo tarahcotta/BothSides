@@ -537,6 +537,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
 .email-code .field { width: 100%; }
 .email-code .field-error { margin-top: 0; }
 .email-code-sent { color: var(--muted-foreground); line-height: var(--leading-body); overflow-wrap: anywhere; }
+.email-code-sent .link-button { min-height: var(--hit-area-compact); }
 .email-code-sent strong { color: var(--foreground); }
 .email-code-input { max-width: calc(var(--spacing) * 48); font-size: var(--type-title); font-variant-numeric: tabular-nums; letter-spacing: .3em; }
 .email-code-actions { display: flex; flex-wrap: wrap; gap: calc(var(--spacing) * 2) calc(var(--spacing) * 5); }

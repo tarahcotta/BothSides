@@ -119,7 +119,9 @@ async function countSince(
 function codeEmail(code: string) {
   const spaced = `${code.slice(0, 3)} ${code.slice(3)}`
   return {
-    subject: `${code} is your BothSides sign-in code`,
+    // No code in the subject: subjects show on locked phones and in
+    // notification previews.
+    subject: "Your BothSides sign-in code",
     text: [
       `Your BothSides sign-in code is ${spaced}.`,
       "",
