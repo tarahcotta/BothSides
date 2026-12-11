@@ -3660,6 +3660,16 @@ export function PublicCasePage({
       )
     }
   }, [item.platform])
+  useEffect(() => {
+    // Email links end in #reviewer-side. The reply is rendered twice (beside
+    // the review on wide screens, after the statement on phones), so scroll
+    // to whichever copy is showing.
+    if (window.location.hash !== "#reviewer-side") return
+    const shown = [
+      ...document.querySelectorAll<HTMLElement>("[data-reviewer-side]"),
+    ].find((element) => element.offsetParent !== null)
+    shown?.scrollIntoView()
+  }, [])
   const ownsCase = Boolean(
     item.slug && session?.cases.some((own) => own.slug === item.slug),
   )
