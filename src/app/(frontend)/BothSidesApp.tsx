@@ -1491,6 +1491,12 @@ function NewCase({
         fileId: item.file?.id,
       }))
 
+  // Uploaded files still missing their text alternative. Older cases may
+  // have some; they must be described before the edit can be saved.
+  const undescribed = evidence.filter(
+    (item) => item.status === "done" && !item.description?.trim(),
+  ).length
+
   const unchanged =
     existing !== undefined &&
     notes.trim() === existing.statement.trim() &&
@@ -2072,6 +2078,7 @@ function NewCase({
                                 ? item.file?.id
                                 : undefined
                             }
+                            required={item.status === "done"}
                           />
                         )}
                         <label className="evidence-source">
@@ -2188,7 +2195,9 @@ function NewCase({
                 <strong>
                   {editing ? "Save your changes?" : "Ready to publish?"}
                 </strong>{" "}
-                {mustFix
+                {undescribed
+                  ? `${undescribed} ${undescribed === 1 ? "file needs a description" : "files need descriptions"} first, so readers who can’t see ${undescribed === 1 ? "it" : "them"} know what ${undescribed === 1 ? "it shows" : "they show"}.`
+                  : mustFix
                   ? `Your statement has ${mustFix} flagged ${mustFix === 1 ? "problem" : "problems"}. Fix ${mustFix === 1 ? "it" : "them"} first so readers take it seriously.`
                   : editing
                     ? "Your link stays the same. Readers will see the case was updated and can open the earlier version, including any records you remove."
@@ -2295,6 +2304,40 @@ function provenanceSummary(evidence: EvidenceItem[]) {
   if (confirmed) parts.push(`${confirmed} confirmed by the reviewer`)
   if (disputed) parts.push(`${disputed} disputed by the reviewer`)
   return `${parts.join(". ")}.`
+}
+
+/**
+ * Owner-only: cases published before descriptions were required can have
+ * files with no text alternative. Readers see "The business didn't describe
+ * this file", so tell the owner and send them to the edit form.
+ */
+function DescribeFilesNudge({ item }: { item: CaseFile }) {
+  const missing = item.evidence.filter(
+    (record) => record.file && !record.description?.trim(),
+  ).length
+  if (!missing || !item.slug) return null
+  return (
+    <div className="notice owner-describe-nudge" role="status">
+      <AlertCircle size={iconSize.lg} aria-hidden="true" />
+      <div>
+        <strong>
+          {missing === 1
+            ? "1 file on this case has no description"
+            : `${missing} files on this case have no description`}
+        </strong>
+        <span>
+          People who use screen readers hear only the record’s name. Only you
+          see this note.
+        </span>
+        <a
+          className="text-link"
+          href={`/#edit-case?slug=${encodeURIComponent(item.slug)}`}
+        >
+          Describe {missing === 1 ? "it" : "them"}
+        </a>
+      </div>
+    </div>
+  )
 }
 
 function EvidenceRecord({ record }: { record: EvidenceItem }) {
@@ -2754,6 +2797,9 @@ function CaseDetail({
             justPublished={ownerView === "published"}
           />
         )}
+        {canEdit && item.slug && (
+          <DescribeFilesNudge item={item} />
+        )}
         <div className="case-status">
           <span>
             <span className="live-dot" /> PUBLIC CASE FILE
@@ -3095,7 +3141,6 @@ export function PublicCasePage({
         canEdit={ownsCase}
         reviewerReply={reviewerReply}
       />
-      <CaseDetail item={item} ownerView={ownerView} canEdit={ownsCase} />
       <SiteFooter />
     </div>
   )
