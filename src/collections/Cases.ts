@@ -121,6 +121,24 @@ async function assertOwnsEvidence(
   }
 }
 
+/**
+ * Every attached file needs the owner's description: it is the file's text
+ * alternative on the case page. Checked only when an owner sends records, so
+ * admins can still moderate older cases published before it was required;
+ * an owner editing one of those cases has to describe its files to save.
+ */
+function assertDescribedEvidence(evidence: unknown, req: PayloadRequest) {
+  if (isPayloadAdmin({ req }) || !Array.isArray(evidence)) return
+  const undescribed = evidence.some((row) => {
+    const { file, description } = (row ?? {}) as EvidenceRow
+    const fileId = idOf(file)
+    return fileId != null && fileId !== "" && !description?.trim()
+  })
+  if (undescribed) {
+    throw new APIError("Describe what each attached file shows before saving.", 400)
+  }
+}
+
 async function ownProfileId(req: PayloadRequest) {
   const userId = appUserId(req)
   if (!userId) return null
@@ -216,6 +234,7 @@ export const Cases: CollectionConfig = {
             req,
           })
           await assertOwnsEvidence(data.evidence, idOf(business?.owner), req)
+          assertDescribedEvidence(data.evidence, req)
           return data
         }
         if (operation !== "create" || !data) return data
@@ -241,6 +260,7 @@ export const Cases: CollectionConfig = {
           throw new APIError("You can't publish cases for this business.", 403)
         }
         await assertOwnsEvidence(data.evidence, ownerId, req)
+        assertDescribedEvidence(data.evidence, req)
         return { ...data, slug: await uniqueSlug(business.name, req) }
       },
     ],
@@ -471,7 +491,9 @@ export const Cases: CollectionConfig = {
           // What the file shows, in words. Shown on the case page next to
           // the file, so screen reader users (and anyone who can't open a
           // flattened PDF) get its content. Edits count as changes readers
-          // can see, so they land in the public history.
+          // can see, so they land in the public history. Not `required`
+          // here so older cases stay valid; owners must send one for every
+          // row with a file (see assertDescribedEvidence).
           name: "description",
           type: "textarea",
           maxLength: EVIDENCE_DESCRIPTION_MAX,

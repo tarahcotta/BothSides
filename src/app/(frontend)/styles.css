@@ -921,6 +921,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
 .evidence-description-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 1) calc(var(--spacing) * 3); }
 .suggest-button { min-height: var(--hit-area-compact); padding: 0 calc(var(--spacing) * 2); margin-right: calc(var(--spacing) * -2); display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); border-radius: var(--radius-control); color: var(--primary); font-size: var(--type-small); font-weight: var(--weight-semibold); }
 .suggest-button:hover:not(:disabled) { background: var(--state-hover); }
+.suggest-button[data-prominent] { margin-right: 0; justify-content: center; border: var(--border-thin) solid var(--primary); }
+.evidence-description textarea[aria-invalid] { border-color: var(--review); }
+.evidence-description .field-error { margin-top: 0; }
+.owner-describe-nudge { margin: 0 0 calc(var(--spacing) * 4); }
 .suggest-button:disabled { color: var(--muted-foreground); cursor: progress; }
 .suggest-button svg, .ai-suggestion-label svg { width: var(--icon-size-xs); height: var(--icon-size-xs); flex: 0 0 auto; }
 .ai-suggestion { margin-top: calc(var(--spacing) * 1); padding: calc(var(--spacing) * 3); display: grid; gap: calc(var(--spacing) * 1.5); border: var(--border-thin) dashed var(--primary); border-radius: var(--radius-control); background: var(--surface-subtle); }
