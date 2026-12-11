@@ -88,7 +88,7 @@ Set these in the Vercel project. Never commit their values.
 | `AI_GATEWAY_API_KEY` | Optional on Vercel, where the AI Gateway signs in with the deployment's OIDC token. Needed anywhere else for **Suggest a description**. |
 | `AI_DESCRIPTION_MODEL` | Optional. AI Gateway model for file descriptions (default `anthropic/claude-sonnet-5.5`). It must read images and PDFs and have zero-data-retention providers. |
 | `AI_DESCRIPTIONS` | Optional. Set to `off` to hide **Suggest a description**. |
-| `NEXT_PUBLIC_SUPPORT_URL` | Optional. Your Buy Me a Coffee page, e.g. `https://buymeacoffee.com/yourname`. Shows a plain **Buy me a coffee** link in the Home footer and at the end of About (never on case pages, forms or policy pages). Must be `https://`. Read at build time, so redeploy after changing it. Unset hides the link. |
+| `NEXT_PUBLIC_SUPPORT_URL` | Optional. Your Buy Me a Coffee page, e.g. `https://buymeacoffee.com/yourname`. Shows a short **Buy me a coffee** note at the end of About only. Must be `https://`. Read at build time, so redeploy after changing it. Unset hides the link. |
 | `NEXT_PUBLIC_ADSENSE_CLIENT` | Optional. Google AdSense publisher ID (`ca-pub-…`). Ads and `/ads.txt` stay off until it's set. Public by design. Read at build time, so redeploy after changing it. |
 | `NEXT_PUBLIC_ADSENSE_SLOT_HOME` | Ad unit ID for the slot under the case feed on Home. Leave unset to show no ad there. |
 | `NEXT_PUBLIC_ADSENSE_SLOT_ABOUT` | Ad unit ID for the slot at the end of About. |

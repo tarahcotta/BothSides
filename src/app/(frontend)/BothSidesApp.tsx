@@ -795,17 +795,12 @@ function Home({
         </section>
         <AdSlot placement="home" />
       </main>
-      <SiteFooter showSupport />
+      <SiteFooter />
     </>
   )
 }
 
-/**
- * Site footer. `showSupport` adds the "Buy me a coffee" link: pass it only on
- * Home, so the link never sits under a case page, form or policy page.
- */
-export function SiteFooter({ showSupport = false }: { showSupport?: boolean }) {
-  const support = showSupport ? supportUrl() : null
+export function SiteFooter() {
   return (
     <footer>
       <a className="logo footer-logo" href="/#home">
@@ -816,20 +811,14 @@ export function SiteFooter({ showSupport = false }: { showSupport?: boolean }) {
       <nav className="footer-links" aria-label="Footer">
         <a href="/#about">About</a>
         <a href="/terms">Terms</a>
-        <a href="/privacy">Privacy</a>
         <a href="/takedown">Takedown policy</a>
         <a href="/report">Report a case</a>
-        {support && (
-          <a className="footer-support" href={support} rel="noopener">
-            <Coffee size={iconSize.sm} aria-hidden="true" />
-            Buy me a coffee
-          </a>
-        )}
       </nav>
     </footer>
   )
 }
 
+/** "Buy me a coffee" note at the end of About, the only place it appears. */
 function AboutSupport() {
   const support = supportUrl()
   if (!support) return null
