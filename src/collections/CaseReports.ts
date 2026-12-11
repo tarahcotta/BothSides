@@ -2,6 +2,7 @@ import type { CollectionConfig, FieldAccess, PayloadRequest } from "payload"
 import { APIError } from "payload"
 import { isPayloadAdmin } from "../lib/access"
 import { safeRevalidate } from "../lib/case-utils"
+import { hasModerationChange, notifyOwner, type NoticeEvent } from "../lib/owner-notices"
 import {
   MODERATION_DECISIONS,
   REPORTER_ROLES,
@@ -59,6 +60,47 @@ async function applyDecision(
   const removeFiles =
     decision === "remove-files" || decision === "hide-case-and-remove-files"
 
+  // What actually changes, for the email to the business.
+  const before = caseId
+    ? await req.payload.findByID({
+        collection: "cases",
+        id: caseId,
+        depth: 0,
+        overrideAccess: true,
+        disableErrors: true,
+        req,
+      })
+    : null
+  const wasHidden = before?.moderationStatus === "hidden"
+  const filesBefore = fileIds.length
+    ? await req.payload.find({
+        collection: "evidence-files",
+        where: { id: { in: fileIds } },
+        depth: 0,
+        limit: fileIds.length,
+        overrideAccess: true,
+        req,
+      })
+    : { docs: [] }
+  const takenDownBefore = new Set(
+    filesBefore.docs.filter((file) => file.takenDown).map((file) => String(file.id)),
+  )
+  const notice: Extract<NoticeEvent, { kind: "moderation" }> = {
+    kind: "moderation",
+    caseId: caseId ?? "",
+    caseHidden: hide && !wasHidden,
+    caseRestored: decision === "restore" && wasHidden,
+    filesRemoved: removeFiles
+      ? fileIds.filter((id) => !takenDownBefore.has(String(id)))
+      : [],
+    filesRestored:
+      decision === "restore"
+        ? fileIds.filter((id) => takenDownBefore.has(String(id)))
+        : [],
+  }
+  // This decision sends one email; the Cases hook mustn't send another.
+  req.context.ownerNoticeHandled = true
+
   if (caseId && (hide || decision === "restore")) {
     await req.payload.update({
       collection: "cases",
@@ -87,6 +129,7 @@ async function applyDecision(
       req,
     })
   }
+  if (caseId && hasModerationChange(notice)) notifyOwner(req.payload, notice)
 }
 
 /**
@@ -168,6 +211,15 @@ export const CaseReports: CollectionConfig = {
         if (!decision || decision === "none") return doc
         if (decision === previousDoc?.decision) return doc
         await applyDecision(decision, doc, req)
+        return doc
+      },
+      ({ doc, operation, req }) => {
+        // Tell the business a report came in. Not when the business itself
+        // is the reporter (that is how it appeals a hidden case).
+        const caseId = idOf(doc.case)
+        if (operation === "create" && caseId && doc.reporterRole !== "business") {
+          notifyOwner(req.payload, { kind: "case-reported", caseId, reason: doc.reason })
+        }
         return doc
       },
       async ({ doc, operation }) => {

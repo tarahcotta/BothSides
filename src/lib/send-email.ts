@@ -15,6 +15,10 @@ export type OutgoingEmail = {
   subject: string
   text: string
   html: string
+  /** Overrides EMAIL_FROM, e.g. the notices sender. */
+  from?: string
+  /** Extra headers, e.g. List-Unsubscribe. */
+  headers?: Record<string, string>
 }
 
 export class EmailNotConfiguredError extends Error {}
@@ -31,7 +35,7 @@ export async function sendEmail(
   log: { info: (msg: string) => void },
 ) {
   const key = process.env.RESEND_API_KEY
-  const from = process.env.EMAIL_FROM
+  const from = email.from || process.env.EMAIL_FROM
   if (!key || !from) {
     if (isProduction()) throw new EmailNotConfiguredError("RESEND_API_KEY or EMAIL_FROM missing")
     log.info(`[dev email, not sent] to=${email.to} subject="${email.subject}"\n${email.text}`)
@@ -49,6 +53,7 @@ export async function sendEmail(
       subject: email.subject,
       text: email.text,
       html: email.html,
+      ...(email.headers ? { headers: email.headers } : {}),
     }),
     signal: AbortSignal.timeout(10_000),
   })
@@ -58,4 +63,18 @@ export async function sendEmail(
     const detail = await response.text().catch(() => "")
     throw new Error(`Resend ${response.status}: ${detail.slice(0, 300)}`)
   }
+}
+
+/**
+ * Sender for case notices: NOTICES_FROM, or EMAIL_FROM with its mailbox
+ * swapped for "notices" ("BothSides <sign-in@mail.x>" becomes
+ * "BothSides <notices@mail.x>"). Same verified domain, so no new DNS.
+ */
+export function noticesFrom() {
+  if (process.env.NOTICES_FROM) return process.env.NOTICES_FROM
+  const base = process.env.EMAIL_FROM
+  if (!base) return undefined
+  return base.includes("<")
+    ? base.replace(/<[^@<>]+@/, "<notices@")
+    : base.replace(/^[^@\s]+@/, "notices@")
 }

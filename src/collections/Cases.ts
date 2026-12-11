@@ -7,6 +7,7 @@ import type {
   Where,
 } from "payload"
 import { APIError } from "payload"
+import { notifyOwner } from "../lib/owner-notices"
 import { appUserId, isPayloadAdmin } from "../lib/access"
 import {
   caseSlug,
@@ -435,6 +436,22 @@ export const Cases: CollectionConfig = {
             overrideAccess: true,
             depth: 0,
             req,
+          })
+        }
+        return doc
+      },
+      ({ doc, previousDoc, operation, req }) => {
+        // An admin hid or restored the case directly (not through a report
+        // decision, which sends its own email): tell the business.
+        if (operation !== "update" || req.context.ownerNoticeHandled) return doc
+        const before = previousDoc?.moderationStatus ?? "visible"
+        const after = doc.moderationStatus ?? "visible"
+        if (before !== after) {
+          notifyOwner(req.payload, {
+            kind: "moderation",
+            caseId: doc.id,
+            caseHidden: after === "hidden",
+            caseRestored: after === "visible",
           })
         }
         return doc

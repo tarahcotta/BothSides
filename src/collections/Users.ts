@@ -1,4 +1,4 @@
-import type { CollectionConfig } from "payload"
+import type { CollectionConfig, Endpoint } from "payload"
 import { APIError } from "payload"
 import { isPayloadAdmin } from "../lib/access"
 import {
@@ -9,6 +9,33 @@ import {
   emailCodeRequestEndpoint,
   emailCodeVerifyEndpoint,
 } from "../lib/email-code"
+import { validOffToken } from "../lib/owner-notices"
+
+/**
+ * One-click "stop reviewer emails" from a mail app (RFC 8058). The link in
+ * the email body goes to the /notices/off page instead.
+ */
+const reviewerEmailsOffEndpoint: Endpoint = {
+  path: "/notices/off",
+  method: "post",
+  handler: async (req) => {
+    const url = new URL(req.url ?? "http://localhost")
+    const userId = url.searchParams.get("u") ?? ""
+    const token = url.searchParams.get("t") ?? ""
+    if (!userId || !validOffToken(req.payload.secret, userId, token)) {
+      return Response.json({ error: "Invalid link." }, { status: 400 })
+    }
+    await req.payload.update({
+      collection: "users",
+      id: userId,
+      data: { reviewerEmails: false },
+      overrideAccess: true,
+      depth: 0,
+      req,
+    })
+    return Response.json({ ok: true })
+  },
+}
 
 const NO_PASSWORD_OPERATIONS = new Set([
   "login",
@@ -60,6 +87,7 @@ export const Users: CollectionConfig = {
     googleCallbackEndpoint,
     emailCodeRequestEndpoint,
     emailCodeVerifyEndpoint,
+    reviewerEmailsOffEndpoint,
   ],
   hooks: {
     beforeOperation: [
@@ -75,6 +103,15 @@ export const Users: CollectionConfig = {
     // Email is added by `auth`. It is proven by Google or by an emailed code.
     { name: "name", type: "text", maxLength: 120 },
     { name: "avatarUrl", type: "text", maxLength: 500 },
+    {
+      // Emails when the reviewer replies, edits or answers a record/date
+      // question. Reports and moderation decisions are always emailed.
+      // Owners change it on their business page (or the link in an email).
+      name: "reviewerEmails",
+      label: "Email me about reviewer replies",
+      type: "checkbox",
+      defaultValue: true,
+    },
     {
       // Google's stable account id. Emails can change; this can't.
       name: "googleSub",

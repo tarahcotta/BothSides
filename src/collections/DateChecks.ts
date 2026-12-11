@@ -1,6 +1,7 @@
 import type { CollectionConfig } from "payload"
 import { isPayloadAdmin } from "../lib/access"
 import { safeRevalidate } from "../lib/case-utils"
+import { notifyOwner } from "../lib/owner-notices"
 import { RECORD_CHECK_ANSWERS } from "../lib/evidence-rules"
 
 const idOf = (value: unknown) =>
@@ -34,6 +35,18 @@ export const DateChecks: CollectionConfig = {
   },
   hooks: {
     afterChange: [
+      ({ doc, previousDoc, operation, req }) => {
+        // A new answer, or a changed one, is news for the business.
+        if (operation === "create" || doc.answer !== previousDoc?.answer) {
+          notifyOwner(req.payload, {
+            kind: "reviewer-answer",
+            caseId: idOf(doc.case)!,
+            answer: doc.answer,
+            date: { eventId: doc.eventId, date: doc.date },
+          })
+        }
+        return doc
+      },
       async ({ doc, req }) => {
         const found = await req.payload.findByID({
           collection: "cases",

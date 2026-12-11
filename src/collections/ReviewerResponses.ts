@@ -3,6 +3,7 @@ import type { Access, CollectionConfig, FieldAccess, Where } from "payload"
 import { APIError } from "payload"
 import { appUserId, isPayloadAdmin } from "../lib/access"
 import { safeRevalidate } from "../lib/case-utils"
+import { notifyOwner } from "../lib/owner-notices"
 import {
   REVIEWER_RESPONSE_MAX,
   REVIEWER_RESPONSE_MIN,
@@ -189,6 +190,17 @@ export const ReviewerResponses: CollectionConfig = {
       },
     ],
     afterChange: [
+      ({ doc, previousDoc, req }) => {
+        // Tell the business when the reply goes public, and when the
+        // reviewer later rewords it.
+        if (doc.status !== "published") return doc
+        if (previousDoc?.status !== "published") {
+          notifyOwner(req.payload, { kind: "reply-published", caseId: idOf(doc.case)! })
+        } else if (doc.editedAt && doc.editedAt !== previousDoc.editedAt) {
+          notifyOwner(req.payload, { kind: "reply-edited", caseId: idOf(doc.case)! })
+        }
+        return doc
+      },
       async ({ doc, previousDoc, req }) => {
         if (doc.status !== "published" && previousDoc?.status !== "published")
           return doc
