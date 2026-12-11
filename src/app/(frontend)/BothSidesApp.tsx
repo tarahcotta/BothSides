@@ -11,6 +11,7 @@ import {
   useSyncExternalStore,
 } from "react"
 import Image from "next/image"
+import { AdSlot } from "./AdSlot"
 import { clearHashRoutePending, parseHashRoute } from "./hash-route"
 import {
   caseDraftKey,
@@ -816,6 +817,7 @@ function Home({
             </div>
           )}
         </section>
+        <AdSlot placement="home" />
       </main>
       <SiteFooter />
     </>
@@ -833,6 +835,7 @@ export function SiteFooter() {
       <nav className="footer-links" aria-label="Site policies">
         <a href="/#about">About</a>
         <a href="/terms">Terms</a>
+        <a href="/privacy">Privacy</a>
         <a href="/takedown">Takedown policy</a>
         <a href="/report">Report a case</a>
       </nav>
@@ -959,6 +962,7 @@ function About() {
           </div>
         </section>
       </div>
+      <AdSlot placement="about" />
     </main>
   )
 }
