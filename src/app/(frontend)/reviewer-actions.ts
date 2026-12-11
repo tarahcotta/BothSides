@@ -10,7 +10,12 @@ import type {
   RecordToCheck,
   ReviewerState,
 } from "@/lib/case-types"
-import { loadDateChecks, loadRecordChecks, toCaseFile } from "@/lib/cases"
+import {
+  loadDateChecks,
+  loadRecordChecks,
+  toCaseFile,
+  withDateChecks,
+} from "@/lib/cases"
 import {
   RECORD_CHECK_ANSWERS,
   type RecordCheckAnswer,
@@ -358,13 +363,16 @@ export async function getDatesToCheck(
   if (!user) return SIGN_IN_REQUIRED
   if (!caseDoc || !reply) return { ok: true, dates: [] }
   const checks = await loadDateChecks(String(caseDoc.id))
-  const dates = (toCaseFile(caseDoc).events ?? []).map((event) => ({
-    eventId: event.id,
-    type: event.type,
-    date: event.date,
-    note: event.note,
-    answer: checks.get(`${event.id} ${event.date}`),
-  }))
+  const dates = (withDateChecks(toCaseFile(caseDoc), checks).events ?? []).map(
+    (event) => ({
+      eventId: event.id,
+      type: event.type,
+      date: event.date,
+      note: event.note,
+      answer: event.check,
+      disputedEarlier: event.disputedEarlier,
+    }),
+  )
   return { ok: true, dates }
 }
 
