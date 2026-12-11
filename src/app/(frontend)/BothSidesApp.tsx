@@ -796,12 +796,23 @@ function Home({
               ))}
             </div>
           ) : (
-            <div className="empty-feed">
-              <h3>No public cases yet</h3>
+            <div className="empty-state">
+              <div>
+                <FileText size={iconSize.xxl} aria-hidden="true" />
+              </div>
+              <h3>No case files published yet</h3>
               <p>
-                When a business publishes a case, it shows up here with the
-                original review and the records the business shared.
+                When a business answers a review here, you’ll see the original
+                review, the business’s account, and the records it shared, side
+                by side.
               </p>
+              <a
+                className="btn btn-primary"
+                href={profile ? "/#new-case" : "/#setup-profile"}
+              >
+                <Plus size={iconSize.sm} aria-hidden="true" /> Publish your
+                side of a review
+              </a>
             </div>
           )}
         </section>
@@ -3561,7 +3572,7 @@ function BusinessProfilePage({
             <div>
               <FileText size={iconSize.xxl} />
             </div>
-            <h3>No cases published yet</h3>
+            <h3>No case files published yet</h3>
             <p>
               Add the facts and supporting records missing from a review, then
               share the case in your reply.
@@ -3679,8 +3690,11 @@ export default function App({
     const serverSlugs = new Set(serverCases.map((item) => item.slug))
     // The home page is static, so include the owner's newest cases until the
     // next revalidation catches up.
+    // Never cases readers can't see: hidden or unpublished ones stay on the
+    // owner's own profile page.
     const ownNewer = (session?.cases ?? []).filter(
-      (item) => !serverSlugs.has(item.slug),
+      (item) =>
+        !serverSlugs.has(item.slug) && !item.hidden && !item.unpublished,
     )
     return [...ownNewer, ...serverCases]
   }, [serverCases, session])
