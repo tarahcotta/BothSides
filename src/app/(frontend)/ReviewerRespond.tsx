@@ -432,7 +432,9 @@ function DateChecks({ slug }: { slug: string }) {
                   ? "Readers see: confirmed by the reviewer."
                   : date.answer === "disputed"
                     ? "Readers see: disputed by the reviewer."
-                    : "Not answered. Readers see only where the date came from."}
+                    : date.disputedEarlier
+                      ? "The business changed this date after you disputed it. Readers see that you disputed an earlier version. Answer again for the new date."
+                      : "Not answered. Readers see only where the date came from."}
               </span>
             </li>
           )

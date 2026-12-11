@@ -55,6 +55,11 @@ export type TimelineEvent = {
   fileId?: string
   /** The verified reviewer's answer about this exact date, if any. */
   check?: RecordCheckAnswer
+  /**
+   * True when the reviewer disputed an earlier date on this row and the
+   * business has since changed it. Editing a date can't erase a dispute.
+   */
+  disputedEarlier?: boolean
 }
 
 export type CaseFile = {
@@ -180,6 +185,8 @@ export type DateToCheck = {
   date: string
   note?: string
   answer?: RecordCheckAnswer
+  /** The reviewer disputed an earlier date on this row. */
+  disputedEarlier?: boolean
 }
 
 export type ReviewerState =

@@ -340,6 +340,7 @@ type Provenance = {
   text: string
   href?: string
   check?: TimelineEvent["check"]
+  disputedEarlier?: boolean
 }
 
 type Entry = {
@@ -377,8 +378,14 @@ function ownerEntries(events: TimelineEvent[], evidence: EvidenceItem[]): Entry[
           text: `From a record: ${record.label}`,
           href: `#record-${record.id}`,
           check: event.check,
+          disputedEarlier: event.disputedEarlier,
         }
-      : { tone: "business", text: "Business says", check: event.check }
+      : {
+          tone: "business",
+          text: "Business says",
+          check: event.check,
+          disputedEarlier: event.disputedEarlier,
+        }
     return [
       {
         key: event.id,
@@ -420,8 +427,11 @@ function ProvenanceChip({ provenance }: { provenance: Provenance }) {
       ? "confirmed by the reviewer"
       : provenance.check === "disputed"
         ? "disputed by the reviewer"
-        : ""
-  const tone = provenance.check ?? provenance.tone
+        : provenance.disputedEarlier
+          ? "the reviewer disputed an earlier version of this date"
+          : ""
+  const tone =
+    provenance.check ?? (provenance.disputedEarlier ? "disputed" : provenance.tone)
   return (
     <span className={`date-source date-source-${tone}`}>
       {provenance.href ? <a href={provenance.href}>{provenance.text}</a> : provenance.text}

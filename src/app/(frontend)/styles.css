@@ -969,7 +969,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--ring); outline: 
 .timeline-entry .timeline-note { color: var(--foreground); font-size: var(--type-small); line-height: var(--leading-body); }
 .timeline-gap { margin-left: calc(var(--spacing) * 1.5); padding: calc(var(--spacing) * 1) 0 calc(var(--spacing) * 4) calc(var(--spacing) * 6); border-left: var(--border-medium, 2px) dashed var(--border); }
 .timeline-gap span { display: inline-block; padding: calc(var(--spacing) * .5) calc(var(--spacing) * 2); border-radius: var(--radius-pill); background: var(--surface-subtle); color: var(--muted-foreground); font-size: var(--type-caption); }
-.date-source { justify-self: start; padding: calc(var(--spacing) * .5) calc(var(--spacing) * 2); border: var(--border-thin) solid var(--border); border-radius: var(--radius-pill); color: var(--foreground); font-size: var(--type-caption); }
+.date-source { justify-self: start; padding: calc(var(--spacing) * .75) calc(var(--spacing) * 2.5); border: var(--border-thin) solid var(--border); border-radius: calc(var(--spacing) * 3); color: var(--foreground); font-size: var(--type-caption); }
 .date-source a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
 .date-source-business { border-style: dashed; }
 .date-source-system { border-color: transparent; background: var(--muted); color: var(--muted-foreground); }

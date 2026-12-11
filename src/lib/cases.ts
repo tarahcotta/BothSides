@@ -253,8 +253,9 @@ export async function loadDateChecks(
 
 /**
  * Mark each timeline date with the reviewer's answer. An answer only counts
- * for the date it was given about: a date the business changed afterwards is
- * unchecked again.
+ * for the date it was given about, so a changed date is unchecked again. But
+ * if the reviewer disputed an earlier date on the same row, readers are told,
+ * so changing a date can't quietly erase a dispute.
  */
 export function withDateChecks(
   item: CaseFile,
@@ -265,7 +266,12 @@ export function withDateChecks(
     ...item,
     events: item.events.map((event) => {
       const answer = checks.get(`${event.id} ${event.date}`)
-      return answer ? { ...event, check: answer } : event
+      if (answer) return { ...event, check: answer }
+      const disputedEarlier = [...checks].some(
+        ([key, value]) =>
+          value === "disputed" && key.startsWith(`${event.id} `),
+      )
+      return disputedEarlier ? { ...event, disputedEarlier } : event
     }),
   }
 }
