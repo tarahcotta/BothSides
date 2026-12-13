@@ -1046,23 +1046,20 @@ function ProfileForm({
                 />
               </Field>
               <Field label="Business category">
-                <div className="select-wrap">
-                  <select
-                    name="category"
-                    required
-                    autoComplete="off"
-                    defaultValue={existing?.category || ""}
-                  >
-                    <option value="" disabled>
-                      Select a category
-                    </option>
-                    <option>Restaurant</option>
-                    <option>Auto Services</option>
-                    <option>Home Services</option>
-                    <option>Retail</option>
-                  </select>
-                  <ChevronDown size={iconSize.sm} />
-                </div>
+                <select
+                  name="category"
+                  required
+                  autoComplete="off"
+                  defaultValue={existing?.category || ""}
+                >
+                  <option value="" disabled>
+                    Select a category
+                  </option>
+                  <option>Restaurant</option>
+                  <option>Auto Services</option>
+                  <option>Home Services</option>
+                  <option>Retail</option>
+                </select>
               </Field>
               <Field label="City">
                 <input

@@ -326,9 +326,27 @@ input::placeholder, textarea::placeholder { color: var(--placeholder); font-styl
    tint, so the focused field is obvious at a glance (WCAG 2.4.7, 2.4.13). */
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus, select:focus, textarea:focus { border-color: var(--ring); outline: calc(var(--spacing) * .5) solid var(--ring); outline-offset: calc(var(--spacing) * .5); }
 input[aria-invalid="true"], textarea[aria-invalid="true"], .rating-picker[aria-invalid="true"] { border-color: var(--review); }
-.select-wrap, .input-with-icon { position: relative; }
-.select-wrap select { appearance: none; padding-right: calc(var(--spacing) * 10); }
-.select-wrap > svg { position: absolute; right: calc(var(--spacing) * 3); top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted-foreground); }
+/* One dropdown look everywhere. The browser's own arrow is tiny and sits
+   flush with the border, while the text is inset, so the box looked lopsided.
+   Draw our own chevron: the same inset as the text, about the size of the
+   date field's calendar icon, with room so long options stop before it.
+   A data URL can't read a CSS variable, so the stroke is a fixed slate
+   (#475569, 7.5:1 on white): change it here if the field colours change. */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: calc(var(--spacing) * 3.5 + var(--icon-size-lg) + var(--spacing) * 2);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right calc(var(--spacing) * 3.5) center;
+  background-size: var(--icon-size-lg);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+select:disabled { cursor: not-allowed; opacity: .6; }
+/* High contrast modes drop background images, so give the native arrow back. */
+@media (forced-colors: active) { select { -webkit-appearance: auto; appearance: auto; background-image: none; padding-right: calc(var(--spacing) * 3.5); } }
+.input-with-icon { position: relative; }
 .input-with-icon > svg { position: absolute; left: calc(var(--spacing) * 3.5); top: 50%; transform: translateY(-50%); color: var(--muted-foreground); }
 .input-with-icon input { padding-left: calc(var(--spacing) * 11); }
 .form-footer { margin-top: calc(var(--spacing) * 8); padding-top: calc(var(--spacing) * 6); border-top: var(--border-thin) solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: calc(var(--spacing) * 8); }
@@ -1001,7 +1019,7 @@ input[aria-invalid="true"], textarea[aria-invalid="true"], .rating-picker[aria-i
 /* Who made a record (provenance): a picker in the form, a chip on the case page. */
 .evidence-fields .evidence-source { display: flex; flex-direction: column; gap: calc(var(--spacing) * 1); margin-top: calc(var(--spacing) * 1); }
 .evidence-fields .evidence-source > span:first-child { color: var(--foreground); font-size: var(--type-caption); font-weight: var(--weight-semibold); }
-.evidence-fields .evidence-source select { min-height: calc(var(--spacing) * 9); padding: 0 calc(var(--spacing) * 2); font-size: var(--type-body-sm); }
+.evidence-fields .evidence-source select { min-height: calc(var(--spacing) * 9); padding: 0 calc(var(--spacing) * 2 + var(--icon-size-md) + var(--spacing) * 2) 0 calc(var(--spacing) * 2); background-position: right calc(var(--spacing) * 2) center; background-size: var(--icon-size-md); font-size: var(--type-body-sm); }
 .evidence-fields .evidence-source .field-hint { display: block; color: var(--muted-foreground); }
 .record-row .source-chip { display: inline-block; align-self: flex-start; padding: calc(var(--spacing) * .5) calc(var(--spacing) * 2); border: var(--border-thin) solid var(--border); border-radius: var(--radius-pill); color: var(--foreground); font-size: var(--type-caption); font-weight: var(--weight-regular); }
 .record-row .source-chip .source-status { display: inline; color: inherit; font-size: inherit; }
