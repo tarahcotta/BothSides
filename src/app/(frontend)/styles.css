@@ -1019,7 +1019,6 @@ select:disabled { cursor: not-allowed; opacity: .6; }
 /* Who made a record (provenance): a picker in the form, a chip on the case page. */
 .evidence-fields .evidence-source { display: flex; flex-direction: column; gap: calc(var(--spacing) * 1); margin-top: calc(var(--spacing) * 1); }
 .evidence-fields .evidence-source > span:first-child { color: var(--foreground); font-size: var(--type-caption); font-weight: var(--weight-semibold); }
-.evidence-fields .evidence-source select { min-height: calc(var(--spacing) * 9); padding: 0 calc(var(--spacing) * 2 + var(--icon-size-md) + var(--spacing) * 2) 0 calc(var(--spacing) * 2); background-position: right calc(var(--spacing) * 2) center; background-size: var(--icon-size-md); font-size: var(--type-body-sm); }
 .evidence-fields .evidence-source .field-hint { display: block; color: var(--muted-foreground); }
 .record-row .source-chip { display: inline-block; align-self: flex-start; padding: calc(var(--spacing) * .5) calc(var(--spacing) * 2); border: var(--border-thin) solid var(--border); border-radius: var(--radius-pill); color: var(--foreground); font-size: var(--type-caption); font-weight: var(--weight-regular); }
 .record-row .source-chip .source-status { display: inline; color: inherit; font-size: inherit; }
