@@ -390,10 +390,10 @@ input[aria-invalid="true"], textarea[aria-invalid="true"], .rating-picker[aria-i
 .platform-chip.google-chip svg, .platform-chip.yelp-chip svg { width: var(--icon-size-md); height: var(--icon-size-md); margin: 0; }
 .platform-chip.yelp-chip { align-items: center; justify-content: center; }
 .platform-chip.other-chip { align-items: center; justify-content: center; }
-.rating-picker { display: flex; align-items: center; gap: calc(var(--spacing) * 1); color: var(--rating); }
+.rating-picker { display: flex; align-items: center; gap: calc(var(--spacing) * 1); padding-block: calc(var(--spacing) * 0.5); color: var(--rating); }
 .rating-picker button { width: var(--hit-area-compact); height: var(--hit-area-compact); display: grid; place-items: center; padding: calc(var(--spacing) * 1); }
 .rating-picker > span { margin-left: calc(var(--spacing) * 2); color: var(--muted-foreground); font-size: var(--type-small); }
-.review-grid { margin-top: 0; align-items: end; }
+.review-grid { margin-top: 0; align-items: start; }
 .section-content > .field { margin-top: calc(var(--spacing) * 6); }
 .ai-row { margin-top: calc(var(--spacing) * 3); display: flex; align-items: center; gap: calc(var(--spacing) * 4); }
 .ai-button, .soft-button { min-height: var(--hit-area); padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 5); border-radius: var(--radius-button); background: var(--primary-soft); color: var(--primary-soft-foreground); display: inline-flex; align-items: center; gap: calc(var(--spacing) * 2); font-size: var(--type-label); font-weight: var(--weight-medium); }
