@@ -51,9 +51,12 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          branches=$(curl -fsS -G "$NEON_API/projects/$NEON_PROJECT_ID/branches" \
-            --data-urlencode "search=$BRANCH_NAME" \
-            -H "Authorization: Bearer $NEON_API_KEY" -H "Accept: application/json")
+          if ! branches=$(curl -sS --fail-with-body -G "$NEON_API/projects/$NEON_PROJECT_ID/branches" \
+              --data-urlencode "search=$BRANCH_NAME" \
+              -H "Authorization: Bearer $NEON_API_KEY" -H "Accept: application/json"); then
+            echo "::error::Neon refused the request: $branches"
+            exit 1
+          fi
           match=$(jq -c --arg n "$BRANCH_NAME" \
             '[.branches[] | select(.name == $n)] | first // empty' <<<"$branches")
           if [[ -z "$match" ]]; then
@@ -98,12 +101,15 @@ jobs:
           open=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
             --jq '.[].head.ref' | sed 's|^|preview/|' | sort -u)
 
-          curl -fsS -G "$NEON_API/projects/$NEON_PROJECT_ID/branches" \
-            --data-urlencode "search=preview/" \
-            -H "Authorization: Bearer $NEON_API_KEY" -H "Accept: application/json" \
-            | jq -r '.branches[]
+          if ! branches=$(curl -sS --fail-with-body -G "$NEON_API/projects/$NEON_PROJECT_ID/branches" \
+              --data-urlencode "search=preview/" \
+              -H "Authorization: Bearer $NEON_API_KEY" -H "Accept: application/json"); then
+            echo "::error::Neon refused the request: $branches"
+            exit 1
+          fi
+          jq -r '.branches[]
                 | select((.name | startswith("preview/")) and (.default | not) and (.protected | not))
-                | "\(.id)\t\(.name)"' > preview-branches.tsv
+                | "\(.id)\t\(.name)"' <<<"$branches" > preview-branches.tsv
 
           echo "Neon preview branches: $(wc -l < preview-branches.tsv)"
           deleted=0; kept=0; failed=0
@@ -114,11 +120,11 @@ jobs:
             if [[ "$DRY_RUN" == "true" ]]; then
               echo "would delete $name"; deleted=$((deleted+1)); continue
             fi
-            if curl -fsS -X DELETE "$NEON_API/projects/$NEON_PROJECT_ID/branches/$id" \
-                 -H "Authorization: Bearer $NEON_API_KEY" -o /dev/null; then
+            if out=$(curl -sS --fail-with-body -X DELETE "$NEON_API/projects/$NEON_PROJECT_ID/branches/$id" \
+                 -H "Authorization: Bearer $NEON_API_KEY"); then
               echo "deleted $name"; deleted=$((deleted+1))
             else
-              echo "::warning::Couldn't delete $name ($id)"; failed=$((failed+1))
+              echo "::warning::Couldn't delete $name ($id): $out"; failed=$((failed+1))
             fi
           done < preview-branches.tsv
 
