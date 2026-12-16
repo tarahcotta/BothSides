@@ -138,8 +138,8 @@ Google doesn't allow wildcards, so register every host you sign in from (product
 
 If the Neon integration's preview branching is on, Neon makes a database branch named `preview/<git-branch>` for each PR and only removes it when Vercel deletes the deployments, months later. `.github/workflows/neon-preview-cleanup.yml` deletes it as soon as the PR is closed or merged. It needs, in GitHub **Settings → Secrets and variables → Actions**:
 
-- Secret `NEON_API_KEY`: a Neon API key (Neon Console → Account settings → API keys).
-- Variable `NEON_PROJECT_ID`: the Neon project id (Neon Console → the project → Settings).
+- Secret `NEON_API_KEY_BS`: a Neon API key (Neon Console → Account settings → API keys).
+- Variable `NEON_PROJECT_ID_BS`: the Neon project id (Neon Console → the project → Settings). A secret with that name works too.
 
 Without them the workflow does nothing. To clear old branches once, run the workflow by hand from the **Actions** tab: it deletes every `preview/*` branch whose Git branch has no open PR (leave **dry run** ticked first to see the list).
 

@@ -7,8 +7,9 @@
 # eventually stop new previews from getting a database.
 #
 # Setup (GitHub repo → Settings → Secrets and variables → Actions):
-#   - Secret   NEON_API_KEY     a Neon API key (Neon Console → Account settings → API keys)
-#   - Variable NEON_PROJECT_ID  the Neon project id (Neon Console → project → Settings)
+#   - Secret   NEON_API_KEY_BS     a Neon API key (Neon Console → Account settings → API keys)
+#   - Variable NEON_PROJECT_ID_BS  the Neon project id (Neon Console → project → Settings).
+#     A secret with that name works too.
 # Until both exist, the jobs log a notice and do nothing.
 
 name: Clean up Neon preview branches
@@ -40,13 +41,13 @@ jobs:
       - name: Find preview/${{ github.head_ref }}
         id: find
         env:
-          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY_BS }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID_BS || secrets.NEON_PROJECT_ID_BS }}
           BRANCH_NAME: preview/${{ github.head_ref }}
         run: |
           set -euo pipefail
           if [[ -z "$NEON_API_KEY" || -z "$NEON_PROJECT_ID" ]]; then
-            echo "::notice::NEON_API_KEY or NEON_PROJECT_ID isn't set, so nothing was deleted."
+            echo "::notice::NEON_API_KEY_BS or NEON_PROJECT_ID_BS isn't set, so nothing was deleted."
             echo "exists=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -70,8 +71,8 @@ jobs:
         if: steps.find.outputs.exists == 'true'
         uses: neondatabase/delete-branch-action@4468d825d5a88ef4012f1705a82f02ec3072f776 # v3.2.1
         with:
-          project_id: ${{ vars.NEON_PROJECT_ID }}
-          api_key: ${{ secrets.NEON_API_KEY }}
+          project_id: ${{ vars.NEON_PROJECT_ID_BS || secrets.NEON_PROJECT_ID_BS }}
+          api_key: ${{ secrets.NEON_API_KEY_BS }}
           branch: preview/${{ github.head_ref }}
 
   sweep:
@@ -82,14 +83,14 @@ jobs:
     steps:
       - name: Sweep stale preview branches
         env:
-          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY_BS }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID_BS || secrets.NEON_PROJECT_ID_BS }}
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
           if [[ -z "$NEON_API_KEY" || -z "$NEON_PROJECT_ID" ]]; then
-            echo "::error::Add the NEON_API_KEY secret and NEON_PROJECT_ID variable first."
+            echo "::error::Add the NEON_API_KEY_BS secret and NEON_PROJECT_ID_BS variable first."
             exit 1
           fi
 
