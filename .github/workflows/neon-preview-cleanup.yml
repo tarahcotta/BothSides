@@ -1,0 +1,126 @@
+# Deletes the Neon database branch that the Vercel + Neon integration makes for
+# a pull request's preview deployments.
+#
+# With preview branching on, Neon names that branch `preview/<git-branch>` and
+# only deletes it when Vercel deletes the last deployment, which can take
+# months. Free Neon projects have a small branch limit, so stale branches
+# eventually stop new previews from getting a database.
+#
+# Setup (GitHub repo → Settings → Secrets and variables → Actions):
+#   - Secret   NEON_API_KEY     a Neon API key (Neon Console → Account settings → API keys)
+#   - Variable NEON_PROJECT_ID  the Neon project id (Neon Console → project → Settings)
+# Until both exist, the jobs log a notice and do nothing.
+
+name: Clean up Neon preview branches
+
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "List the stale preview branches without deleting them"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+env:
+  NEON_API: https://console.neon.tech/api/v2
+
+jobs:
+  delete-pr-branch:
+    name: Delete this PR's preview branch
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Find preview/${{ github.head_ref }}
+        id: find
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          BRANCH_NAME: preview/${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$NEON_API_KEY" || -z "$NEON_PROJECT_ID" ]]; then
+            echo "::notice::NEON_API_KEY or NEON_PROJECT_ID isn't set, so nothing was deleted."
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          branches=$(curl -fsS -G "$NEON_API/projects/$NEON_PROJECT_ID/branches" \
+            --data-urlencode "search=$BRANCH_NAME" \
+            -H "Authorization: Bearer $NEON_API_KEY" -H "Accept: application/json")
+          match=$(jq -c --arg n "$BRANCH_NAME" \
+            '[.branches[] | select(.name == $n)] | first // empty' <<<"$branches")
+          if [[ -z "$match" ]]; then
+            echo "No Neon branch named $BRANCH_NAME. Nothing to delete."
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          elif [[ $(jq -r '.default or .protected' <<<"$match") == "true" ]]; then
+            echo "::warning::$BRANCH_NAME is a default or protected branch. Not deleting it."
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Found $BRANCH_NAME ($(jq -r .id <<<"$match"))."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Delete preview/${{ github.head_ref }}
+        if: steps.find.outputs.exists == 'true'
+        uses: neondatabase/delete-branch-action@4468d825d5a88ef4012f1705a82f02ec3072f776 # v3.2.1
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          branch: preview/${{ github.head_ref }}
+
+  sweep:
+    name: Delete preview branches with no open PR
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Sweep stale preview branches
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$NEON_API_KEY" || -z "$NEON_PROJECT_ID" ]]; then
+            echo "::error::Add the NEON_API_KEY secret and NEON_PROJECT_ID variable first."
+            exit 1
+          fi
+
+          # Git branches that still have an open PR keep their database.
+          open=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq '.[].head.ref' | sed 's|^|preview/|' | sort -u)
+
+          curl -fsS -G "$NEON_API/projects/$NEON_PROJECT_ID/branches" \
+            --data-urlencode "search=preview/" \
+            -H "Authorization: Bearer $NEON_API_KEY" -H "Accept: application/json" \
+            | jq -r '.branches[]
+                | select((.name | startswith("preview/")) and (.default | not) and (.protected | not))
+                | "\(.id)\t\(.name)"' > preview-branches.tsv
+
+          echo "Neon preview branches: $(wc -l < preview-branches.tsv)"
+          deleted=0; kept=0; failed=0
+          while IFS=$'\t' read -r id name; do
+            if grep -qxF "$name" <<<"$open"; then
+              echo "keep    $name (PR still open)"; kept=$((kept+1)); continue
+            fi
+            if [[ "$DRY_RUN" == "true" ]]; then
+              echo "would delete $name"; deleted=$((deleted+1)); continue
+            fi
+            if curl -fsS -X DELETE "$NEON_API/projects/$NEON_PROJECT_ID/branches/$id" \
+                 -H "Authorization: Bearer $NEON_API_KEY" -o /dev/null; then
+              echo "deleted $name"; deleted=$((deleted+1))
+            else
+              echo "::warning::Couldn't delete $name ($id)"; failed=$((failed+1))
+            fi
+          done < preview-branches.tsv
+
+          verb=$([[ "$DRY_RUN" == "true" ]] && echo "Would delete" || echo "Deleted")
+          echo "### $verb $deleted, kept $kept, failed $failed" >> "$GITHUB_STEP_SUMMARY"
+          [[ $failed -eq 0 ]]

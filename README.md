@@ -134,6 +134,15 @@ https://bothsides.business/api/users/oauth/google/callback
 
 Google doesn't allow wildcards, so register every host you sign in from (production domain, `*.vercel.app` URLs you test on) in the Google Cloud console.
 
+### Cleaning up Neon preview branches
+
+If the Neon integration's preview branching is on, Neon makes a database branch named `preview/<git-branch>` for each PR and only removes it when Vercel deletes the deployments, months later. `.github/workflows/neon-preview-cleanup.yml` deletes it as soon as the PR is closed or merged. It needs, in GitHub **Settings → Secrets and variables → Actions**:
+
+- Secret `NEON_API_KEY`: a Neon API key (Neon Console → Account settings → API keys).
+- Variable `NEON_PROJECT_ID`: the Neon project id (Neon Console → the project → Settings).
+
+Without them the workflow does nothing. To clear old branches once, run the workflow by hand from the **Actions** tab: it deletes every `preview/*` branch whose Git branch has no open PR (leave **dry run** ticked first to see the list).
+
 ### First deploy: create the admin account
 
 On Vercel, `/admin` uses email and password. `/admin/create-first-user` stays open to anyone until the first admin exists, so **create the admin account right after the first deploy**.
